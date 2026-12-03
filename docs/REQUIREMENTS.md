@@ -61,8 +61,8 @@ allow it; flight trials need aviation-authority permits; data handling needs a p
 | Layer | Required | Optional / alternatives |
 |---|---|---|
 | OS | Ubuntu 22.04 or 24.04, or DGX OS | RHEL 9 |
-| GPU | NVIDIA driver + CUDA 12.x or 13.0 | |
-| Sensing processing | Python 3.10+, NumPy, SciPy, scikit-learn, matplotlib, **CuPy** (`cupy-cuda12x` / `cupy-cuda13x`) | PyTorch for CNN micro-Doppler, Triton Inference Server |
+| GPU | NVIDIA driver 580+ with CUDA 13.0 to 13.2, or driver 525+ with CUDA 12.x; GPU of compute capability 7.5+ for CUDA 13 | details in [GPU_SETUP.md](GPU_SETUP.md) |
+| Sensing processing | Python 3.10 to 3.14, NumPy 2.0 to 2.4, SciPy, scikit-learn, matplotlib, **CuPy 14** (`cupy-cuda13x[ctk]` / `cupy-cuda12x[ctk]`) | PyTorch for CNN micro-Doppler, Triton Inference Server |
 | Fronthaul ingest | NVIDIA DOCA GPUNetIO (or DPDK + gpudev), O-RAN CUS / eCPRI parser | passive capture to PCAP for offline replay |
 | Time | linuxptp (`ptp4l`, `phc2sys`) on the edge server | |
 | RAN | Any O-RAN 7.2x DU and RUs | NVIDIA Aerial CUDA-Accelerated RAN (GPU L1) + OpenAirInterface L2/L3 |

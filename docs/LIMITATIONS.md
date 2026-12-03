@@ -17,8 +17,9 @@ hardware.
   * no GPU timing exists yet. The real-time claim is a target, not a measurement.
 * **CPU speed today:** 0.6 to 0.9 s of processing per link per CPI, against a real-time budget of 64 ms per
   CPI. Real time needs roughly a 10 to 15 times speed-up per link. The GPU target is under 20 ms per link.
-* **What it takes:** run `python scripts/benchmark.py` on a DGX Spark, GH200 or any CUDA GPU with
-  `pip install cupy-cuda12x` (or `cupy-cuda13x`). This is work package WP1 / phase P1 of the roadmap.
+* **What it takes:** follow [GPU_SETUP.md](GPU_SETUP.md) on a DGX Spark, GH200 or any CUDA GPU (driver 580+,
+  `pip install "cupy-cuda13x[ctk]"`), then run `python scripts/gpu_check.py`. It compares the GPU path with the
+  CPU path on the same data and reports the speed-up. This is work package WP1 / phase P1 of the roadmap.
 
 ## 2. Data
 

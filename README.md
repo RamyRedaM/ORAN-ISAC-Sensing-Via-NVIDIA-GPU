@@ -124,6 +124,7 @@ Full documents:
 * **[REQUIREMENTS.md](docs/REQUIREMENTS.md)**: minimum hardware, per-link requirements, standards per link, software stack, KPIs
 * **[ROADMAP.md](docs/ROADMAP.md)**: phases, multi-band plan, engineering backlog
 * **[LIMITATIONS.md](docs/LIMITATIONS.md)**: what is not yet proven, and why results are from the CPU
+* **[GPU_SETUP.md](docs/GPU_SETUP.md)**: driver, CUDA and CuPy requirements, install and verification on NVIDIA GPUs
 
 ## Signal processing on the GPU
 
@@ -161,7 +162,8 @@ Summary below; complete tables with the reasoning in **[REQUIREMENTS.md](docs/RE
 | Exposure (L10) | N33 northbound APIs (TS 29.522 family), SEN1, SEN3 |
 | Evaluation | 3GPP TR 38.901 Rel-19 ISAC channel model |
 
-Software: Ubuntu 22.04 / 24.04 or DGX OS, CUDA 12.x / 13.0, Python 3.10+, CuPy, NumPy, SciPy, scikit-learn;
+Software: Ubuntu 22.04 / 24.04 or DGX OS, NVIDIA driver 580+ with CUDA 13.0 to 13.2 (or driver 525+ with CUDA 12),
+CuPy 14 (`cupy-cuda13x` / `cupy-cuda12x`), Python 3.10 to 3.14, NumPy 2.0 to 2.4, SciPy, scikit-learn;
 optional NVIDIA Aerial CUDA-Accelerated RAN, DOCA GPUNetIO, Sionna RT, OpenAirInterface, Open5GS, linuxptp.
 
 ## Band roadmap
@@ -188,7 +190,8 @@ but needs several sensing occasions per slot to follow fast drones. Details in *
 git clone https://github.com/RamyRedaM/Nvidia-Open-Source-ISAC-simulator.git
 cd Nvidia-Open-Source-ISAC-simulator
 pip install -r requirements.txt
-pip install cupy-cuda12x                      # on an NVIDIA GPU (cupy-cuda13x for CUDA 13)
+pip install "cupy-cuda13x[ctk]"               # NVIDIA GPU, driver 580+ (cupy-cuda12x[ctk] for CUDA 12)
+python scripts/gpu_check.py                   # verifies the GPU path against the CPU, prints the speed-up
 
 python scripts/run_senf_demo.py --out out/ --beam-mode wide    # full architecture run, 3 sites, 8 targets
 python scripts/run_senf_demo.py --out out/ --beam-mode sweep   # steered sensing beams + track dwells
@@ -200,7 +203,9 @@ python scripts/benchmark.py                                    # per-CPI timing 
 pytest -q
 ```
 
-`DRONEISAC_GPU=0` forces the CPU. Sample outputs of every script are in [`results/`](results).
+`DRONEISAC_GPU=0` forces the CPU. GPU requirements per platform (DGX Spark, GH200, RTX), driver and CUDA
+versions and troubleshooting: **[GPU_SETUP.md](docs/GPU_SETUP.md)**. Sample outputs of every script are in
+[`results/`](results).
 
 ## Repository layout
 
@@ -218,8 +223,8 @@ droneisac/
   senf.py        TS 23.137 roles: SensingEntity, SenF-C, SenF-P, NEF, message bus
   scenario.py    demo network and targets
   pipeline.py    link-level end-to-end loop
-scripts/         run_senf_demo, fronthaul_study, band_study, rcs_and_range, run_demo, benchmark
-docs/            HLD, LLD, REQUIREMENTS, ROADMAP, LIMITATIONS; diagrams/ (PNG + editable .mmd)
+scripts/         run_senf_demo, fronthaul_study, band_study, rcs_and_range, run_demo, benchmark, gpu_check
+docs/            HLD, LLD, REQUIREMENTS, ROADMAP, LIMITATIONS, GPU_SETUP; diagrams/ (PNG + editable .mmd)
 results/         sample outputs (plots, JSON, NDJSON result streams)
 tests/           unit tests
 ```
@@ -230,7 +235,7 @@ The full list is in **[LIMITATIONS.md](docs/LIMITATIONS.md)**. The main points:
 
 | Area | Status |
 |---|---|
-| **GPU execution** | **Not yet run on a GPU.** The development environment had no NVIDIA GPU or CUDA driver, so CuPy could not run and every result used the NumPy (CPU) fallback. The GPU code path is written but untested; no GPU timing exists yet |
+| **GPU execution** | **Not yet run on a GPU.** The development environment had no NVIDIA GPU or CUDA driver, so CuPy could not run and every result used the NumPy (CPU) fallback. The GPU code path is written but untested; `scripts/gpu_check.py` verifies it against the CPU on first run ([GPU_SETUP.md](docs/GPU_SETUP.md)) |
 | Processing speed | CPU: 0.6 to 0.9 s per link per 64 ms CPI. Real time needs about 10 to 15 times more speed; the GPU target is under 20 ms per link |
 | Data | Simulation only; real SRS captures and own recordings come next (phase P1) |
 | Target and clutter models | Engineering assumptions; to be calibrated against measured data and TR 38.901 Rel-19 |
