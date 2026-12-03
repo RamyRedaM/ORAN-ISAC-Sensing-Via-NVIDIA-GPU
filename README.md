@@ -26,8 +26,8 @@
 
 ## Software downloads per network element
 
-Where to get the software for every element of the [system design](#system-architecture). Open-source options
-are listed first; RU and switch firmware comes from the hardware vendor.
+Where to get the software for every element of the [system design](#system-architecture). Open-source software
+is listed wherever it exists; RU and switch firmware comes from the hardware vendor.
 
 | Network element | Software | Download | Notes |
 |---|---|---|---|
