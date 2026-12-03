@@ -1,6 +1,7 @@
 <div align="center">
 
-# Nvidia-Open-Source-ISAC-simulator
+# Open-RAN-ISAC-Sensing-Via-NVIDIA-GPU
+
 
 ### Turning the 5G network into a drone radar: GPU-accelerated monostatic and multistatic ISAC
 
