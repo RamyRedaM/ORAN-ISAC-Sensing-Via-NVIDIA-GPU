@@ -39,6 +39,7 @@
 11. [Roadmap and sponsorship opportunities](#roadmap-and-sponsorship-opportunities)
 12. [Research context](#research-context)
 13. [Citation and license](#citation-and-license)
+14. [References](#references)
 
 ---
 
@@ -339,3 +340,74 @@ NVIDIA, Aerial, DGX, ConnectX, BlueField, CUDA and DOCA are trademarks of NVIDIA
 ETSI specifications are the property of their organisations. Mentions of products and standards are for
 technical reference only and do not imply endorsement or affiliation. This repository contains no
 confidential or vendor-proprietary information.
+
+## References
+
+Numbered for citation in papers and reports built on this repository. Specification links point to the
+official 3GPP, O-RAN, ITU-T, IEEE and ETSI pages; versions are those current when the work was done.
+
+### 3GPP specifications and reports
+
+1. 3GPP TS 23.137, *Integrated Sensing and Communication; Stage 2* (Release 20), V20.0.0, Sep. 2026. <https://www.3gpp.org/ftp/specs/PDF/2026-09/Rel-20/23_series/23137-k00.pdf>
+2. 3GPP TS 22.137, *Service requirements for Integrated Sensing and Communication; Stage 1* (Release 21), V21.0.0, Sep. 2026. <https://www.3gpp.org/ftp/specs/PDF/2026-09/Rel-21/22_series/22137-l00.pdf>
+3. 3GPP TR 22.837, *Feasibility study on Integrated Sensing and Communication*. <https://www.3gpp.org/DynaReport/22837.htm>
+4. 3GPP TR 23.700-14, *Study on Integrated Sensing and Communication* (Release 20, Stage 2 study baseline for TS 23.137). <https://www.3gpp.org/DynaReport/23700-14.htm>
+5. 3GPP TR 38.901, *Study on channel model for frequencies from 0.5 to 100 GHz*, V19.0.0 (Release 19, clause 7.9 ISAC channel model). <https://www.3gpp.org/DynaReport/38901.htm>
+6. 3GPP TS 38.211, *NR; Physical channels and modulation* (PRS, CSI-RS, SRS). <https://www.3gpp.org/DynaReport/38211.htm>
+7. 3GPP TS 38.104, *NR; Base Station (BS) radio transmission and reception*. <https://www.3gpp.org/DynaReport/38104.htm>
+8. 3GPP TS 38.101-1 and TS 38.101-2, *NR; UE radio transmission and reception, Part 1 (FR1) and Part 2 (FR2)*: band definitions for n41, n77, n78, n257, n258. <https://www.3gpp.org/DynaReport/38101-1.htm>, <https://www.3gpp.org/DynaReport/38101-2.htm>
+9. 3GPP TS 29.522, *5G System; Network Exposure Function Northbound APIs* (N33). <https://www.3gpp.org/DynaReport/29522.htm>
+10. 3GPP TS 38.470, *NG-RAN; F1 general aspects and principles*. <https://www.3gpp.org/DynaReport/38470.htm>
+11. 3GPP TS 38.410, *NG-RAN; NG general aspects and principles*. <https://www.3gpp.org/DynaReport/38410.htm>
+12. EURECOM, *Evaluation assumptions and performance evaluation for ISAC*, 3GPP TSG RAN WG1 #123, R1-2508618, Nov. 2025 (Rel-19 UAV evaluation parameters, small-UAV RCS of -12.81 dBsm). <https://www.eurecom.edu/publication/8495/download/comsys-publi-8495.pdf>
+13. EURECOM, *Evaluation assumptions and performance evaluation for ISAC*, 3GPP TSG RAN WG1 #124, R1-2600363, Feb. 2026. <https://www.eurecom.edu/publication/8604/download/comsys-publi-8604.pdf>
+
+### O-RAN, transport and timing standards
+
+14. O-RAN Alliance, O-RAN.WG4.CUS, *Control, User and Synchronization Plane Specification* (7.2x split, block floating point compression). <https://specifications.o-ran.org/>
+15. O-RAN Alliance, O-RAN.WG4.MP, *Management Plane Specification* (NETCONF / YANG). <https://specifications.o-ran.org/>
+16. CPRI Cooperation, *eCPRI Specification V2.0*. <http://www.cpri.info/spec.html>
+17. IEEE Std 1588-2019, *IEEE Standard for a Precision Clock Synchronization Protocol for Networked Measurement and Control Systems*. <https://standards.ieee.org/ieee/1588/6825/>
+18. ITU-T G.8275.1, *Precision time protocol telecom profile for phase/time synchronization with full timing support from the network*. <https://www.itu.int/rec/T-REC-G.8275.1>
+19. ITU-T G.8262, *Timing characteristics of synchronous equipment slave clock* (SyncE). <https://www.itu.int/rec/T-REC-G.8262>
+20. ITU-T G.8272, *Timing characteristics of primary reference time clocks*. <https://www.itu.int/rec/T-REC-G.8272>
+21. ITU-T G.8273.2, *Timing characteristics of telecom boundary clocks and telecom time subordinate clocks for use with full timing support from the network*. <https://www.itu.int/rec/T-REC-G.8273.2>
+22. ITU-T G.8271.1, *Network limits for time synchronization in packet networks with full timing support from the network*. <https://www.itu.int/rec/T-REC-G.8271.1>
+23. ETSI GR ISC 003 V1.1.1, *Integrated Sensing And Communications (ISAC); System and RAN Architectures*, Feb. 2026. <https://etsi.org/deliver/etsi_gr/ISC/001_099/003/01.01.01_60/gr_isc003v010101p.pdf>
+
+### NVIDIA software, datasets and documentation
+
+24. NVIDIA, *Aerial ISAC SDK* (release v1.1.0, Nov. 2026), GitHub. <https://github.com/NVIDIA/aerial-isac-sdk>
+25. NVIDIA, *aerial-isac-srs-iq* dataset (SRS I/Q captures with synchronized video and ground truth), Hugging Face. <https://huggingface.co/datasets/nvidia/aerial-isac-srs-iq>
+26. NVIDIA, *NVIDIA AI Aerial* (Aerial CUDA-Accelerated RAN, Aerial Framework, Aerial Omniverse Digital Twin, Sionna). <https://developer.nvidia.com/topics/telecommunications/ai-aerial>
+27. NVIDIA, *Aerial CUDA-Accelerated RAN*, GitHub. <https://github.com/nvidia/aerial-cuda-accelerated-ran>
+28. NVIDIA, *Aerial Framework documentation*. <https://docs.nvidia.com/aerial/framework/latest>
+29. NVIDIA, *CUDA Toolkit release notes* and *CUDA minor version compatibility*. <https://docs.nvidia.com/cuda/cuda-toolkit-release-notes/>, <https://docs.nvidia.com/deploy/cuda-compatibility/>
+30. NVIDIA, *Navigating GPU architecture support: a guide for NVIDIA CUDA developers*. <https://developer.nvidia.com/blog/navigating-gpu-architecture-support-a-guide-for-nvidia-cuda-developers>
+31. CuPy developers, *CuPy installation guide* (v14). <https://docs.cupy.dev/en/stable/install.html>
+
+### Publications
+
+32. "Toward native ISAC support in O-RAN architectures for 6G," arXiv:2603.03607, 2026. <https://arxiv.org/abs/2603.03607>
+33. "ISAC in 3GPP: evolution toward 6G," arXiv:2608.15283, 2026. <https://arxiv.org/abs/2608.15283>
+34. "Integrated sensing and communication in 3GPP: evolution from 5G-Advanced to 6G," arXiv:2608.11606, 2026. <https://arxiv.org/abs/2608.11606>
+35. "Integrated sensing and communication in 3GPP: standardization, performance evaluation, and experimental validation toward 6G," arXiv:2610.22995, 2026. <https://arxiv.org/abs/2610.22995>
+36. "From radio measurements to sensing services: a 3GPP perspective on multi-UAV tracking with networked ISAC," arXiv:2611.10355, 2026. <https://arxiv.org/abs/2611.10355>
+37. "A comprehensive survey of 3GPP Release 19 ISAC channel modeling: from empirical features to unified methodology and standardized simulator," arXiv:2512.03506, 2025. <https://arxiv.org/abs/2512.03506>
+38. "TiamiTwin: a digital twin for bistatic ISAC drone sensing, validated against measurements," arXiv:2609.22709, 2026. <https://arxiv.org/abs/2609.22709>
+39. "SESO-ISAC: service-aware end-to-end sensing orchestration for 6G ISAC," arXiv:2609.06089, 2026. <https://arxiv.org/abs/2609.06089>
+40. "Architecture considerations for ISAC in 6G," arXiv:2508.13736, 2025. <https://arxiv.org/abs/2508.13736>
+41. C. Sturm and W. Wiesbeck, "Waveform design and signal processing aspects for fusion of wireless communications and radar sensing," *Proceedings of the IEEE*, vol. 99, no. 7, pp. 1236-1259, 2011.
+42. F. Liu, Y. Cui, C. Masouros, J. Xu, T. X. Han, Y. C. Eldar and S. Buzzi, "Integrated sensing and communications: toward dual-functional wireless networks for 6G and beyond," *IEEE Journal on Selected Areas in Communications*, vol. 40, no. 6, pp. 1728-1767, 2022.
+
+### Radar and tracking background
+
+43. V. C. Chen, *The Micro-Doppler Effect in Radar*, 2nd ed., Artech House, 2019.
+44. M. A. Richards, *Fundamentals of Radar Signal Processing*, 2nd ed., McGraw-Hill, 2014.
+45. M. I. Skolnik (ed.), *Radar Handbook*, 3rd ed., McGraw-Hill, 2008.
+46. Y. Bar-Shalom, X. R. Li and T. Kirubarajan, *Estimation with Applications to Tracking and Navigation*, Wiley, 2001.
+
+### Author's related work
+
+47. R. Reda, "Turning the 5G Network into a Radar: How 3GPP's ISAC Enables Low-Altitude Drone Detection for Public Safety," white paper, Aug. 2026.
+
