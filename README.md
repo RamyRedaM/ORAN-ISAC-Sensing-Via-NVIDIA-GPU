@@ -17,6 +17,11 @@
 > Engineering, Electrical Communications. It is shared with R&D teams in industry to invite review,
 > collaboration and sponsorship.
 
+> **Built for NVIDIA GPUs.** All sensing signal processing (channel synthesis, FFTs, beamforming, CFAR)
+> runs on an NVIDIA GPU through CuPy and CUDA (cuFFT, cuBLAS, `cupyx.scipy.ndimage`). The same code falls back
+> to NumPy on a CPU when no GPU is present. Target platforms: NVIDIA DGX Spark (GB10), GH200 and any CUDA
+> GPU from the RTX 20 series up. See [Running on NVIDIA GPUs](#running-on-nvidia-gpus).
+
 ---
 
 ## Contents
@@ -25,7 +30,7 @@
 2. [What the simulator does](#what-the-simulator-does)
 3. [Key results](#key-results)
 4. [System architecture](#system-architecture)
-5. [Signal processing on the GPU](#signal-processing-on-the-gpu)
+5. [Running on NVIDIA GPUs](#running-on-nvidia-gpus)
 6. [Hardware, software and standards](#hardware-software-and-standards)
 7. [Band roadmap: n41, n77, n78, FR3 cmWave, FR2 mmWave](#band-roadmap)
 8. [Quick start](#quick-start)
@@ -126,17 +131,71 @@ Full documents:
 * **[LIMITATIONS.md](docs/LIMITATIONS.md)**: what is not yet proven, and why results are from the CPU
 * **[GPU_SETUP.md](docs/GPU_SETUP.md)**: driver, CUDA and CuPy requirements, install and verification on NVIDIA GPUs
 
-## Signal processing on the GPU
+## Running on NVIDIA GPUs
+
+The simulator is written to run on NVIDIA GPUs. Every array operation goes through one backend module
+([`droneisac/backend.py`](droneisac/backend.py)) that selects **CuPy** when a CUDA device is available and
+NumPy otherwise. All heavy array code calls `xp` instead of NumPy, so the identical pipeline runs on a DGX
+Spark, a GH200 or a workstation GPU without changes. Small per-target and per-detection steps stay on the CPU
+where a GPU would not help.
+
+### What runs on the GPU
+
+| Stage | Operation | GPU implementation | Data per link per CPI |
+|---|---|---|---|
+| Channel synthesis (simulation) | target, clutter, leakage, noise on 32 x 128 x 1638 REs | RE-grid assembly in CuPy elementwise kernels, cuBLAS matrix products and `cupy.random`; per-scatterer slow-time sums on the CPU (small) | 27 MB complex64 |
+| Fronthaul tap | AGC, 16-bit and block floating point quantization | CuPy elementwise and reductions | 27 MB |
+| Stage 1: sync | direct-path timing and CFO estimation and correction | cuFFT + elementwise | 32 x 128 samples |
+| Stage 1: periodogram | MTI, Hann windows, range IFFT (2048), Doppler FFT (128), 8 x 4 beam FFT | batched cuFFT (C2C, complex64) | 4,096 + 52,480 + 209,920 FFTs |
+| Stage 1: clutter map | zero-Doppler beam map per transmit beam | cuFFT + reductions | 32 x 1640 |
+| Stage 2: detection | 2D CA-CFAR, rotor stripe CFAR, hover change detector | `cupyx.scipy.ndimage.uniform_filter1d` (float32), reductions | 128 x 1640 map |
+| Stage 2: maps | range-azimuth map | cuFFT | 64 x 1640 |
+| Stage 2: output | detection peaks and antenna snapshots | one device-to-host copy per CPI | a few kB |
+| SenF-P (CPU) | fusion, tracking, classification | NumPy / scikit-learn | detections only |
+
+The heavy maths stays in GPU memory from the IQ samples to the detection list; only a few kilobytes per link
+per CPI return to the CPU. By a rough count, Stage 1 is about 1 GFLOP per link per 64 ms CPI, about
+15 GFLOP/s per link in real time, which is a small fraction of any of the target GPUs.
+
+### Supported NVIDIA platforms
+
+| Platform | Architecture | Install | Role |
+|---|---|---|---|
+| NVIDIA DGX Spark | GB10 Blackwell (sm_121), aarch64, CUDA 13 | `pip install "cupy-cuda13x[ctk]"` | edge sensing processor per site (1 to 3 links) |
+| NVIDIA GH200 | Hopper (sm_90), aarch64 | `pip install "cupy-cuda13x[ctk]"` | multi-carrier, massive MIMO, multi-band |
+| Workstations / servers | RTX 20 to 50 series, data-centre GPUs | `pip install "cupy-cuda13x[ctk]"` (driver 580+) | development and offline studies |
+| Older GPUs (Pascal, Volta) | sm_60, sm_70 | `pip install "cupy-cuda12x[ctk]"` (driver 525+) | development only |
+
+Requirements: NVIDIA driver 580+ (CUDA 13) or 525+ (CUDA 12), Python 3.10 to 3.14, NumPy 2.0 to 2.4,
+CuPy 14. Full details and troubleshooting in **[GPU_SETUP.md](docs/GPU_SETUP.md)**.
+
+### Run and verify on the GPU
+
+```bash
+pip install -r requirements.txt "cupy-cuda13x[ctk]"
+python -c "from droneisac import backend as B; print(B.device_name())"   # prints your GPU, e.g. NVIDIA GB10
+python scripts/gpu_check.py      # same data on CPU and GPU: detections must match, prints the speed-up
+python scripts/benchmark.py      # per-stage timing per link against the 64 ms real-time budget
+python scripts/run_senf_demo.py --out out/
+```
+
+`DRONEISAC_GPU=0` forces the CPU; `CUDA_VISIBLE_DEVICES` selects the GPU.
+
+### Processing chain
 
 ```
-Fronthaul IQ (BFP) -> LS channel estimate H[32 antennas x 128 slots x 1638 REs]
- Stage 1  bistatic sync (direct path) -> clutter map -> MTI -> range IFFT -> Doppler FFT -> 8x4 beam FFT
- Stage 2  2D CA-CFAR + rotor stripe CFAR + hover change detector -> 2D DoA -> per-link merge -> report
-SenF-P    Gauss-Newton multistatic fusion -> 3D Kalman / GNN tracking -> micro-Doppler dwell -> classifier
+Fronthaul IQ (BFP) -> LS channel estimate H[32 antennas x 128 slots x 1638 REs]          (GPU)
+ Stage 1  bistatic sync -> clutter map -> MTI -> range IFFT -> Doppler FFT -> 8x4 beam FFT (GPU)
+ Stage 2  2D CA-CFAR + rotor stripe CFAR + hover change detector -> 2D DoA -> merge       (GPU, DoA on CPU)
+SenF-P    Gauss-Newton multistatic fusion -> 3D Kalman / GNN tracking -> classifier       (CPU)
 ```
 
-Every heavy step is a batched cuFFT or a `cupyx.scipy.ndimage` filter in `complex64` / `float32`. The CPU
-reference takes about 0.5 s per link per 64 ms CPI; the GPU target is under 20 ms per link.
+### GPU status
+
+The GPU path is complete in code and is exercised by `scripts/gpu_check.py`, but the published results were
+produced on a CPU because the development environment had no NVIDIA GPU (see
+[LIMITATIONS.md](docs/LIMITATIONS.md)). The CPU reference takes 0.5 to 0.9 s per link per CPI; the GPU target
+is under 20 ms per link. Measured GPU timings will be added here after the first run on a DGX Spark or GH200.
 
 ## Hardware, software and standards
 
