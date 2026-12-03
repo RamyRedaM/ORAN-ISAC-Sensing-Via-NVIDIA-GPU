@@ -24,8 +24,39 @@
 
 ---
 
+## Software downloads per network element
+
+Where to get the software for every element of the [system design](#system-architecture). Open-source options
+are listed first; RU and switch firmware comes from the hardware vendor.
+
+| Network element | Software | Download | Notes |
+|---|---|---|---|
+| **Access RU** (O-RAN 7.2x, Tx + Rx) | RU firmware + O-RAN M-plane | from the RU vendor | any O-RAN 7.2x Cat-A / Cat-B RU |
+| **Sensing RU** (Rx only) | RU firmware, Tx disabled via M-plane | from the RU vendor | same RU type, configured receive-only |
+| **Fronthaul library** (DU side of 7.2x) | O-RAN FHI library used by OpenAirInterface | <https://github.com/openairinterface/o-du-phy> | needed for an OAI-based DU |
+| **Fronthaul switch / timing** | linuxptp (`ptp4l`, `phc2sys`) | <https://linuxptp.sourceforge.net/> | switch firmware (T-BC, mirroring) from the switch vendor |
+| **DU, GPU L1** | NVIDIA Aerial CUDA-Accelerated RAN | <https://github.com/nvidia/aerial-cuda-accelerated-ran> | GPU-accelerated L1/L2 |
+| **DU / CU, L2-L3** | OpenAirInterface RAN (gNB, DU, CU) | <https://gitlab.eurecom.fr/oai/openairinterface5g> (mirror: <https://github.com/OPENAIRINTERFACE/openairinterface5g>) | supports O-RAN 7.2 fronthaul |
+| **GPU pipeline toolchain** | NVIDIA Aerial Framework | <https://docs.nvidia.com/aerial/framework/latest> | Python-to-CUDA pipelines on Aerial platforms |
+| **5G Core** | Open5GS | <https://github.com/open5gs/open5gs> | |
+| **5G Core** | OAI CN5G | <https://gitlab.eurecom.fr/oai/cn5g> | |
+| **5G Core incl. NEF** | free5GC | <https://github.com/free5gc/free5gc> | NEF since v3.4.4; use 4.2.2 or newer (NEF authorization fixes) |
+| **Edge GPU server: OS** | DGX OS (preinstalled on DGX Spark) or Ubuntu 22.04 / 24.04 | <https://docs.nvidia.com/dgx/> · <https://ubuntu.com/download/server> | |
+| **Edge GPU server: driver** | NVIDIA driver 580+ (CUDA 13) | <https://www.nvidia.com/Download/index.aspx> | 525+ for CUDA 12 |
+| **Edge GPU server: CUDA** | CUDA Toolkit 13.x (optional with CuPy `[ctk]`) | <https://developer.nvidia.com/cuda-downloads> | |
+| **Edge GPU server: array library** | CuPy 14 (`cupy-cuda13x` / `cupy-cuda12x`) | <https://pypi.org/project/cupy-cuda13x/> | see [GPU_SETUP.md](docs/GPU_SETUP.md) |
+| **Edge GPU server: IQ ingest** | NVIDIA DOCA (GPUNetIO) | <https://developer.nvidia.com/doca-downloads> | NIC-to-GPU packet path (ConnectX / BlueField) |
+| **SenE Stage 1 + Stage 2, SenF-C, SenF-P, NEF / AF simulation** | this repository (`droneisac`) | <https://github.com/RamyRedaM/Nvidia-Open-Source-ISAC-simulator> | `git clone` + `pip install -r requirements.txt` |
+| **SenF platform** | Kubernetes, NATS or Apache Kafka | <https://kubernetes.io/releases/download/> · <https://nats.io/download/> · <https://kafka.apache.org/downloads> | for a distributed SenF-C / SenF-P deployment |
+| **Reference ISAC SDK and data** | NVIDIA Aerial ISAC SDK, `aerial-isac-srs-iq` dataset | <https://github.com/NVIDIA/aerial-isac-sdk> · <https://huggingface.co/datasets/nvidia/aerial-isac-srs-iq> | real SRS captures with ground truth |
+| **Digital twin / ray tracing** | NVIDIA Sionna; Aerial Omniverse Digital Twin | <https://github.com/NVlabs/sionna> · <https://developer.nvidia.com/topics/telecommunications/ai-aerial> | site calibration |
+| **Python** | Python 3.10 to 3.14 | <https://www.python.org/downloads/> | |
+
+---
+
 ## Contents
 
+0. [Software downloads per network element](#software-downloads-per-network-element)
 1. [Why this matters](#why-this-matters)
 2. [What the simulator does](#what-the-simulator-does)
 3. [Key results](#key-results)
