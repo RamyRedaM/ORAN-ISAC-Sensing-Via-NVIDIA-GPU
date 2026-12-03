@@ -1,20 +1,21 @@
 sequenceDiagram
-  participant AF
+  autonumber
+  participant AF as AF (sensing client)
   participant NEF
   participant C as SenF-C
   participant E as SenE (gNB + edge GPU)
   participant P as SenF-P
   AF->>NEF: Sensing service request (area, accuracy, refresh)
   NEF->>C: Authorized request
-  C->>C: Select gNBs covering the area, choose illuminator, build links
-  C->>E: Sensing operation configuration (links, RS pattern, beam mode)
-  loop every CPI (64 ms CPI, 10 Hz reports)
+  C->>C: Select gNBs, illuminator and links
+  C->>E: Sensing operation configuration (links, RS, beam mode)
+  loop every CPI (64 ms CPI, 10 Hz results)
     E->>E: Stage 1 + Stage 2 on GPU
     E->>P: Sensing data report (detections)
-    P->>P: Fuse, track
+    P->>P: Fuse and track
     P-->>C: Track cues
-    C->>E: Beam plan / dwell request (every 0.5 s per track)
+    C->>E: Beam plan / dwell request
     E->>P: Dwell report (micro-Doppler features)
     P->>NEF: Sensing result
-    NEF->>AF: Exposed result (area-filtered, coarsened if untrusted)
+    NEF->>AF: Exposed result (filtered, coarsened if untrusted)
   end

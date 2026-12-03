@@ -1,23 +1,30 @@
-flowchart TB
+flowchart LR
   subgraph RAN["RAN, per gNB site: Sensing Entity (SenE)"]
-    direction LR
-    ARU["Access RU<br/>Tx + Rx"]
-    SRU["Sensing RU<br/>Rx only"]
-    DU["DU / gNB"]
-    GPU["Edge GPU sensing processor<br/>Stage 1 periodogram<br/>Stage 2 detection"]
+    ARU["Access RU<br/>Tx + Rx"]:::ran
+    SRU["Sensing RU<br/>Rx only"]:::ran
+    DU["DU / gNB"]:::ran
+    GPU["Edge GPU sensing processor<br/>Stage 1 periodogram<br/>Stage 2 detection"]:::gpu
+    E3["E3 agent / dApp interface<br/>(NVIDIA Aerial, optional)"]:::nv
     ARU --- DU
     SRU --- DU
-    SRU -. "IQ tap" .-> GPU
+    SRU -. "O-RAN 7.2x IQ tap" .-> GPU
+    DU -. "SRS IQ, channel estimates" .-> E3 -.-> GPU
   end
   subgraph CN["Core network side"]
-    SENFC["SenF-C: sensing control<br/>request authorization<br/>gNB discovery and selection<br/>link, beam and dwell planning"]
-    SENFP["SenF-P: sensing processing<br/>report collection<br/>multistatic fusion, tracking<br/>classification, result generation"]
-    NEF["NEF: exposure"]
+    SENFC["SenF-C: sensing control<br/>authorization, gNB selection<br/>link, beam and dwell planning"]:::core
+    SENFP["SenF-P: sensing processing<br/>multistatic fusion, tracking<br/>classification, results"]:::core
+    NEF["NEF: exposure"]:::core
   end
-  AF["AF: sensing client"]
+  AF["AF: sensing client"]:::ext
   AF -- "sensing service request" --> NEF --> SENFC
   SENFC -- "sensing operation configuration" --> DU
   SENFC -- "beam and dwell plan" --> GPU
   GPU -- "sensing data reports" --> SENFP
-  SENFC -. "internal, not standardized" .- SENFP
+  SENFC -. "internal" .- SENFP
   SENFP -- "sensing results" --> NEF --> AF
+  classDef ran fill:#E3EEFB,stroke:#1F5FAD,stroke-width:1.5px,color:#0F1B2D
+  classDef gpu fill:#EAF6D6,stroke:#4E8A00,stroke-width:1.8px,color:#14250A
+  classDef core fill:#ECE7F7,stroke:#5B3FA0,stroke-width:1.5px,color:#1C1236
+  classDef ext fill:#F2F2F2,stroke:#6B6B6B,stroke-width:1.2px,color:#1A1A1A
+  classDef nv fill:#FFFFFF,stroke:#76B900,stroke-width:2px,stroke-dasharray:5 3,color:#14250A
+  classDef infra fill:#FFF4E0,stroke:#B26B00,stroke-width:1.3px,color:#2B1A00

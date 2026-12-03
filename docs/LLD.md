@@ -1,70 +1,169 @@
-# Low-Level Design (LLD)
+# DroneISAC: Low-Level Design
 
-Companion to [HLD.md](HLD.md). Link identifiers **L1 to L11** are used in
-[REQUIREMENTS.md](REQUIREMENTS.md) for per-link hardware and standards requirements.
+<table>
+<tr><td><b>Document</b></td><td>DISAC-LLD-001, Low-Level Design</td></tr>
+<tr><td><b>Issue</b></td><td>2.0, 3 December 2026</td></tr>
+<tr><td><b>Status</b></td><td>Research prototype</td></tr>
+<tr><td><b>Author</b></td><td>Ramy Reda (Master's research, Electrical Engineering, Electrical Communications)</td></tr>
+<tr><td><b>Parent</b></td><td><a href="HLD.md">DISAC-HLD-001</a>. Link identifiers L1 to L12 are also used in <a href="REQUIREMENTS.md">REQUIREMENTS.md</a></td></tr>
+</table>
+
+| Issue | Date | Change |
+|---|---|---|
+| 1.0 | Nov 2026 | Site hardware, waveform, GPU pipeline, message schemas |
+| 2.0 | Dec 2026 | Interface catalogue with L12 (E3). Uplink SRS pipeline. E3 replay trace format. SDK-aligned KPIs. Module map and verification matrix |
 
 ---
 
-## 1. Site hardware and links
+## Contents
 
-<p align="center"><img src="diagrams/lld-site-hardware.png" alt="Site hardware and links L1 to L9" width="100%"/></p>
+1. [Site hardware and interfaces](#1-site-hardware-and-interfaces)
+2. [Sensing waveforms](#2-sensing-waveforms)
+3. [Downlink GPU pipeline](#3-downlink-gpu-pipeline-m1-m2)
+4. [Sensing session sequence](#4-sensing-session-sequence)
+5. [Uplink SRS pipeline](#5-uplink-srs-pipeline-m3)
+6. [E3 replay trace format](#6-e3-replay-trace-format)
+7. [Message schemas](#7-message-schemas)
+8. [Performance metrics](#8-performance-metrics)
+9. [Timing and synchronisation budget](#9-timing-and-synchronisation-budget)
+10. [Failure and degradation handling](#10-failure-and-degradation-handling)
+11. [Software module map](#11-software-module-map)
+12. [Verification matrix](#12-verification-matrix)
 
-<sub>Figure: Site hardware and links L1 to L9. Editable source: [lld-site-hardware.mmd](diagrams/lld-site-hardware.mmd)</sub>
+---
 
-| Link | From to | Carries | Typical rate |
-|---|---|---|---|
-| L1 | Access RU to fronthaul switch | DL/UL IQ (U-plane), C-plane incl. sensing beam IDs, S-plane, M-plane | 10 to 100 Gbit/s |
-| L2 | Sensing RU to fronthaul switch | UL IQ of the sensing REs, C-plane from DU, M-plane (Tx disabled) | about 2.6 Gbit/s sensing REs only at 12-bit BFP |
-| L3 | Fronthaul switch to DU | Aggregated 7.2x traffic | 25 to 100 Gbit/s |
-| L4 | Switch mirror to edge GPU NIC | Copy of L2 (C-plane + U-plane) | as L2 |
-| L5 | Grandmaster to switch, RUs | PTP G.8275.1 + SyncE | under 10 Mbit/s |
-| L6 | DU to CU / 5G Core | F1, NG | as today |
-| L7 | SenF-C to gNB | Sensing operation configuration (TS 23.137 procedures) | kbit/s, event driven |
-| L8 | SenF-C to edge GPU | Beam sweep plan, micro-Doppler dwell requests | about 20 kbit/s |
-| L9 | Edge GPU to SenF-P | Sensing data reports, dwell features | about 0.2 Mbit/s per link |
-| L10 | SenF to NEF, NEF to AF, SenF to trusted AF | SEN1, N33, SEN3 | about 0.15 Mbit/s per session |
-| L11 | Between sites | Nothing beyond common GNSS/PTP time (bistatic needs time, not data) | 0 |
+## 1. Site hardware and interfaces
 
-## 2. Sensing waveform
+<p align="center"><img src="diagrams/lld-site-hardware.png" alt="Site hardware and links" width="100%"/></p>
+<p align="center"><sub><b>Figure 1.</b> Site hardware and links L1 to L12. Source: <a href="diagrams/lld-site-hardware.mmd">lld-site-hardware.mmd</a></sub></p>
 
-| Parameter | Value (n78 baseline) | Notes |
+| Link | From to | Protocol / standard | Carries | Typical rate |
+|---|---|---|---|---|
+| L1 | Access RU to fronthaul switch | O-RAN 7.2x CUS + M-plane | DL/UL IQ, C-plane with sensing beam IDs | 10 to 100 Gbit/s |
+| L2 | Sensing RU to fronthaul switch | O-RAN 7.2x, Tx disabled | UL IQ of the sensing REs, C-plane, M-plane | about 2.6 Gbit/s at 12-bit BFP |
+| L3 | Fronthaul switch to DU | O-RAN 7.2x | Aggregated fronthaul | 25 to 100 Gbit/s |
+| L4 | Switch mirror to edge GPU NIC | Port mirror, eCPRI | Copy of L2, C-plane + U-plane | as L2 |
+| L5 | Grandmaster to switch and RUs | ITU-T G.8275.1 PTP + SyncE | Time and frequency | under 10 Mbit/s |
+| L6 | DU to CU / 5G Core | F1, NG | Normal RAN traffic | as today |
+| L7 | SenF-C to gNB | TS 23.137 procedures | Sensing operation configuration | kbit/s, event driven |
+| L8 | SenF-C to edge GPU | Prototype JSON (section 7) | Beam sweep plan, micro-Doppler dwells | about 20 kbit/s |
+| L9 | Edge GPU to SenF-P | Prototype JSON (section 7) | Sensing data reports, dwell features | about 0.2 Mbit/s per link |
+| L10 | SenF to NEF to AF | SEN1, N33, SEN3 | Sensing results | about 0.15 Mbit/s per session |
+| L11 | Between sites | n/a | Nothing beyond common GNSS/PTP time | 0 |
+| L12 | DU (GPU L1) to edge GPU, **optional** | E3 shared memory / dApp, E3 replay trace for offline use | SRS IQ grid, channel estimates, per-UE SRS metrics | about 1 Gbit/s per cell (314,496 B x 400 SRS/s) |
+
+## 2. Sensing waveforms
+
+| Parameter | Downlink sensing RS (M1, M2) | Uplink SRS (M3, dataset numerology) |
 |---|---|---|
-| Carrier / bandwidth | 3.5 GHz, 100 MHz (273 PRB) | other bands in [ROADMAP.md](ROADMAP.md) |
-| SCS | 30 kHz | slot 0.5 ms |
-| Sensing REs | comb-2 (1638 REs per symbol) | PRS / CSI-RS style known symbols |
-| Occasions | 1 symbol per slot, 128 per CPI | CPI 64 ms, Doppler bin 15.6 Hz |
-| Range resolution | 1.5 m monostatic | unambiguous 2.5 km (comb-2) |
-| Velocity | 0.67 m/s resolution, 42.8 m/s max radial | |
-| Micro-Doppler dwell | 2048 consecutive symbols on one cell | 28 kHz rate, 73 ms |
+| Band / carrier | n78, 3.5 GHz (other bands in [ROADMAP.md](ROADMAP.md)) | n48, 3.625 GHz |
+| Bandwidth, SCS | 100 MHz (273 PRB), 30 kHz | 100 MHz (273 PRB), 30 kHz |
+| Pattern | comb 2, 1638 REs per symbol | comb 2, C_SRS 61 (272 PRB), 1632 pilot tones, n_ID 40 |
+| Occasions | 1 symbol per slot (2000 /s), 128 per CPI | every 2.5 ms (400 /s), 128 per CPI |
+| CPI | 64 ms | 0.32 s |
+| Range resolution | 1.5 m (monostatic) | 3.06 m of bistatic path (tone spacing 60 kHz) |
+| Unambiguous range | 2.5 km | 5 km of path |
+| Doppler | bin 15.6 Hz, ±1 kHz | bin 3.1 Hz, ±200 Hz |
+| Velocity | 0.67 m/s resolution, 42.8 m/s max radial | 0.26 m/s rate resolution, ±16.6 m/s rate |
+| Receive array | 8 x 4 sensing RU | 2 x 2 (0.145 m) or 1 x 4 |
 
-## 3. GPU processing pipeline (per link, per CPI)
+## 3. Downlink GPU pipeline (M1, M2)
 
-<p align="center"><img src="diagrams/lld-gpu-pipeline.png" alt="GPU processing pipeline" width="100%"/></p>
+<p align="center"><img src="diagrams/lld-gpu-pipeline.png" alt="GPU pipeline" width="70%"/></p>
+<p align="center"><sub><b>Figure 2.</b> Downlink GPU pipeline per link and per CPI. Source: <a href="diagrams/lld-gpu-pipeline.mmd">lld-gpu-pipeline.mmd</a></sub></p>
 
-<sub>Figure: GPU processing pipeline. Editable source: [lld-gpu-pipeline.mmd](diagrams/lld-gpu-pipeline.mmd)</sub>
-
-| Step | Array shape | Main GPU primitive | Code |
+| Step | Array shape | GPU primitive | Function |
 |---|---|---|---|
 | Ingest | 32 x 128 x 1638 | elementwise (BFP decode, LS) | `fronthaul.fronthaul_tap` |
-| Sync | 32 x 128 | 1 x IFFT + phase fit | `processing.sync_correct` |
-| Range IFFT | 32 x 128 x 2048 -> 1640 | cuFFT batched C2C | `processing.periodogram` |
+| Sync | 32 x 128 | IFFT + phase fit, ±800 ns capture | `processing.sync_correct` |
+| Clutter removal | 32 x 128 x 1638 | mean removal, or Doppler band stop when `ProcParams.clutter_band_hz > 0` | `processing.periodogram` |
+| Range IFFT | 32 x 128 x 2048 to 1640 | cuFFT batched C2C | `processing.periodogram` |
 | Doppler FFT | 32 x 128 x 1640 | cuFFT batched C2C | `processing.periodogram` |
 | Beam FFT | 8 x 4 x 128 x 1640 | cuFFT 2D | `processing.periodogram` |
 | CFAR | 128 x 1640 | `cupyx.scipy.ndimage.uniform_filter1d` | `processing.spatial_detect` |
-| DoA | per detection | small FFT on host | `processing.angle_from_snapshot` |
+| DoA | per detection | zero-padded FFT + parabolic refinement | `processing.angle_from_snapshot` |
 
-Real-time budget: one CPI every 64 ms per link. CPU reference: about 0.5 s per link per CPI. The GPU target is
-under 20 ms per link, so one edge GPU serves 3 links with margin. Optimisation backlog: batch all links in
-one cuFFT plan, CUDA Graphs for the fixed pipeline, fused MTI + window kernel, CUDA streams per link,
-zero-copy ingest through DOCA GPUNetIO.
+**Real-time budget.** One CPI every 64 ms per link. The CPU reference takes about 0.5 s per link per CPI.
+The GPU target is under 20 ms per link, so one edge GPU serves three links with margin. Optimisation backlog:
+- one cuFFT plan for all links
+- CUDA Graphs for the fixed pipeline
+- a fused MTI and window kernel
+- one CUDA stream per link
+- zero-copy ingest through DOCA GPUNetIO
 
 ## 4. Sensing session sequence
 
-<p align="center"><img src="diagrams/lld-session-sequence.png" alt="Sensing session sequence" width="100%"/></p>
+<p align="center"><img src="diagrams/lld-session-sequence.png" alt="Session sequence" width="85%"/></p>
+<p align="center"><sub><b>Figure 3.</b> Sensing session sequence (TS 23.137 roles). Source: <a href="diagrams/lld-session-sequence.mmd">lld-session-sequence.mmd</a></sub></p>
 
-<sub>Figure: Sensing session sequence. Editable source: [lld-session-sequence.mmd](diagrams/lld-session-sequence.mmd)</sub>
+## 5. Uplink SRS pipeline (M3)
 
-## 5. Message schemas (wire format of the prototype)
+<p align="center"><img src="diagrams/lld-srs-pipeline.png" alt="Uplink SRS pipeline" width="85%"/></p>
+<p align="center"><sub><b>Figure 4.</b> Uplink SRS bistatic pipeline. Source: <a href="diagrams/lld-srs-pipeline.mmd">lld-srs-pipeline.mmd</a></sub></p>
+
+| Step | Operation | Default | Function |
+|---|---|---|---|
+| 1 | Read the slot record and slice the UE's SRS symbol from the `[A, n_sym, 3276]` fp16 grid | | `e3trace.E3Trace` |
+| 2 | Despread: `H = Y[tones] * conj(x)`, with x the TS 38.211 Zadoff-Chu pilot | comb 2, C_SRS 61, n_ID 40 | `e3trace.srs_pilot`, `E3Trace.read_csi` |
+| 3 | Find the direct path in each slot's delay profile (8x oversampled). Remove its delay (UE timing advance) and phase | phase per receive chain | `srs_sensing.align_to_direct_path` |
+| 4 | Project out all slow-time components inside ±band around zero Doppler (orthonormal band basis) | 0.78 Hz | `srs_sensing.doppler_band_stop` |
+| 5 | Project out the strongest spatial signatures of the slow-time mean channel | rank 1 | `srs_sensing.spatial_null` |
+| 6 | Delay IFFT (Hann, 2x oversampled), Doppler FFT (Hann, 2x), power summed over antennas | | `srs_sensing.range_doppler` |
+| 7 | 2D CA-CFAR, local maxima, grouping within 0.77 m and 6.1 m/s | Pfa 1e-10 | `srs_sensing.cfar`, `detect_cpis` |
+| 8 | Bartlett DoA on the unprojected cube. Flagged as ambiguous when spacing exceeds λ/2 | | `srs_sensing.bartlett_azimuth` |
+
+**Why per-chain alignment (decision D8).** Each receive chain's phase drift multiplies every path on that chain.
+A common-phase reference removes only the average drift, so the leftover spreads the static clutter across
+every Doppler bin. The zero-Doppler band and the rank-1 null cannot remove that skirt. Referencing each chain
+to its own direct path removes the drift exactly. The array signature of the direct path is then put back,
+so angles are kept.
+
+Synthetic result: UE-to-gNB SRS link, 2x2 array, 25 static scatterers, drone at 15 m/s,
+chain drift 0.1 Hz/√s, 1280 slots. Run `python scripts/srs_trace_pipeline.py`; results are in
+`results/srs_trace/synthetic_summary.json`.
+
+| Setting | Pd | False alarms per CPI | Excess-path RMSE |
+|---|---|---|---|
+| A. No clutter suppression | 0.70 | 16.0 | 0.38 m |
+| B. Slow-time mean removal | 1.00 | 10.6 | 0.39 m |
+| C. Band ±0.78 Hz + spatial null rank 1 (SDK measured-data setting) | 1.00 | 10.3 | 0.51 m |
+| D. C + per-chain direct-path alignment | **1.00** | **0.0** | **0.39 m** |
+
+<p align="center"><img src="../results/srs_trace/srs_rd_maps.png" alt="SRS range-Doppler maps" width="100%"/></p>
+<p align="center"><sub><b>Figure 5.</b> Range-Doppler maps for settings A to D. The drone is at 48 m excess path and +12 m/s.</sub></p>
+
+**Limits.** The chain-drift model is a simulation assumption: chains that share one LO drift together, and then
+common-phase alignment is enough. Over long records, drift biases the angle by a few degrees, because the kept
+array signature is a mean over the record. The cure is a short reference window, or the direct-path signature
+predicted from the known UE position in `network.json`.
+
+## 6. E3 replay trace format
+
+This format is implemented byte for byte in `droneisac/e3trace.py`, following [R6]. All fields are
+little-endian and packed.
+
+| Structure | Size | Fields (in wire order) |
+|---|---|---|
+| FileHeader | 16 B | `magic` = "E3RT", `version` = 0x010200, `shm_layout_version`, reserved |
+| RecordHeader | 8 B | `tag` (1 PUSCH, 2 SRS), reserved, `payload_len` |
+| SrsSlotHeader | 32 B | `timestamp_ns`, `timestamp_tai_ns`, `sfn`, `slot`, `cell_id`, `n_cells`, `n_rx_ant_srs`, `srs_cell_start_sym`, `srs_cell_n_srs_sym`, `n_srs_ue`, `n_prb_ul_bwp` |
+| SrsUeMetrics | 74 B | `rnti`, `wideband_snr`, ..., `toa_us`, `comb_size`, `comb_offset`, `start_sym`, `cyclic_shift`, ..., `sequence_id`, `config_idx`, ... (34 fields) |
+| Blob | 4 B + len | IQ grid `[n_rx, n_sym, 3276]`, fp16 interleaved I/Q, subcarrier fastest. Then per UE: `srs_hest`, `srs_rb_snr` (len 0 = absent) |
+
+| Operation | API |
+|---|---|
+| Open and index a trace (memory-mapped) | `E3Trace(path)`, `len(tr)`, `tr.rntis()` |
+| One UE's comb CSI `[antenna, slot, tone]` | `tr.read_csi(rnti, start, stop)` returns `H, t_s, toa_us, ue_cfg` |
+| Export simulated CSI for E3 agent replay | `write_trace(path, H, slot_rate_hz=400, n_sym_buf=6)` |
+| Run geometry and ground truth | `load_network("network.json")`, `load_targets("targets.json")` |
+
+A dataset record holds 4 antennas x 6 symbols x 3276 subcarriers = 314,496 bytes of IQ. Audit check C26
+confirms the writer produces exactly this size, and that the fp16 round-trip error is 2e-4.
+
+## 7. Message schemas
+
+These are the wire formats of the prototype (JSON). A production system would carry them on the TS 23.137
+service operations.
 
 ```jsonc
 // SensingServiceRequest (AF -> NEF -> SenF-C)
@@ -83,6 +182,9 @@ zero-copy ingest through DOCA GPUNetIO.
                  "u": [-0.61, 0.79, 0.08], "snr_db": 31.2, "amp2_re": 1.2e-19, "n_lines": 3}],
  "sync": {"timing_ns": 20.1, "cfo_hz": 4.0}, "beam": null}
 
+// SrsDetection (uplink SRS chain, per CPI)
+{"t_s": 0.16, "excess_path_m": 68.3, "rate_mps": -15.6, "snr_db": 21.3, "az_deg": -57.3, "az_ambiguous": false}
+
 // SensingResult (SenF-P -> NEF / trusted AF)
 {"session_id": "S1", "t": 4.03, "objects": [{"object_id": 7, "position_m": [281.2, 299.4, 60.3],
   "velocity_mps": [0.1, -0.2, 0.0], "class": "multirotor", "class_confidence": 0.82,
@@ -90,20 +192,68 @@ zero-copy ingest through DOCA GPUNetIO.
  "fulfilment": {"accuracy_met": true, "objects": 8}}
 ```
 
-## 6. Timing and synchronisation budget
+## 8. Performance metrics
+
+The metric definitions follow the aerial-isac-sdk ([R8]), so DroneISAC numbers can be compared directly with
+NVIDIA's published OTA results. They are implemented in `droneisac/metrics.py`.
+
+| KPI | Definition | Function |
+|---|---|---|
+| `target_tracked` | Share of target-frames with an assigned estimate (Hungarian, horizontal gate 3 m) | `score_tracks` |
+| `false_per_frame` | Unassigned estimates per frame (ghosts and duplicates) | `score_tracks` |
+| `frames_with_false_track`, `false_track_share` | How often a frame has a false track; share of reports that are false | `score_tracks` |
+| `horizontal_rmse_m`, `within_1m`, `vertical_rmse_m` | Errors of assigned estimates only | `score_tracks` |
+| `gospa_m` | GOSPA per frame (p = 2, c = 3 m, α = 2), averaged | `score_tracks` |
+| `detection_probability`, `false_alarms_per_cpi` | Detection matched when excess path is within 3 m and rate within 1 m/s | `score_detections` |
+
+The project's earlier coverage metric used a 30 m gate. That metric is kept in the demo summaries for
+continuity. The 3 m SDK metric is stricter, and it is the one to quote when comparing with other systems.
+
+## 9. Timing and synchronisation budget
 
 | Item | Requirement | Reason |
 |---|---|---|
-| Monostatic (same site) | shared clock, no extra requirement | Tx and Rx RU on the same grandmaster |
-| Bistatic relative time error before correction | under 50 ns (target), up to about 100 ns tolerated | 1 ns = 0.3 m of path; corrected on the direct path to about 0.1 ns in simulation |
-| Bistatic CFO before correction | under 10 Hz | corrected on the direct path to under 0.01 Hz in simulation |
-| Direct path | line of sight between illuminator and sensing RU | needed for the correction; without it, use a reference reflector or tighter PTP class |
+| Monostatic (same site) | Shared clock, nothing more | Tx and Rx RU on the same grandmaster |
+| Bistatic time error before correction | Under 50 ns target, about 100 ns tolerated (±800 ns capture) | 1 ns = 0.3 m of path. Corrected on the direct path to about 0.1 ns in simulation |
+| Bistatic CFO before correction | Under 10 Hz | Corrected on the direct path to under 0.01 Hz in simulation |
+| Uplink SRS | No network timing requirement | Timing advance and UE oscillator phase are removed per slot on the direct path |
+| Direct path | Line of sight between illuminator and receiver | Needed for correction. Otherwise use a reference reflector or a tighter PTP class |
 
-## 7. Failure and degradation handling
+## 10. Failure and degradation handling
 
 | Condition | Detection | Behaviour |
 |---|---|---|
-| Bistatic link lost or no direct path | sync peak not found | SenF-P continues with remaining links; monostatic keeps coverage |
-| Sensing RU saturation / AGC clipping | fronthaul peak-to-RMS check | raise back-off, report degraded quality in `fulfilment` |
-| GPU overrun (CPI not done in 64 ms) | stage timers | drop to wide beam, skip dwells, keep detection |
-| Accuracy not met | `position_sigma_m` above request | flag in `fulfilment`; SenF-C may add links or dwell |
+| Bistatic link lost or no direct path | Sync peak not found | SenF-P continues with the remaining links. Monostatic keeps coverage |
+| Sensing RU saturation or AGC clipping | Fronthaul peak-to-RMS check | Raise back-off. Report degraded quality in `fulfilment` |
+| GPU overrun (CPI not done in 64 ms) | Stage timers | Drop to wide beam, skip dwells, keep detection |
+| Accuracy not met | `position_sigma_m` above the request | Flag in `fulfilment`. SenF-C may add links or dwells |
+| SRS UE leaves or changes RNTI | UE missing from slot records | Close the CPI. Re-key via `ue_map.csv` (IMSI) |
+| Corrupt or foreign trace | Magic, version or length check | Reject the file with a clear error |
+
+## 11. Software module map
+
+| Module | Responsibility |
+|---|---|
+| `backend.py` | CuPy/NumPy switch, GPU detection, `DRONEISAC_GPU=0` forces the CPU |
+| `config.py` | NR numerology, arrays, nodes, links, transmit beams |
+| `targets.py` | Material-aware target models, 8-type library, trajectories |
+| `channel.py` | Clutter, wind, multipath, CPI and burst simulation |
+| `fronthaul.py` | O-RAN BFP compression tap, transport budget |
+| `processing.py` | Downlink Stage 1 and Stage 2 |
+| `srs_sensing.py` | **New.** Uplink SRS chain and synthetic SRS scene |
+| `e3trace.py` | **New.** E3 replay trace reader/writer, SRS pilot, `network.json` and `targets.json` loaders |
+| `metrics.py` | **New.** SDK-aligned detection and track KPIs |
+| `localize.py`, `tracker.py`, `classify.py` | Fusion, tracking, micro-Doppler classification |
+| `senf.py` | TS 23.137 functions and message bus |
+
+## 12. Verification matrix
+
+| Requirement | Verified by |
+|---|---|
+| E3 trace layout matches `replay_format.hpp` (16, 8, 32, 74 B structs) | `tests/test_e3trace.py::test_struct_sizes_match_replay_format` |
+| Dataset IQ blob size and fp16 round trip | Audit C26, `test_trace_roundtrip` |
+| SRS pilot numerology (1632 tones, comb 2) | `test_srs_pilot_matches_dataset_numerology` |
+| Band stop removes in-band and keeps out-of-band Doppler | `test_band_stop_and_spatial_null` |
+| Uplink SRS detection with phase drift | Audit C27, `test_synthetic_srs_link_detects_drone` |
+| KPI definitions (3 m gate, false per frame) | Audit C28, `test_score_tracks_sdk_definitions` |
+| Downlink chain, fusion, tracking, classifier | Audit C01 to C25 ([AUDIT.md](AUDIT.md)) |

@@ -1,14 +1,14 @@
 # Functional Audit
 
 **Date:** 3 December 2026 · **Backend:** CPU (NumPy); no NVIDIA GPU in the audit environment
-**Reproduce:** `python scripts/audit.py` (25 checks, exit code 1 on any failure) and the script runs below.
+**Reproduce:** `python scripts/audit.py` (28 checks, exit code 1 on any failure) and the script runs below.
 
 Every module was checked against ground truth (known target position, speed, angle, timing offset) and every
 script was run end to end. PASS = works as specified, WARN = works but reaches a documented limit, FAIL = bug.
 
 ## 1. Result after fixes
 
-**22 PASS · 3 WARN · 0 FAIL** (before fixes: 17 PASS · 1 WARN · 5 FAIL)
+**25 PASS · 3 WARN · 0 FAIL** (checks C01 to C25 before fixes: 17 PASS · 1 WARN · 5 FAIL; C26 to C28 added in v0.3.0)
 
 | # | Check | Result | Measured |
 |---|---|---|---|
@@ -37,6 +37,9 @@ script was run end to end. PASS = works as specified, WARN = works but reaches a
 | C23 | Target beyond the processed window (2.2 km) | **WARN** | not detected: window ends at 2 km (configurable `max_path_m`) |
 | C24 | Three drones 15 m apart | **WARN** | coverage 0.73 to 0.87, but 1.4 false tracks per frame (2.3 before the fix) |
 | C25 | Hovering plastic quad, multistatic end to end | PASS | coverage 0.87, RMSE 2.0 m |
+| C26 | E3 replay trace round trip (NVIDIA Aerial format) | PASS | IQ blob 314,496 B as in the dataset, fp16 error 2e-4 |
+| C27 | Uplink SRS bistatic detection with receive-chain phase drift | PASS | common-phase alignment 6.2 false alarms per CPI; per-chain alignment Pd 1.00, 0 false, range RMSE 0.44 m |
+| C28 | SDK-aligned track metrics | PASS | 3 m gate, false per frame and GOSPA match hand-computed values |
 
 ## 2. Scripts run end to end
 

@@ -1,84 +1,216 @@
-# High-Level Design (HLD)
+# DroneISAC: High-Level Design
 
-**System:** GPU-accelerated 5G NR Integrated Sensing and Communication (ISAC) for low-altitude drone detection
-**Scope:** monostatic and multistatic sensing from commercial-grade gNBs, vendor agnostic, NVIDIA GPU processing
-**Status:** research prototype (simulation validated; hardware integration on the roadmap)
+<table>
+<tr><td><b>Document</b></td><td>DISAC-HLD-001, High-Level Design</td></tr>
+<tr><td><b>System</b></td><td>GPU-accelerated 5G NR Integrated Sensing and Communication (ISAC) for low-altitude drone detection</td></tr>
+<tr><td><b>Issue</b></td><td>2.0, 3 December 2026</td></tr>
+<tr><td><b>Status</b></td><td>Research prototype. Validated in simulation; the measured-data path is implemented and unit tested</td></tr>
+<tr><td><b>Author</b></td><td>Ramy Reda (Master's research, Electrical Engineering, Electrical Communications)</td></tr>
+<tr><td><b>Companion documents</b></td><td><a href="LLD.md">LLD</a> · <a href="REQUIREMENTS.md">Requirements</a> · <a href="ROADMAP.md">Roadmap</a> · <a href="AUDIT.md">Audit</a> · <a href="LIMITATIONS.md">Limitations</a> · <a href="GPU_SETUP.md">GPU setup</a></td></tr>
+</table>
+
+**Revision history**
+
+| Issue | Date | Change |
+|---|---|---|
+| 1.0 | Nov 2026 | First release: TS 23.137 mapping, deployment view, data flow |
+| 1.1 | Dec 2026 | Results refreshed after the functional audit |
+| 2.0 | Dec 2026 | Document control, requirement identifiers, interface catalogue. New uplink SRS sensing mode. Interoperability with NVIDIA Aerial (E3 replay traces, aerial-isac-sdk metrics). Restyled diagrams |
 
 ---
 
-## 1. Design goals
+## Contents
 
-| # | Goal | How the design meets it |
+1. [Purpose and scope](#1-purpose-and-scope)
+2. [Design goals](#2-design-goals)
+3. [System context](#3-system-context)
+4. [Logical architecture](#4-logical-architecture-3gpp-ts-23137-mapping)
+5. [Sensing modes](#5-sensing-modes)
+6. [Deployment view](#6-deployment-view)
+7. [NVIDIA Aerial interoperability](#7-nvidia-aerial-interoperability)
+8. [End-to-end data flow](#8-end-to-end-data-flow)
+9. [Key design decisions](#9-key-design-decisions)
+10. [Performance summary](#10-performance-summary)
+11. [Risks and open issues](#11-risks-and-open-issues)
+12. [Terms and abbreviations](#12-terms-and-abbreviations)
+13. [References](#13-references)
+
+---
+
+## 1. Purpose and scope
+
+This document describes the architecture of DroneISAC. DroneISAC turns an existing 5G NR network into a
+sensor for drones flying below 300 m. It is written for R&D and engineering teams who need to judge
+three things: whether the approach is feasible, how it fits a standard network, and what it would take to deploy.
+
+**In scope:** monostatic, bistatic and multistatic sensing from gNBs. Processing on NVIDIA GPUs at the
+edge. Fusion, tracking and classification in the core-side sensing function. Exposure to applications.
+
+**Out of scope:** counter-measures, the radio design of the sensing RU, and commercial OSS/BSS integration.
+
+The design is **vendor agnostic**. It relies only on standard O-RAN 7.2x fronthaul and the 3GPP Release 19/20
+sensing architecture. NVIDIA GPUs are the reference compute platform.
+
+## 2. Design goals
+
+| ID | Goal | How the design meets it |
 |---|---|---|
-| G1 | Detect non-cooperative drones, including plastic, 3D-printed and foam airframes | Echo-based sensing (no UE on the target), material-aware models, rotor micro-Doppler |
-| G2 | Reuse the mobile network with minimum new hardware | One receive-only sensing RU per site next to the existing access RU; standard O-RAN 7.2x fronthaul |
-| G3 | Monostatic and multistatic from the same sites | Each sensing RU hears its own site (monostatic) and neighbouring sites (bistatic) |
-| G4 | Real time | Stage 1 and Stage 2 on an edge NVIDIA GPU per site, inside the 64 ms CPI |
+| G1 | Detect non-cooperative drones, including plastic, 3D-printed and foam airframes | Echo-based sensing, so the target carries no UE. Material-aware RCS models. Rotor micro-Doppler |
+| G2 | Reuse the mobile network with minimum new hardware | One receive-only sensing RU per site, next to the existing access RU, on standard O-RAN 7.2x |
+| G3 | Monostatic and multistatic sensing from the same sites | Each sensing RU hears its own site (monostatic) and neighbouring sites (bistatic) |
+| G4 | Real-time operation | Stage 1 and Stage 2 run on an edge NVIDIA GPU per site, inside the 64 ms CPI |
 | G5 | Standards alignment | Functional split of 3GPP TS 23.137 (SenE, SenF-C, SenF-P, NEF, AF) |
 | G6 | Low transport load | Only detection reports leave the site: kbit/s instead of Gbit/s of raw IQ |
-| G7 | Vendor neutrality | Any O-RAN 7.2x RU and DU; NVIDIA GPU for the sensing maths |
+| G7 | Vendor neutrality | Any O-RAN 7.2x RU and DU. NVIDIA GPU for the sensing maths |
+| G8 | Validation on measured radio data | Reader for NVIDIA Aerial E3 replay traces. Detection and tracking metrics aligned with the aerial-isac-sdk |
 
-## 2. System context
+## 3. System context
 
 <p align="center"><img src="diagrams/hld-system-context.png" alt="System context" width="100%"/></p>
+<p align="center"><sub><b>Figure 1.</b> System context. Source: <a href="diagrams/hld-system-context.mmd">hld-system-context.mmd</a></sub></p>
 
-<sub>Figure: System context. Editable source: [hld-system-context.mmd](diagrams/hld-system-context.mmd)</sub>
+The network lights up the airspace with its normal downlink, and with scheduled sensing reference signals.
+Dedicated sensing RUs receive the echoes. Each site turns them into detections at the edge. A central function
+fuses the detections into tracks, and applications consume those tracks through the standard exposure interfaces.
 
-The network illuminates the airspace with its normal downlink (plus scheduled sensing reference signals),
-receives the echoes on dedicated sensing RUs, turns them into detections at the edge and fuses them centrally
-into tracks that applications consume through standard exposure interfaces.
+**Diagram legend (all figures):**
+blue = RAN, green = edge GPU processing, purple = core / sensing function,
+grey = external, orange = timing and transport, dashed green = optional NVIDIA Aerial component.
 
-## 3. Logical architecture (3GPP TS 23.137 mapping)
+## 4. Logical architecture (3GPP TS 23.137 mapping)
 
-<p align="center"><img src="diagrams/hld-logical-architecture.png" alt="Logical architecture, 3GPP TS 23.137 mapping" width="100%"/></p>
+<p align="center"><img src="diagrams/hld-logical-architecture.png" alt="Logical architecture" width="100%"/></p>
+<p align="center"><sub><b>Figure 2.</b> Logical architecture and TS 23.137 functional split. Source: <a href="diagrams/hld-logical-architecture.mmd">hld-logical-architecture.mmd</a></sub></p>
 
-<sub>Figure: Logical architecture, 3GPP TS 23.137 mapping. Editable source: [hld-logical-architecture.mmd](diagrams/hld-logical-architecture.mmd)</sub>
+| Function | Responsibility (TS 23.137) | Realisation in this design | Code |
+|---|---|---|---|
+| SenE (gNB) | Receive configuration, generate and collect measurements, report to SenF-P | gNB, sensing RU and edge GPU. Reports detections and micro-Doppler features | `senf.SensingEntity` |
+| SenF-C | Authorize requests, select gNBs, configure sensing | Coverage-based gNB selection, illuminator choice, link set, beam sweep and dwells | `senf.SenFC` |
+| SenF-P | Collect reports, generate results | Gauss-Newton multistatic fusion, 3D Kalman/GNN tracking, random-forest classification | `senf.SenFP` |
+| NEF | Expose to untrusted AFs | Area filtering and position coarsening | `senf.NEF` |
+| AF | Consume results | Trusted (direct, SEN3) or untrusted (through NEF, N33) | prototype client |
 
-| Function | Responsibility (TS 23.137) | This design |
-|---|---|---|
-| SenE (gNB) | Receive configuration, generate and collect sensing measurements, report to SenF-P | gNB + sensing RU + edge GPU; reports detections and micro-Doppler features |
-| SenF-C | Receive and authorize requests, select gNBs, configure sensing | Coverage-based gNB selection, illuminator choice, mono + bistatic link set, beam sweep and track dwells |
-| SenF-P | Collect reports, generate results | Gauss-Newton multistatic fusion, 3D Kalman tracking, random-forest classification, quality check |
-| NEF | Expose to untrusted AFs | Area filtering and position coarsening |
-| AF | Consume results | Trusted (direct) or untrusted (through NEF) |
+## 5. Sensing modes
 
-## 4. Deployment view
+| Mode | Illuminator | Receiver | Observable | Status |
+|---|---|---|---|---|
+| M1 Monostatic | Site's own access RU (downlink) | Co-sited receive-only sensing RU | Range, Doppler, 2D angle | Implemented, simulated |
+| M2 Bistatic / multistatic downlink | Access RU of one site | Sensing RUs of neighbouring sites | Bistatic path, path rate, angle. 3D velocity when fused | Implemented, simulated |
+| M3 Uplink SRS bistatic **(new)** | A UE or fixed CPE transmitting periodic SRS | Ordinary gNB array (2x2 or 1x4) | Excess bistatic path, range rate, angle | Implemented. Runs on E3 replay traces (simulated or measured) |
 
-<p align="center"><img src="diagrams/hld-deployment.png" alt="Deployment view, three sites" width="100%"/></p>
+M3 needs no new radio hardware. It uses the SRS that the gNB already receives for channel sounding. This is
+the sensing mode of the NVIDIA over-the-air dataset ([R7]). It complements M1 and M2: it is low cost and
+available today, but its resolution and coverage are lower.
 
-<sub>Figure: Deployment view, three sites (all sites share GNSS / PTP time). Editable source: [hld-deployment.mmd](diagrams/hld-deployment.mmd)</sub>
+## 6. Deployment view
 
-* **Monostatic:** the illuminating site's own sensing RU, 2 to 3 m below the access RU, shares its clock.
-  Needs high Tx-to-Rx isolation (at least 95 dB in this design) but no inter-site sync.
-* **Bistatic / multistatic:** sensing RUs at neighbouring sites receive the same downlink. They need
-  GNSS / PTP time; residual timing offset and CFO are removed on the line-of-sight direct path.
-* **Benefit of multistatic:** one CPI gives the full 3D velocity vector, and extra links keep a target when one
-  link loses it. After the angle-estimation fix (see [AUDIT.md](AUDIT.md)) monostatic tracks are already accurate
-  (0.2 to 5.4 m RMSE in the link-level demo); geometry near a bistatic baseline is weak (9.5 m for the car).
+<p align="center"><img src="diagrams/hld-deployment.png" alt="Deployment view" width="65%"/></p>
+<p align="center"><sub><b>Figure 3.</b> Deployment view, three sites sharing GNSS/PTP time. Source: <a href="diagrams/hld-deployment.mmd">hld-deployment.mmd</a></sub></p>
 
-## 5. End-to-end data flow
+* **Monostatic.** The illuminating site's own sensing RU sits 2 to 3 m below the access RU and shares its clock.
+  It needs high Tx-to-Rx isolation (at least 95 dB in this design) but no inter-site synchronization.
+* **Bistatic and multistatic.** Sensing RUs at neighbouring sites receive the same downlink. They need GNSS/PTP
+  time. The residual timing offset and CFO are removed using the line-of-sight direct path.
+* **Uplink SRS.** No extra hardware. The UE's timing advance and oscillator phase are removed on the direct path,
+  per receive chain (see LLD section 5).
+
+## 7. NVIDIA Aerial interoperability
+
+<p align="center"><img src="diagrams/hld-nvidia-integration.png" alt="NVIDIA Aerial interoperability" width="80%"/></p>
+<p align="center"><sub><b>Figure 4.</b> Data sources and interoperability with NVIDIA Aerial. Source: <a href="diagrams/hld-nvidia-integration.mmd">hld-nvidia-integration.mmd</a></sub></p>
+
+| NVIDIA component | Licence | What this design uses | Where |
+|---|---|---|---|
+| Aerial CUDA-Accelerated RAN, E3 agent (standalone) and E3 replay trace format | Apache-2.0 | Byte-exact reader and writer of SRS records (`E3RT`, v1.2.0). Simulated channels can be replayed into a dApp | `droneisac/e3trace.py` |
+| `nvidia/aerial-isac-srs-iq` dataset | CC BY 4.0 | Measured SRS IQ (n48, 100 MHz, 400 SRS/s, 2x2 and 1x4 arrays) as validation input, with `network.json` and `targets.json` | `scripts/srs_trace_pipeline.py --trace` |
+| aerial-isac-sdk | Apache-2.0 | Clutter-suppression settings for measured data (zero-Doppler band 0.78 Hz, static spatial null rank 1, CFAR Pfa 1e-10). KPI definitions (3 m gate, `target_tracked`, `false_per_frame`, GOSPA) | `droneisac/srs_sensing.py`, `droneisac/metrics.py` |
+| dApp framework and Aerial Data Lake ([R9]) | Apache-2.0 | Target path for live SRS and channel estimates from a GPU-based DU (link L12, optional) | Roadmap WP2 |
+
+All interoperability code is independent and needs NumPy only. The SDK is an optional comparison baseline,
+not a dependency.
+
+## 8. End-to-end data flow
 
 | Step | Where | What | Rate (one site, 3 links) |
 |---|---|---|---|
-| 1 | Access RU | Transmits downlink + sensing reference signal (comb-2, one occasion per slot) | n/a |
-| 2 | Sensing RU | Receives echoes, 7.2x U-plane IQ, BFP 12 bit | about 2.6 Gbit/s per sensing RU (sensing REs only) |
-| 3 | Fronthaul switch | Mirrors C-plane + U-plane of the sensing RU to the edge GPU | same as step 2 |
-| 4 | Edge GPU Stage 1 | Sync, clutter map, MTI, range-Doppler periodogram, beams | stays in GPU memory |
+| 1 | Access RU | Downlink plus sensing reference signal (comb 2, one occasion per slot) | n/a |
+| 2 | Sensing RU | Echoes received, 7.2x U-plane IQ, BFP 12-bit | about 2.6 Gbit/s per sensing RU (sensing REs only) |
+| 3 | Fronthaul switch | Mirrors the sensing RU's C-plane and U-plane to the edge GPU | as step 2 |
+| 4 | Edge GPU Stage 1 | Sync, clutter map, MTI or Doppler band stop, range-Doppler, beams | stays in GPU memory |
 | 5 | Edge GPU Stage 2 | CFAR, rotor and hover detectors, DoA, range-azimuth map | stays in GPU memory |
-| 6 | SenE -> SenF-P | Sensing data reports (JSON in the prototype) | about 0.18 Mbit/s per link (measured) |
-| 7 | SenF-P | Fusion, tracking, classification via micro-Doppler dwells | n/a |
-| 8 | SenF-P -> NEF -> AF | Sensing results at the requested refresh rate (10 Hz) | about 0.15 Mbit/s |
+| 6 | SenE to SenF-P | Sensing data reports | about 0.18 Mbit/s per link (measured) |
+| 7 | SenF-P | Fusion, tracking, classification from micro-Doppler dwells | n/a |
+| 8 | SenF-P to NEF to AF | Sensing results at the requested refresh rate (10 Hz) | about 0.15 Mbit/s |
 
-## 6. Key design decisions
+## 9. Key design decisions
 
-| Decision | Alternatives considered | Rationale |
-|---|---|---|
-| Dedicated receive-only sensing RU per site | Full-duplex access RU; SDR receiver | Works with today's TDD gNBs; isolation achievable by spacing + RF design |
-| Fronthaul IQ tap | DU-internal channel estimates (dApp / E3) | Independent of DU vendor; the dApp path is supported as a second data source |
-| Edge GPU per site | Central GPU cluster | Raw IQ is about 4 orders of magnitude larger than reports |
-| 12-bit BFP for sensing streams | 9-bit (common for communication) | 9-bit breaks bistatic links with a steered beam (441 false detections per CPI vs 4) |
-| Wide sensing beam by default, sweep as option | Beam sweep + track dwells | After the audit fixes both perform similarly in simulation (0.56 vs 0.60 false tracks per frame) and sweep halves the search revisit; both are implemented |
-| TS 23.137 functional split | Monolithic sensing server | Matches the standard; lets SenF-P run in the operator cloud |
+| ID | Decision | Alternatives considered | Rationale |
+|---|---|---|---|
+| D1 | Dedicated receive-only sensing RU per site | Full-duplex access RU. SDR receiver | Works with today's TDD gNBs. Isolation is achievable by spacing and RF design |
+| D2 | Fronthaul IQ tap as the primary data path | DU-internal data through E3/dApp | Independent of the DU vendor. The E3 path is supported as a second source (D7) |
+| D3 | Edge GPU per site | Central GPU cluster | Raw IQ is about four orders of magnitude larger than reports |
+| D4 | 12-bit BFP for sensing streams | 9-bit, common for communication | 9-bit breaks bistatic links with a steered beam (441 vs 4 false detections per CPI) |
+| D5 | Wide sensing beam by default, sweep as an option | Sweep plus track dwells only | Similar false-track rate in simulation (0.56 vs 0.60 per frame). Sweep halves search revisit |
+| D6 | TS 23.137 functional split | Monolithic sensing server | Matches the standard. SenF-P can run in the operator cloud |
+| D7 | Support E3 replay traces and SDK metrics | Own formats only | Gives measured-data validation now, and results that can be compared with NVIDIA's published numbers |
+| D8 | Per-receive-chain direct-path alignment for SRS | Common phase only | Removes independent chain phase drift. Simulation: false alarms drop from 10.3 to 0 per CPI (LLD section 5) |
 
-See [LLD.md](LLD.md) for the hardware wiring, GPU pipeline and message schemas, and
-[REQUIREMENTS.md](REQUIREMENTS.md) for hardware, software and standards per link.
+## 10. Performance summary
+
+Simulation results after the functional audit (25 PASS, 3 WARN, 0 FAIL). Details are in [AUDIT.md](AUDIT.md).
+
+| Scenario | Coverage / Pd | Accuracy | False rate |
+|---|---|---|---|
+| Three-site architecture run, 8 targets | 90 to 97 % track coverage | median RMSE 0.8 m (0.4 to 10.7 m) | 0.56 tracks per frame |
+| Link-level, monostatic | n/a | RMSE 0.2 to 5.4 m | 0.68 tracks per frame |
+| Link-level, multistatic | n/a | RMSE 0.5 to 9.5 m | 0.15 tracks per frame |
+| Uplink SRS bistatic (synthetic E3 trace, 2x2, chain drift 0.1 Hz) | Pd 1.00 | excess path RMSE 0.39 m, rate RMSE 0.17 m/s | 0 per CPI |
+| Classifier (4 classes / drone vs non-drone) | 95 % / 97 % | n/a | n/a |
+
+For reference, NVIDIA's published OTA results with the same KPI definitions (track within 3 m) are 0.72 to
+1.00 of target-frames tracked, with 0.85 to 1.10 m horizontal RMSE ([R8]). Running DroneISAC on those
+captures is the next step of roadmap phase P1.
+
+## 11. Risks and open issues
+
+| ID | Risk | Impact | Mitigation |
+|---|---|---|---|
+| R1 | All headline results are simulated | Credibility | Measured-data path (section 7). Run on the OTA dataset next |
+| R2 | Not yet profiled on a GPU | Real-time claim not proven | CuPy backend ready. `scripts/benchmark.py` on DGX Spark or GH200 ([GPU_SETUP.md](GPU_SETUP.md)) |
+| R3 | Doppler aliasing above 42.8 m/s radial | Fast fixed-wing targets | Staggered PRI, or tracker-aided unfolding |
+| R4 | Closely spaced drones (15 m) | 1.4 false tracks per frame | Joint association (JPDA/PMBM). Planned |
+| R5 | The dataset's 0.145 m panel spacing is 1.75 wavelengths | Ambiguous SRS angles | Flag the ambiguity. Resolve it with multistatic geometry or the known UE position |
+
+## 12. Terms and abbreviations
+
+| Term | Meaning |
+|---|---|
+| AF | Application Function |
+| BFP | Block floating point (O-RAN IQ compression) |
+| CFAR / CA-CFAR | Constant false alarm rate / cell-averaging CFAR |
+| CPI | Coherent processing interval (128 slots, 64 ms downlink. 128 SRS, 0.32 s uplink) |
+| dApp | Distributed application running next to the DU with real-time PHY/MAC access (O-RAN nGRG) |
+| DoA | Direction of arrival |
+| E3 | Interface between the RAN and dApps. The E3 agent exposes PHY data in shared memory |
+| E3 replay trace | Binary file (`E3RT`) that the standalone E3 agent replays as live telemetry |
+| GOSPA | Generalized optimal sub-pattern assignment metric |
+| MTI | Moving target indication (slow-time mean removal) |
+| NEF | Network Exposure Function |
+| SenE / SenF-C / SenF-P | Sensing Entity / Sensing Function control / processing (TS 23.137) |
+| SRS | Sounding Reference Signal (TS 38.211 6.4.1.4) |
+
+## 13. References
+
+| ID | Reference |
+|---|---|
+| R1 | 3GPP TS 23.137, Architecture enhancements for Integrated Sensing and Communication |
+| R2 | 3GPP TR 22.837, Feasibility study on ISAC (use cases and requirements) |
+| R3 | 3GPP TS 38.211, NR physical channels and modulation (SRS, 6.4.1.4) |
+| R4 | O-RAN.WG4.CUS, Control, user and synchronization plane specification (7.2x) |
+| R5 | ITU-T G.8275.1, PTP telecom profile for phase/time synchronization |
+| R6 | NVIDIA Aerial CUDA-Accelerated RAN, `cuPHY-CP/e3agent-standalone/docs/trace_format.md` and `include/replay_format.hpp` (Apache-2.0), github.com/NVIDIA/aerial-cuda-accelerated-ran |
+| R7 | NVIDIA, Aerial ISAC SRS IQ dataset (CC BY 4.0), huggingface.co/datasets/nvidia/aerial-isac-srs-iq |
+| R8 | NVIDIA, aerial-isac-sdk, `examples/ota/README.md` (Apache-2.0), github.com/NVIDIA/aerial-isac-sdk |
+| R9 | D. Villa et al., Programmable and GPU-Accelerated Edge Inference for Real-Time ISAC on NVIDIA ARC-OTA, arXiv:2512.06493 |
+
+The full bibliography (50 entries) is in the [README](../README.md#references).

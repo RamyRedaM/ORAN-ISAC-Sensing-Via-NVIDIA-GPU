@@ -85,16 +85,17 @@ is listed wherever it exists; RU and switch firmware comes from the hardware ven
 2. [What the simulator does](#what-the-simulator-does)
 3. [Key results](#key-results)
 4. [System architecture](#system-architecture)
-5. [Running on NVIDIA GPUs](#running-on-nvidia-gpus)
-6. [Hardware, software and standards](#hardware-software-and-standards)
-7. [Band roadmap: n41, n77, n78, FR3 cmWave, FR2 mmWave](#band-roadmap)
-8. [Quick start](#quick-start)
-9. [Repository layout](#repository-layout)
-10. [Validation status and limitations](#validation-status-and-limitations)
-11. [Roadmap and sponsorship opportunities](#roadmap-and-sponsorship-opportunities)
-12. [Research context](#research-context)
-13. [Citation and license](#citation-and-license)
-14. [References](#references)
+5. [Measured-data path: NVIDIA Aerial E3 traces and uplink SRS sensing](#measured-data-path-nvidia-aerial-e3-traces-and-uplink-srs-sensing)
+6. [Running on NVIDIA GPUs](#running-on-nvidia-gpus)
+7. [Hardware, software and standards](#hardware-software-and-standards)
+8. [Band roadmap: n41, n77, n78, FR3 cmWave, FR2 mmWave](#band-roadmap)
+9. [Quick start](#quick-start)
+10. [Repository layout](#repository-layout)
+11. [Validation status and limitations](#validation-status-and-limitations)
+12. [Roadmap and sponsorship opportunities](#roadmap-and-sponsorship-opportunities)
+13. [Research context](#research-context)
+14. [Citation and license](#citation-and-license)
+15. [References](#references)
 
 ---
 
@@ -140,7 +141,8 @@ All figures are from simulation on CPU (see [limitations](#validation-status-and
 | Transport saved by edge processing | **about 15,000x** (7.8 Gbit/s raw IQ vs 0.53 Mbit/s of reports, 3 links) |
 | Fronthaul bits needed | **12-bit BFP**: 9-bit gives 441 false detections per CPI on a bistatic link with a steered beam, 12-bit gives 4 |
 | Steered sensing beams + track dwells vs one wide beam | similar after the audit fixes (**0.60 vs 0.56** false tracks per frame); kept as an option |
-| Functional audit (`scripts/audit.py`, 25 checks) | **22 pass, 3 warnings, 0 failures** after fixing 4 bugs ([AUDIT.md](docs/AUDIT.md)) |
+| Uplink SRS bistatic, synthetic E3 trace with receive-chain phase drift | **Pd 1.00, 0 false alarms per CPI**, excess-path RMSE 0.39 m |
+| Functional audit (`scripts/audit.py`, 28 checks) | **25 pass, 3 warnings, 0 failures** after fixing 4 bugs ([AUDIT.md](docs/AUDIT.md)) |
 
 <table>
 <tr>
@@ -189,6 +191,43 @@ Full documents:
 * **[LIMITATIONS.md](docs/LIMITATIONS.md)**: what is not yet proven, and why results are from the CPU
 * **[GPU_SETUP.md](docs/GPU_SETUP.md)**: driver, CUDA and CuPy requirements, install and verification on NVIDIA GPUs
 * **[AUDIT.md](docs/AUDIT.md)**: functional audit of every module (25 checks), bugs found and fixed, open issues
+
+## Measured-data path: NVIDIA Aerial E3 traces and uplink SRS sensing
+
+DroneISAC now reads and writes the **E3 replay trace** format of NVIDIA Aerial CUDA-Accelerated RAN. This is
+the format of the over-the-air [`nvidia/aerial-isac-srs-iq`](https://huggingface.co/datasets/nvidia/aerial-isac-srs-iq)
+dataset (n48, 3.625 GHz, 100 MHz, 400 SRS per second, 2x2 and 1x4 gNB arrays). It gives the project two things:
+
+* **Validation on real radio data.** Measured SRS IQ runs through a new uplink SRS bistatic chain (sensing mode M3).
+* **A bridge to the NVIDIA stack.** Any simulated channel can be exported as a trace that the E3 agent replays
+  into a dApp as if it were live RAN telemetry.
+
+| What was reused or aligned from NVIDIA's repositories | DroneISAC function |
+|---|---|
+| E3 trace layout from `replay_format.hpp` (FileHeader, SrsSlotHeader 32 B, SrsUeMetrics 74 B, fp16 IQ blob) | `e3trace.E3Trace`, `e3trace.write_trace` |
+| SRS pilot per TS 38.211 (comb 2, C_SRS 61, 1632 tones) and least-squares despreading | `e3trace.srs_pilot`, `E3Trace.read_csi` |
+| SDK `network.json` and `targets.json` run files | `e3trace.load_network`, `e3trace.load_targets` |
+| Measured-data clutter suppression: zero-Doppler band ±0.78 Hz, static spatial null rank 1, CFAR Pfa 1e-10 | `srs_sensing.doppler_band_stop`, `spatial_null`, `detect_cpis` |
+| KPI definitions: 3 m gate, `target_tracked`, `false_per_frame`, GOSPA | `metrics.score_tracks`, `metrics.score_detections` |
+| **Added on top:** per-receive-chain direct-path alignment | `srs_sensing.align_to_direct_path` |
+
+```bash
+python scripts/srs_trace_pipeline.py                        # synthetic SRS link -> E3 trace -> read back -> detect -> score
+python scripts/srs_trace_pipeline.py --trace run-002/srs_iq.trace \
+    --network run-002/network.json --targets run-002/targets.json   # a measured run of the dataset
+```
+
+| Synthetic UE-to-gNB SRS link (2x2 array, receive-chain phase drift) | Pd | False alarms per CPI |
+|---|---|---|
+| Slow-time mean removal | 1.00 | 10.6 |
+| Band ±0.78 Hz + spatial null rank 1 | 1.00 | 10.3 |
+| Same + per-chain direct-path alignment | **1.00** | **0.0** |
+
+<p align="center"><img src="results/srs_trace/srs_rd_maps.png" alt="SRS range-Doppler maps" width="100%"/></p>
+
+The code is independent, needs NumPy only, and the SDK is not a dependency. Design details are in
+[HLD section 7](docs/HLD.md#7-nvidia-aerial-interoperability) and [LLD sections 5 and 6](docs/LLD.md#5-uplink-srs-pipeline-m3).
+The dataset (about 141 GB) has not been run here yet; that is the next step of roadmap phase P1 ([ROADMAP.md](docs/ROADMAP.md)).
 
 ## Running on NVIDIA GPUs
 
@@ -318,7 +357,8 @@ python scripts/band_study.py --out out/                        # n41 / n77 / n78
 python scripts/rcs_and_range.py --out out/                     # RCS budget and Pd vs range
 python scripts/run_demo.py --out out/                          # link-level demo and plots
 python scripts/benchmark.py                                    # per-CPI timing on the active device
-python scripts/audit.py                                        # 25 ground-truth checks: PASS / WARN / FAIL
+python scripts/srs_trace_pipeline.py                           # uplink SRS sensing on an E3 replay trace
+python scripts/audit.py                                        # 28 ground-truth checks: PASS / WARN / FAIL
 pytest -q
 ```
 
@@ -336,13 +376,17 @@ droneisac/
   channel.py     per-link CPI synthesis: targets, clutter, foliage, direct path, leakage, noise, clock errors
   fronthaul.py   O-RAN 7.2x IQ tap: AGC, 16-bit, block floating point, data volume
   processing.py  Stage 1 periodogram and Stage 2 detection, DoA, range-azimuth map
+  srs_sensing.py uplink SRS bistatic chain (band stop, spatial null, CFAR, DoA) and synthetic SRS scene
+  e3trace.py     NVIDIA Aerial E3 replay trace reader / writer, SRS pilot, network.json / targets.json
+  metrics.py     KPIs aligned with aerial-isac-sdk (3 m gate, false per frame, GOSPA)
   localize.py    monostatic / bistatic geometry, multistatic Gauss-Newton fusion, 3D velocity
   tracker.py     3D constant-velocity Kalman filter with GNN association
   classify.py    micro-Doppler features, range-gate search, random forest
   senf.py        TS 23.137 roles: SensingEntity, SenF-C, SenF-P, NEF, message bus
   scenario.py    demo network and targets
   pipeline.py    link-level end-to-end loop
-scripts/         run_senf_demo, fronthaul_study, band_study, rcs_and_range, run_demo, benchmark, gpu_check, audit;
+scripts/         run_senf_demo, srs_trace_pipeline, fronthaul_study, band_study, rcs_and_range, run_demo,
+                 benchmark, gpu_check, audit;
                  video/ (precompute.py + render.py for the demo video)
 media/           demo video (MP4), GIF preview and poster
 docs/            HLD, LLD, REQUIREMENTS, ROADMAP, LIMITATIONS, GPU_SETUP, AUDIT; diagrams/ (PNG + editable .mmd)
@@ -474,3 +518,8 @@ official 3GPP, O-RAN, ITU-T, IEEE and ETSI pages; versions are those current whe
 
 47. R. Reda, "Turning the 5G Network into a Radar: How 3GPP's ISAC Enables Low-Altitude Drone Detection for Public Safety," white paper, Aug. 2026.
 
+### NVIDIA Aerial E3 interface and dApps
+
+48. D. Villa, M. Belgiovine, N. Hedberg, M. Polese, C. Dick and T. Melodia, "Programmable and GPU-Accelerated Edge Inference for Real-Time ISAC on NVIDIA ARC-OTA," arXiv:2512.06493, Dec. 2025. <https://arxiv.org/abs/2512.06493>
+49. NVIDIA, *E3 agent standalone: trace format* (`cuPHY-CP/e3agent-standalone/docs/trace_format.md`, `include/replay_format.hpp`), Aerial CUDA-Accelerated RAN, Apache-2.0. <https://github.com/NVIDIA/aerial-cuda-accelerated-ran>
+50. NVIDIA, *dApp Framework*, Aerial CUDA-Accelerated RAN documentation. <https://docs.nvidia.com/aerial/cuda-accelerated-ran/latest/dapp_framework/index.html>

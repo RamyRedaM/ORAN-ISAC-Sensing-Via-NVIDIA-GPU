@@ -1,6 +1,6 @@
 # Hardware, Software and Standards Requirements
 
-Link identifiers **L1 to L11** refer to the site diagram in [LLD.md](LLD.md). Values marked *target* are design
+Link identifiers **L1 to L12** refer to the site diagram in [LLD.md](LLD.md). Values marked *target* are design
 targets derived from the simulator; values marked *min* are the minimum to run the reference configuration
 (n78, 100 MHz, 3 sites, 3 links per session). All figures are to be confirmed in hardware trials.
 
@@ -34,6 +34,7 @@ targets derived from the simulator; values marked *min* are the minimum to run t
 | L9 Edge GPU - SenF-P | IP transport | 0.25 Mbit/s per link (measured 0.18) | under 50 ms | NTP / PTP for report timestamps | sensing data reports |
 | L10 Exposure | IP | about 0.2 Mbit/s per session | under 100 ms | n/a | SEN1 / N33 / SEN3 |
 | L11 Inter-site | none | 0 | n/a | common GNSS/PTP time only | bistatic needs time, not data |
+| L12 E3 (optional) | shared memory on the DU host, or E3 replay trace offline | about 1 Gbit/s per cell at 400 SRS/s (314,496 B per slot) | under 1 ms (dApp framework overhead about 150 us) | slot TAI timestamps | NVIDIA Aerial E3 agent / dApp, pre-standard O-RAN dApp interface |
 
 **Why the edge GPU:** forwarding L2 to a central site costs about 2.6 Gbit/s per sensing RU (7.8 Gbit/s
 measured for 3 links at 12-bit BFP), while L9 carries about 0.18 Mbit/s per link: roughly 15,000 times less.
@@ -50,7 +51,7 @@ measured for 3 links at 12-bit BFP), while L9 carries about 0.18 Mbit/s per link
 | L7, L9 | Sensing operation configuration and sensing data reporting between gNB (SenE) and SenF | 3GPP TS 23.137 (Rel-20, ISAC Stage 2), TS 22.137 (service requirements); RAN3 protocol work in progress |
 | L8 | Beam and dwell plan to the edge processor | Implementation specific (SenF-C / SenF-P interface is not standardized in TS 23.137) |
 | L10 | Exposure to applications | 3GPP N33 northbound APIs (TS 29.522 family), SEN1 (NEF - SenF), SEN3 (trusted AF - SenF) |
-| Alternative data source | Channel estimates from inside a GPU DU instead of the IQ tap | NVIDIA Aerial dApp framework / E3 interface (pre-standard, O-RAN dApp studies) |
+| L12 / alternative data source | SRS IQ and channel estimates from inside a GPU DU instead of the IQ tap | NVIDIA Aerial dApp framework / E3 interface (pre-standard, O-RAN dApp studies); E3 replay trace v1.2.0 for offline data |
 | Evaluation | Channel and target models used for performance claims | 3GPP TR 38.901 Rel-19 ISAC channel model (target RCS, clutter) |
 
 Regulatory (all links): sensing on licensed spectrum needs the operator's spectrum licence conditions to

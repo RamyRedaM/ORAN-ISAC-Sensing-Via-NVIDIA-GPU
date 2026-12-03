@@ -1,15 +1,23 @@
 flowchart LR
-  DRONE(["Drones, birds, vehicles<br/>(targets, no UE needed)"])
-  NET["Mobile network sites<br/>gNB + sensing RU + edge GPU"]
-  SENF["Sensing Function<br/>SenF-C + SenF-P"]
-  NEF["NEF"]
-  AF1["Trusted AF<br/>C-UAS / public safety operations"]
-  AF2["Untrusted AF<br/>third-party application"]
-  CORE["5G Core"]
-  DRONE -. "RF echo of the 5G downlink" .-> NET
-  NET -- "sensing data reports" --> SENF
-  SENF -- "sensing operation configuration" --> NET
-  NET --- CORE
-  SENF -- "SEN3" --- AF1
-  SENF -- "SEN1" --- NEF
-  NEF -- "N33" --- AF2
+  TGT(["Targets in low-altitude airspace<br/>drones, birds, vehicles<br/><i>no UE on board</i>"]):::ext
+  GNB["gNB<br/>access RU + DU/CU"]:::ran
+  SRU["Receive-only<br/>sensing RU"]:::ran
+  EGPU["Edge GPU<br/>sensing processor"]:::gpu
+  SENF["SenF-C + SenF-P<br/>3GPP TS 23.137<br/>control, fusion, tracking"]:::core
+  NEF["NEF<br/>exposure"]:::core
+  AF1["Trusted AF<br/>C-UAS, public safety"]:::ext
+  AF2["Untrusted AF<br/>third-party service"]:::ext
+  GNB -. "illuminates" .-> TGT
+  TGT -. "echo" .-> SRU
+  SRU -- "IQ" --> EGPU
+  EGPU -- "sensing data reports" --> SENF
+  SENF -- "sensing configuration" --> GNB
+  SENF -- "SEN3" --> AF1
+  SENF -- "SEN1" --> NEF
+  NEF -- "N33" --> AF2
+  classDef ran fill:#E3EEFB,stroke:#1F5FAD,stroke-width:1.5px,color:#0F1B2D
+  classDef gpu fill:#EAF6D6,stroke:#4E8A00,stroke-width:1.8px,color:#14250A
+  classDef core fill:#ECE7F7,stroke:#5B3FA0,stroke-width:1.5px,color:#1C1236
+  classDef ext fill:#F2F2F2,stroke:#6B6B6B,stroke-width:1.2px,color:#1A1A1A
+  classDef nv fill:#FFFFFF,stroke:#76B900,stroke-width:2px,stroke-dasharray:5 3,color:#14250A
+  classDef infra fill:#FFF4E0,stroke:#B26B00,stroke-width:1.3px,color:#2B1A00

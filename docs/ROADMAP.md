@@ -8,7 +8,7 @@
 
 | Phase | Months | Deliverable | Exit gate |
 |---|---|---|---|
-| P1 Real data and GPU | M0 to M2 | Ingest of real SRS / IQ captures, CuPy pipeline profiled on DGX Spark, live dashboard | under 20 ms per link per CPI on GPU; tracks match dataset ground truth |
+| P1 Real data and GPU | M0 to M2 | Ingest of real SRS / IQ captures (E3 trace reader and SRS chain done in v0.3.0; run on the OTA dataset next), CuPy pipeline profiled on DGX Spark, live dashboard | under 20 ms per link per CPI on GPU; tracks match dataset ground truth |
 | P2 Live multistatic testbed | M2 to M6 | 2 to 3 sites on an O-RAN testbed, IQ tap, UE-SRS illuminators then gNB-to-gNB sensing slots | live track of a flying drone from 2 or more links |
 | P3 Monostatic sensing RU | M6 to M12 | Receive-only sensing RU, isolation design, cancellation | plastic quad detected at 1 km or more |
 | P4 Flight campaign and classifier | M4 to M12 | Labelled dataset (6+ drone types incl. plastic and foam), CNN micro-Doppler classifier | 90 % drone vs non-drone on real data |

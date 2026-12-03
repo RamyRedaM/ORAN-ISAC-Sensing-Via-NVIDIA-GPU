@@ -38,6 +38,8 @@ class ProcParams:
     bg_alpha: float = 0.1           # clutter-map learning rate
     relearn_frames: int = 60
     min_path_m: float = 30.0
+    clutter_band_hz: float = 0.0    # >0: remove a +/- band around zero Doppler instead of the mean only
+                                    # (aerial-isac-sdk measured-data setting is 0.78 Hz)
 
 
 @dataclass
@@ -138,7 +140,13 @@ def periodogram(H, cfg: NRConfig, link: Link, state: LinkState, pp: ProcParams |
     Zs = xp.abs(zs_b) ** 2                                                 # (nh,nv,R)
 
     # MTI + range-Doppler periodogram + beams
-    Hm = (H - H.mean(axis=1, keepdims=True)) * wm[None, :, None] * wk[None, None, :]
+    if pp.clutter_band_hz > 0:
+        from .srs_sensing import doppler_band_basis
+        Q = xp.asarray(doppler_band_basis(M, pp.clutter_band_hz * cfg.pri).astype(np.complex64))
+        Hc = H - xp.einsum("mq,aqk->amk", Q, xp.einsum("mq,amk->aqk", Q.conj(), H))
+    else:
+        Hc = H - H.mean(axis=1, keepdims=True)
+    Hm = Hc * wm[None, :, None] * wk[None, None, :]
     Xr = xp.fft.ifft(Hm, n=cfg.n_fft_range, axis=-1)[:, :, :R] * cfg.n_fft_range
     Xd = xp.fft.fftshift(xp.fft.fft(Xr, axis=1), axes=1)                  # (A,D,R)
     Xb = xp.fft.fft2(Xd.reshape(arr.n_h, arr.n_v, M, R), axes=(0, 1))     # beams

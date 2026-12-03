@@ -427,6 +427,50 @@ def _():
                                         f"RMSE multi {r['rmse_m_multi']}")
 
 
+@check("C26 E3 replay trace round trip (NVIDIA Aerial format, dataset blob size)")
+def _():
+    import tempfile
+    from droneisac import e3trace
+    rng = np.random.default_rng(3)
+    H = (rng.standard_normal((4, 8, 1632)) + 1j * rng.standard_normal((4, 8, 1632))).astype(np.complex64)
+    with tempfile.TemporaryDirectory() as d:
+        p = f"{d}/x.trace"
+        e3trace.write_trace(p, H, n_sym_buf=6)
+        with e3trace.E3Trace(p) as tr:
+            blob = tr.record(0).iq_len
+            H2 = tr.read_csi()[0]
+    err = float(np.linalg.norm(H2 - H) / np.linalg.norm(H))
+    ok = blob == 314_496 and err < 1e-3
+    return ("PASS" if ok else "FAIL"), f"IQ blob {blob} B (dataset 314,496 B), fp16 round-trip error {err:.1e}"
+
+
+@check("C27 uplink SRS bistatic drone detection (UE illuminator, 2x2 gNB, phase drift)")
+def _():
+    from droneisac.metrics import score_detections
+    from droneisac.srs_sensing import SrsDetectionConfig, SyntheticSrsScene, detect_cpis
+    sc = SyntheticSrsScene(n_slots=640, rx_chain_drift_hz=0.1)
+    H, t = sc.generate()
+    out = {}
+    for per_chain in (False, True):
+        d, ts, _ = detect_cpis(H, t, tone_spacing_hz=60e3, slot_rate_hz=400, wavelength_m=sc.wavelength,
+                               cfg=SrsDetectionConfig(align_per_chain=per_chain), array=(2, 2, 0.145, 0.0))
+        out[per_chain] = score_detections(d, lambda tc: [sc.truth[min(int(round(tc * 400)), 639)][1:3]], ts)
+    a, b = out[False], out[True]
+    ok = b["detection_probability"] == 1.0 and b["false_alarms_per_cpi"] < 0.5
+    return ("PASS" if ok else "FAIL"), (f"common-phase align Pd {a['detection_probability']:.2f} false/CPI "
+            f"{a['false_alarms_per_cpi']:.1f}; per-chain align Pd {b['detection_probability']:.2f} false/CPI "
+            f"{b['false_alarms_per_cpi']:.1f}, range RMSE {b['range_rmse_m']:.2f} m")
+
+
+@check("C28 SDK-aligned track metrics (3 m gate, false per frame, GOSPA)")
+def _():
+    from droneisac.metrics import score_tracks
+    s = score_tracks([np.array([[1, 0, 10.0], [50, 0, 10]]), np.zeros((0, 3))],
+                     [np.array([[0, 0, 10.0]])] * 2)
+    ok = s["target_tracked"] == 0.5 and s["false_per_frame"] == 0.5 and abs(s["horizontal_rmse_m"] - 1) < 1e-9
+    return ("PASS" if ok else "FAIL"), f"tracked {s['target_tracked']}, false/frame {s['false_per_frame']}, GOSPA {s['gospa_m']:.2f} m"
+
+
 def main():
     print(f"backend: {B.device_name()}\n")
     for fn in RESULTS_FN:
