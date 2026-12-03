@@ -213,4 +213,4 @@ captures is the next step of roadmap phase P1.
 | R8 | NVIDIA, aerial-isac-sdk, `examples/ota/README.md` (Apache-2.0), github.com/NVIDIA/aerial-isac-sdk |
 | R9 | D. Villa et al., Programmable and GPU-Accelerated Edge Inference for Real-Time ISAC on NVIDIA ARC-OTA, arXiv:2512.06493 |
 
-The full bibliography (50 entries) is in the [README](../README.md#references).
+The full bibliography (51 entries) is in the [README](../README.md#references).

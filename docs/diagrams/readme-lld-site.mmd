@@ -1,10 +1,27 @@
 flowchart LR
-  ARU["Access RU<br/>O-RAN 7.2x, Tx + Rx"] -- "L1 CUSM-plane" --- FHS["Fronthaul switch<br/>25/100 GbE, T-BC, mirroring"]
-  SRU["Sensing RU<br/>Tx disabled, 32 Rx"] -- "L2 UL U-plane, BFP 12 bit" --- FHS
-  GM["GNSS + PTP grandmaster"] -- "L5 G.8275.1 + SyncE" --- FHS
-  FHS -- "L3" --- DU["DU"]
-  FHS -- "L4 mirror" --> NIC["SmartNIC<br/>GPUDirect"] --> GPU["NVIDIA GPU<br/>DGX Spark / GH200"]
-  DU -- "L6 F1 / NG" --- CORE["CU / 5G Core"]
-  GPU -- "L9 reports" --> SENF["SenF-P"]
-  SENFC["SenF-C"] -- "L7 config" --> DU
+  ARU["Access RU<br/>O-RAN 7.2x, Tx + Rx"]:::ran
+  SRU["Sensing RU<br/>Tx disabled, 32 Rx"]:::ran
+  GM["GNSS + PTP grandmaster"]:::infra
+  FHS["Fronthaul switch<br/>25/100 GbE, T-BC, mirroring"]:::infra
+  DU["DU"]:::ran
+  NIC["SmartNIC<br/>GPUDirect RDMA"]:::gpu
+  GPU["NVIDIA GPU<br/>DGX Spark / GH200"]:::gpu
+  CORE["CU / 5G Core"]:::core
+  SENFC["SenF-C"]:::core
+  SENFP["SenF-P"]:::core
+  ARU -- "L1 CUSM-plane" --- FHS
+  SRU -- "L2 UL U-plane, BFP 12 bit" --- FHS
+  GM -- "L5 G.8275.1 + SyncE" --- FHS
+  FHS -- "L3" --- DU
+  FHS -- "L4 mirror" --> NIC --> GPU
+  DU -- "L6 F1 / NG" --- CORE
+  DU -. "L12 E3 (optional)" .-> GPU
+  GPU -- "L9 reports" --> SENFP
+  SENFC -- "L7 config" --> DU
   SENFC -- "L8 plan" --> GPU
+  classDef ran fill:#E3EEFB,stroke:#1F5FAD,stroke-width:1.5px,color:#0F1B2D
+  classDef gpu fill:#EAF6D6,stroke:#4E8A00,stroke-width:1.8px,color:#14250A
+  classDef core fill:#ECE7F7,stroke:#5B3FA0,stroke-width:1.5px,color:#1C1236
+  classDef ext fill:#F2F2F2,stroke:#6B6B6B,stroke-width:1.2px,color:#1A1A1A
+  classDef nv fill:#FFFFFF,stroke:#76B900,stroke-width:2px,stroke-dasharray:5 3,color:#14250A
+  classDef infra fill:#FFF4E0,stroke:#B26B00,stroke-width:1.3px,color:#2B1A00

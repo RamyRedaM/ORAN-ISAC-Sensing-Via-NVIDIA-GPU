@@ -7,7 +7,7 @@
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776AB.svg)](requirements.txt)
 [![GPU](https://img.shields.io/badge/NVIDIA%20GPU-CuPy%20%7C%20CUDA%2012%2F13-76B900.svg)](docs/REQUIREMENTS.md#4-software-stack)
-[![3GPP](https://img.shields.io/badge/3GPP-TS%2023.137%20Rel--20-0A66C2.svg)](docs/HLD.md#3-logical-architecture-3gpp-ts-23137-mapping)
+[![3GPP](https://img.shields.io/badge/3GPP-TS%2023.137%20Rel--20-0A66C2.svg)](docs/HLD.md#4-logical-architecture-3gpp-ts-23137-mapping)
 [![O-RAN](https://img.shields.io/badge/O--RAN-7.2x%20fronthaul-6E3FA3.svg)](docs/REQUIREMENTS.md#3-standards-needed-on-each-link-to-tap-the-signal)
 [![Status](https://img.shields.io/badge/status-research%20prototype-orange.svg)](#research-context)
 
@@ -72,6 +72,7 @@ is listed wherever it exists; RU and switch firmware comes from the hardware ven
 | **Edge GPU server: IQ ingest** | NVIDIA DOCA (GPUNetIO) | <https://developer.nvidia.com/doca-downloads> | NIC-to-GPU packet path (ConnectX / BlueField) |
 | **SenE Stage 1 + Stage 2, SenF-C, SenF-P, NEF / AF simulation** | this repository (`droneisac`) | <https://github.com/RamyRedaM/Nvidia-Open-Source-ISAC-simulator> | `git clone` + `pip install -r requirements.txt` |
 | **SenF platform** | Kubernetes, NATS or Apache Kafka | <https://kubernetes.io/releases/download/> · <https://nats.io/download/> · <https://kafka.apache.org/downloads> | for a distributed SenF-C / SenF-P deployment |
+| **E3 agent (trace replay into dApps)** | NVIDIA Aerial E3 agent standalone (`cuPHY-CP/e3agent-standalone`) | <https://github.com/NVIDIA/aerial-cuda-accelerated-ran> | replays `.trace` files written by `droneisac.e3trace.write_trace` |
 | **Reference ISAC SDK and data** | NVIDIA Aerial ISAC SDK, `aerial-isac-srs-iq` dataset | <https://github.com/NVIDIA/aerial-isac-sdk> · <https://huggingface.co/datasets/nvidia/aerial-isac-srs-iq> | real SRS captures with ground truth |
 | **Digital twin / ray tracing** | NVIDIA Sionna; Aerial Omniverse Digital Twin | <https://github.com/NVlabs/sionna> · <https://developer.nvidia.com/topics/telecommunications/ai-aerial> | site calibration |
 | **Python** | Python 3.10 to 3.14 | <https://www.python.org/downloads/> | |
@@ -115,7 +116,7 @@ exposed to applications through standard interfaces.
 
 | Capability | Details |
 |---|---|
-| **Sensing modes** | Monostatic (access RU + co-sited receive-only sensing RU) and bistatic / multistatic (neighbouring sites' sensing RUs) |
+| **Sensing modes** | Monostatic (access RU + co-sited receive-only sensing RU), bistatic / multistatic (neighbouring sites' sensing RUs), and uplink SRS bistatic (UE or CPE illuminator heard by an ordinary gNB array) |
 | **Non-cooperative targets** | Any reflector; no UE on the drone is needed |
 | **Drone diversity** | Plastic mini quad, 3D-printed PLA quad, carbon FPV racer, EPP foam fixed wing, fiberglass VTOL, carbon heavy hexacopter, plus bird and car confusers |
 | **Material physics** | Half-space and thin-sheet reflectivity for metal, carbon, fiberglass, ABS / PC, nylon, PLA and foam; frequency dependent |
@@ -125,6 +126,9 @@ exposed to applications through standard interfaces.
 | **3GPP architecture** | SenE, SenF-C, SenF-P, NEF and AF roles of TS 23.137, with a JSON wire format and measured message sizes |
 | **GPU** | All heavy maths through CuPy (cuFFT, cupyx.ndimage) on any NVIDIA GPU; NumPy fallback on CPU |
 | **Multi-band** | n41, n77, n78, FR3 cmWave and FR2 mmWave parameter sets |
+| **Measured data** | Reads and writes NVIDIA Aerial E3 replay traces (`srs_iq.trace`), the format of the `aerial-isac-srs-iq` OTA dataset; loads its `network.json` and `targets.json` |
+| **Clutter suppression** | Slow-time mean (MTI), zero-Doppler band stop, static spatial null, per-receive-chain direct-path alignment |
+| **Comparable KPIs** | Track and detection metrics with the same definitions as the aerial-isac-sdk (3 m gate, false per frame, GOSPA) |
 
 ## Key results
 
@@ -174,23 +178,32 @@ fronthaul tap** feeds the sensing RU's IQ to an **edge NVIDIA GPU**, which repor
 
 <p align="center"><img src="docs/diagrams/readme-hld.png" alt="High-level design" width="100%"/></p>
 
-<sub>Figure: High-level design. Editable source: [readme-hld.mmd](docs/diagrams/readme-hld.mmd)</sub>
+<p align="center"><sub><b>Figure 1.</b> High-level design: one gNB site (SenE) and the core-side sensing functions. Editable source: <a href="docs/diagrams/readme-hld.mmd">readme-hld.mmd</a></sub></p>
 
 ### Low-level design (site)
 
 <p align="center"><img src="docs/diagrams/readme-lld-site.png" alt="Low-level design, site" width="100%"/></p>
 
-<sub>Figure: Low-level design, site. Editable source: [readme-lld-site.mmd](docs/diagrams/readme-lld-site.mmd)</sub>
+<p align="center"><sub><b>Figure 2.</b> Low-level design of one site, links L1 to L12. Editable source: <a href="docs/diagrams/readme-lld-site.mmd">readme-lld-site.mmd</a></sub></p>
+
+### Data sources and NVIDIA Aerial interoperability
+
+<p align="center"><img src="docs/diagrams/hld-nvidia-integration.png" alt="Data sources and NVIDIA Aerial interoperability" width="70%"/></p>
+
+<p align="center"><sub><b>Figure 3.</b> Live fronthaul IQ, the simulator, NVIDIA E3 replay traces and the E3 agent all feed the same sensing chains. Editable source: <a href="docs/diagrams/hld-nvidia-integration.mmd">hld-nvidia-integration.mmd</a></sub></p>
+
+Legend for all diagrams: blue = RAN, green = edge GPU processing, purple = core / sensing function,
+grey = external, orange = timing and transport, dashed green = optional NVIDIA Aerial component.
 
 Full documents:
 
-* **[HLD.md](docs/HLD.md)**: goals, system context, TS 23.137 mapping, deployment, data flow, design decisions
-* **[LLD.md](docs/LLD.md)**: site wiring and links L1 to L11, waveform, GPU pipeline with array shapes, session sequence, message schemas, timing budget, failure handling
+* **[HLD.md](docs/HLD.md)** (DISAC-HLD-001, Issue 2.0): goals, system context, TS 23.137 mapping, sensing modes, deployment, NVIDIA Aerial interoperability, data flow, design decisions, performance, risks, glossary
+* **[LLD.md](docs/LLD.md)** (DISAC-LLD-001, Issue 2.0): interface catalogue L1 to L12, waveforms, downlink GPU pipeline, uplink SRS pipeline, E3 trace format, message schemas, KPI definitions, timing budget, failure handling, module map, verification matrix
 * **[REQUIREMENTS.md](docs/REQUIREMENTS.md)**: minimum hardware, per-link requirements, standards per link, software stack, KPIs
 * **[ROADMAP.md](docs/ROADMAP.md)**: phases, multi-band plan, engineering backlog
 * **[LIMITATIONS.md](docs/LIMITATIONS.md)**: what is not yet proven, and why results are from the CPU
 * **[GPU_SETUP.md](docs/GPU_SETUP.md)**: driver, CUDA and CuPy requirements, install and verification on NVIDIA GPUs
-* **[AUDIT.md](docs/AUDIT.md)**: functional audit of every module (25 checks), bugs found and fixed, open issues
+* **[AUDIT.md](docs/AUDIT.md)**: functional audit of every module (28 checks), bugs found and fixed, open issues
 
 ## Measured-data path: NVIDIA Aerial E3 traces and uplink SRS sensing
 
@@ -518,8 +531,9 @@ official 3GPP, O-RAN, ITU-T, IEEE and ETSI pages; versions are those current whe
 
 47. R. Reda, "Turning the 5G Network into a Radar: How 3GPP's ISAC Enables Low-Altitude Drone Detection for Public Safety," white paper, Aug. 2026.
 
-### NVIDIA Aerial E3 interface and dApps
+### NVIDIA Aerial E3 interface, dApps and metrics
 
 48. D. Villa, M. Belgiovine, N. Hedberg, M. Polese, C. Dick and T. Melodia, "Programmable and GPU-Accelerated Edge Inference for Real-Time ISAC on NVIDIA ARC-OTA," arXiv:2512.06493, Dec. 2025. <https://arxiv.org/abs/2512.06493>
 49. NVIDIA, *E3 agent standalone: trace format* (`cuPHY-CP/e3agent-standalone/docs/trace_format.md`, `include/replay_format.hpp`), Aerial CUDA-Accelerated RAN, Apache-2.0. <https://github.com/NVIDIA/aerial-cuda-accelerated-ran>
 50. NVIDIA, *dApp Framework*, Aerial CUDA-Accelerated RAN documentation. <https://docs.nvidia.com/aerial/cuda-accelerated-ran/latest/dapp_framework/index.html>
+51. Á. F. García-Fernández, M. Rahmathullah and L. Svensson, "Generalized optimal sub-pattern assignment metric," *Proc. 20th Int. Conf. Information Fusion (FUSION)*, 2017. arXiv:1601.05585. <https://arxiv.org/abs/1601.05585>
