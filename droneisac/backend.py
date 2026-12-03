@@ -37,6 +37,15 @@ def on_gpu() -> bool:
     return _gpu
 
 
+def ndimage():
+    """scipy.ndimage on CPU, cupyx.scipy.ndimage on the GPU."""
+    if _gpu:
+        import cupyx.scipy.ndimage as ndi  # type: ignore
+        return ndi
+    import scipy.ndimage as ndi
+    return ndi
+
+
 def to_cpu(a):
     if hasattr(a, "get"):
         return a.get()

@@ -1,0 +1,186 @@
+{
+ "isolation_110dB": [
+  {
+   "iq_width": "float",
+   "snr_db": 25.033327102661133,
+   "floor_db": -88.64598083496094,
+   "Mbit_per_CPI": 214.695936,
+   "floor_rise_db": 0.0
+  },
+  {
+   "iq_width": 16,
+   "snr_db": 25.033674240112305,
+   "floor_db": -88.64590454101562,
+   "Mbit_per_CPI": 214.695936,
+   "floor_rise_db": 7.62939453125e-05
+  },
+  {
+   "iq_width": 14,
+   "snr_db": 25.034154891967773,
+   "floor_db": -88.64620971679688,
+   "Mbit_per_CPI": 192.331776,
+   "floor_rise_db": -0.0002288818359375
+  },
+  {
+   "iq_width": 12,
+   "snr_db": 25.032520294189453,
+   "floor_db": -88.6451416015625,
+   "Mbit_per_CPI": 165.494784,
+   "floor_rise_db": 0.0008392333984375
+  },
+  {
+   "iq_width": 10,
+   "snr_db": 25.012605667114258,
+   "floor_db": -88.63351440429688,
+   "Mbit_per_CPI": 138.657792,
+   "floor_rise_db": 0.0124664306640625
+  },
+  {
+   "iq_width": 9,
+   "snr_db": 24.984371185302734,
+   "floor_db": -88.60527038574219,
+   "Mbit_per_CPI": 125.239296,
+   "floor_rise_db": 0.04071044921875
+  },
+  {
+   "iq_width": 8,
+   "snr_db": 24.879962921142578,
+   "floor_db": -88.47801208496094,
+   "Mbit_per_CPI": 111.8208,
+   "floor_rise_db": 0.16796875
+  },
+  {
+   "iq_width": 7,
+   "snr_db": 24.442386627197266,
+   "floor_db": -88.03028869628906,
+   "Mbit_per_CPI": 98.402304,
+   "floor_rise_db": 0.615692138671875
+  }
+ ],
+ "isolation_85dB": [
+  {
+   "iq_width": "float",
+   "snr_db": 25.033329010009766,
+   "floor_db": -88.64598846435547,
+   "Mbit_per_CPI": 214.695936,
+   "floor_rise_db": 0.0
+  },
+  {
+   "iq_width": 16,
+   "snr_db": 25.03009033203125,
+   "floor_db": -88.64433288574219,
+   "Mbit_per_CPI": 214.695936,
+   "floor_rise_db": 0.00165557861328125
+  },
+  {
+   "iq_width": 14,
+   "snr_db": 25.032888412475586,
+   "floor_db": -88.64381408691406,
+   "Mbit_per_CPI": 192.331776,
+   "floor_rise_db": 0.00217437744140625
+  },
+  {
+   "iq_width": 12,
+   "snr_db": 24.992420196533203,
+   "floor_db": -88.61829376220703,
+   "Mbit_per_CPI": 165.494784,
+   "floor_rise_db": 0.0276947021484375
+  },
+  {
+   "iq_width": 10,
+   "snr_db": 24.690608978271484,
+   "floor_db": -88.28706359863281,
+   "Mbit_per_CPI": 138.657792,
+   "floor_rise_db": 0.35892486572265625
+  },
+  {
+   "iq_width": 9,
+   "snr_db": 23.753232955932617,
+   "floor_db": -87.37823486328125,
+   "Mbit_per_CPI": 125.239296,
+   "floor_rise_db": 1.2677536010742188
+  },
+  {
+   "iq_width": 8,
+   "snr_db": 21.67099380493164,
+   "floor_db": -85.30494689941406,
+   "Mbit_per_CPI": 111.8208,
+   "floor_rise_db": 3.3410415649414062
+  },
+  {
+   "iq_width": 7,
+   "snr_db": 19.097450256347656,
+   "floor_db": -82.45173645019531,
+   "Mbit_per_CPI": 98.402304,
+   "floor_rise_db": 6.194252014160156
+  }
+ ],
+ "bistatic_los_detections_wide_beam": [
+  {
+   "iq_width": "float",
+   "detections_per_cpi": 6.0
+  },
+  {
+   "iq_width": 16,
+   "detections_per_cpi": 6.0
+  },
+  {
+   "iq_width": 14,
+   "detections_per_cpi": 6.0
+  },
+  {
+   "iq_width": 12,
+   "detections_per_cpi": 6.0
+  },
+  {
+   "iq_width": 10,
+   "detections_per_cpi": 6.0
+  },
+  {
+   "iq_width": 9,
+   "detections_per_cpi": 6.0
+  },
+  {
+   "iq_width": 8,
+   "detections_per_cpi": 7.0
+  },
+  {
+   "iq_width": 7,
+   "detections_per_cpi": 20.0
+  }
+ ],
+ "bistatic_los_detections_steered_beam": [
+  {
+   "iq_width": "float",
+   "detections_per_cpi": 4.0
+  },
+  {
+   "iq_width": 16,
+   "detections_per_cpi": 4.0
+  },
+  {
+   "iq_width": 14,
+   "detections_per_cpi": 4.0
+  },
+  {
+   "iq_width": 12,
+   "detections_per_cpi": 4.0
+  },
+  {
+   "iq_width": 10,
+   "detections_per_cpi": 10.0
+  },
+  {
+   "iq_width": 9,
+   "detections_per_cpi": 441.0
+  },
+  {
+   "iq_width": 8,
+   "detections_per_cpi": 986.0
+  },
+  {
+   "iq_width": 7,
+   "detections_per_cpi": 1160.0
+  }
+ ]
+}

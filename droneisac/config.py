@@ -101,17 +101,27 @@ class ArrayCfg:
 
 @dataclass
 class Node:
-    """A gNB sector (TRP). Local frame: x = boresight, y = left, z = up."""
+    """A radio unit (RU) on a gNB sector. Local frame: x = boresight, y = left, z = up.
+
+    ``rx_only`` marks a dedicated sensing RU whose transmitter is disabled: it is
+    mounted next to the access RU of the same site and receives the echo of the
+    access RU's downlink (co-sited monostatic), or the downlink of another site
+    (bistatic). ``site`` groups RUs that share one clock and one baseband.
+    """
 
     name: str
     pos: tuple
     boresight_az_deg: float
     tx_power_dbm: float = 46.0   # total over the carrier
-    tx_gain_dbi: float = 17.0    # sensing beam gain (beam sweep assumption)
+    tx_gain_dbi: float = 17.0    # wide sensing beam gain over the sector
     array: ArrayCfg = field(default_factory=ArrayCfg)
+    rx_only: bool = False
+    site: str = ""
 
     def __post_init__(self):
         self.pos = np.asarray(self.pos, dtype=float)
+        if not self.site:
+            self.site = self.name
         a = np.deg2rad(self.boresight_az_deg)
         ex = np.array([np.cos(a), np.sin(a), 0.0])
         ez = np.array([0.0, 0.0, 1.0])
@@ -149,8 +159,36 @@ class Node:
 
 
 @dataclass
+class TxBeam:
+    """A directed transmit sensing beam (Gaussian main lobe)."""
+
+    az_deg: float
+    el_deg: float
+    hpbw_az_deg: float = 30.0
+    hpbw_el_deg: float = 15.0
+    efficiency: float = 0.7
+
+    @property
+    def gain_lin(self) -> float:
+        return self.efficiency * 41253.0 / (self.hpbw_az_deg * self.hpbw_el_deg)
+
+    def gain(self, u_global: np.ndarray) -> np.ndarray:
+        u = np.atleast_2d(u_global)
+        az = np.degrees(np.arctan2(u[:, 1], u[:, 0]))
+        el = np.degrees(np.arcsin(np.clip(u[:, 2], -1, 1)))
+        daz = (az - self.az_deg + 180) % 360 - 180
+        de = el - self.el_deg
+        g = np.exp(-4 * np.log(2) * ((daz / self.hpbw_az_deg) ** 2 + (de / self.hpbw_el_deg) ** 2))
+        return self.gain_lin * np.maximum(g, 10 ** (-25 / 10))   # -25 dB sidelobe floor
+
+
+@dataclass
 class Link:
-    """A sensing link: ``tx`` illuminates, ``rx`` receives. Same node = monostatic."""
+    """A sensing link: ``tx`` illuminates, ``rx`` receives.
+
+    Same site (shared clock) = monostatic, whether ``rx`` is the same RU
+    (ideal full duplex) or a co-sited receive-only sensing RU.
+    """
 
     tx: Node
     rx: Node
@@ -161,9 +199,19 @@ class Link:
     si_isolation_db: float = 110.0
     si_jitter: float = 3e-4
 
+    tx_beam: TxBeam | None = None
+
     @property
     def monostatic(self) -> bool:
-        return self.tx is self.rx
+        return self.tx is self.rx or self.tx.site == self.rx.site
+
+    def tx_gain(self, u_global: np.ndarray) -> np.ndarray:
+        """Transmit gain toward u: the scheduled sensing beam, or the wide sector beam."""
+        if self.tx_beam is not None:
+            ul = self.tx.to_local(np.atleast_2d(u_global))
+            front = (ul[:, 0] > 0).astype(float) + 1e-3
+            return self.tx_beam.gain(u_global) * front
+        return self.tx.tx_gain(u_global)
 
     @property
     def name(self) -> str:

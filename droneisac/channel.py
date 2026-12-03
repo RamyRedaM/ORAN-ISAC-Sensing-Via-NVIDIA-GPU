@@ -64,7 +64,7 @@ def _amp_scale(cfg: NRConfig, link: Link, pos_c: np.ndarray) -> float:
     dt = pos_c - link.tx.pos
     dr = pos_c - link.rx.pos
     rt, rr = np.linalg.norm(dt), np.linalg.norm(dr)
-    gt = link.tx.tx_gain(dt / rt)[0]
+    gt = link.tx_gain(dt / rt)[0]
     gr = link.rx.element_gain(dr / rr)[0]
     p = link.tx.p_re_w(cfg) * gt * gr * lam ** 2 / ((4 * np.pi) ** 3 * rt ** 2 * rr ** 2)
     return float(np.sqrt(p))
@@ -76,7 +76,8 @@ def path_length(link: Link, pos: np.ndarray) -> np.ndarray:
 
 def _static_component(cfg: NRConfig, link: Link, clutter: Clutter):
     """(A, K) complex64: static clutter + direct path + self-interference."""
-    key = link.name
+    key = (link.name, None if link.tx_beam is None else
+           (link.tx_beam.az_deg, link.tx_beam.el_deg, link.tx_beam.hpbw_az_deg, link.tx_beam.hpbw_el_deg))
     if key in clutter._cache:
         return clutter._cache[key]
     xp = B.xp()
@@ -105,7 +106,8 @@ def _static_component(cfg: NRConfig, link: Link, clutter: Clutter):
     si = None
     if link.monostatic:
         a_si = np.sqrt(link.tx.p_re_w(cfg) * 10 ** (-link.si_isolation_db / 10))
-        si = a_si * np.exp(-2j * np.pi * np.outer(np.ones(link.rx.array.n), k * 3.0 / C))
+        d_si = max(link.baseline, 3.0)    # access RU -> sensing RU leakage path
+        si = a_si * np.exp(-2j * np.pi * np.outer(np.ones(link.rx.array.n), k * d_si / C))
     out = (xp.asarray(S, dtype=xp.complex64), None if si is None else xp.asarray(si, dtype=xp.complex64))
     clutter._cache[key] = out
     return out

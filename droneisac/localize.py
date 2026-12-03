@@ -20,9 +20,9 @@ SIGMA_ANG_EL = np.deg2rad(4.0)  # only 4 vertical elements
 
 def single_link_position(m: dict, link: Link) -> np.ndarray | None:
     u = m["u"]
-    if link.monostatic:
+    if link.tx is link.rx:
         return link.rx.pos + 0.5 * m["path"] * u
-    d = link.tx.pos - link.rx.pos
+    d = link.tx.pos - link.rx.pos   # also exact for a co-sited sensing RU a few metres away
     L = np.linalg.norm(d)
     p = m["path"]
     den = 2 * (p - d @ u)

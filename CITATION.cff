@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use this software in research, please cite it as below."
+title: "Nvidia-Open-Source-ISAC-simulator: GPU-accelerated monostatic and multistatic 5G NR ISAC for drone detection"
+type: software
+authors:
+  - family-names: "Reda"
+    given-names: "Ramy"
+repository-code: "https://github.com/RamyRedaM/Nvidia-Open-Source-ISAC-simulator"
+license: Apache-2.0
+version: "0.2.0"
+date-released: "2026-12-03"
+keywords:
+  - ISAC
+  - integrated sensing and communication
+  - 5G NR
+  - 3GPP TS 23.137
+  - O-RAN
+  - drone detection
+  - micro-Doppler
+  - NVIDIA GPU
+  - CuPy

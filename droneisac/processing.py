@@ -50,24 +50,16 @@ class LinkState:
     sync: dict = field(default_factory=dict)
 
 
-def _box_sum(P, hd, hr):
-    """Sum over a (2hd+1)x(2hr+1) window: circular in Doppler, zero-padded in range."""
-    xp = B.xp()
-    D, R = P.shape
-    P = P.astype(xp.float64)  # integral images need float64 dynamic range
-    Pp = xp.concatenate([P[-hd:], P, P[:hd]], axis=0) if hd > 0 else P
-    Pp = xp.pad(Pp, ((0, 0), (hr, hr)))
-    I = xp.cumsum(xp.cumsum(Pp, axis=0), axis=1)
-    I = xp.pad(I, ((1, 0), (1, 0)))
-    h, w = 2 * hd + 1, 2 * hr + 1
-    return I[h:h + D, w:w + R] - I[0:D, w:w + R] - I[h:h + D, 0:R] + I[0:D, 0:R]
+def _box(P, hd, hr):
+    """Window sum via separable uniform filters (float32, GPU via cupyx.scipy.ndimage):
+    circular in Doppler, zero-padded in range."""
+    ndi = B.ndimage()
+    y = ndi.uniform_filter1d(P, 2 * hd + 1, axis=0, mode="wrap") * (2 * hd + 1)
+    return ndi.uniform_filter1d(y, 2 * hr + 1, axis=1, mode="constant", cval=0.0) * (2 * hr + 1)
 
 
-def _box_sum_1d(x, h):
-    xp = B.xp()
-    xpd = xp.pad(x.astype(xp.float64), (h, h))
-    I = xp.pad(xp.cumsum(xpd), (1, 0))
-    return I[2 * h + 1:] - I[:-2 * h - 1]
+def _box1(x, h):
+    return B.ndimage().uniform_filter1d(x, 2 * h + 1, mode="constant", cval=0.0) * (2 * h + 1)
 
 
 def sync_correct(H, cfg: NRConfig, link: Link):
@@ -110,15 +102,16 @@ def angle_from_snapshot(x: np.ndarray, link: Link, pad=(64, 32)):
     return link.rx.to_global(ul / np.linalg.norm(ul))
 
 
-def process_cpi(H, cfg: NRConfig, link: Link, state: LinkState, pp: ProcParams | None = None,
-                keep_maps: bool = False):
+def periodogram(H, cfg: NRConfig, link: Link, state: LinkState, pp: ProcParams | None = None):
+    """Stage 1 (runs next to the RAN, on the GPU): sync, clutter map, MTI and the
+    range-Doppler periodogram per beam. Output stays on the device."""
     pp = pp or ProcParams()
     xp = B.xp()
-    out = {"link": link.name, "detections": []}
+    s1 = {"sync": None}
     if not link.monostatic:
         H, est = sync_correct(H, cfg, link)
         state.sync = est
-        out["sync"] = est
+        s1["sync"] = est
     A, M, K = H.shape
     arr = link.rx.array
     R = cfg.n_range_keep
@@ -127,22 +120,44 @@ def process_cpi(H, cfg: NRConfig, link: Link, state: LinkState, pp: ProcParams |
     wk = xp.asarray(np.hanning(K), dtype=xp.float32)
     wm = xp.asarray(np.hanning(M), dtype=xp.float32)
 
-    # ---- static (zero-Doppler) map for the hover / change detector
+    # static (zero-Doppler) map for the hover / change detector
     hs = H.mean(axis=1) * wk[None, :]
     zs = xp.fft.ifft(hs, n=cfg.n_fft_range, axis=-1)[:, :R] * cfg.n_fft_range
     zs_b = xp.fft.fft2(zs.reshape(arr.n_h, arr.n_v, R), axes=(0, 1))
     Zs = xp.abs(zs_b) ** 2                                                 # (nh,nv,R)
 
-    # ---- MTI + range-Doppler
+    # MTI + range-Doppler periodogram + beams
     Hm = (H - H.mean(axis=1, keepdims=True)) * wm[None, :, None] * wk[None, None, :]
     Xr = xp.fft.ifft(Hm, n=cfg.n_fft_range, axis=-1)[:, :, :R] * cfg.n_fft_range
     Xd = xp.fft.fftshift(xp.fft.fft(Xr, axis=1), axes=1)                  # (A,D,R)
     Xb = xp.fft.fft2(Xd.reshape(arr.n_h, arr.n_v, M, R), axes=(0, 1))     # beams
     Pb = (xp.abs(Xb) ** 2).reshape(arr.n, M, R)
     P = Pb.max(axis=0)
-    D0 = M // 2
     P[:, :r_min] = 0
-    P_noise_ref = xp.median(P)
+    s1.update(Xd=Xd, Pb=Pb, P=P, zs=zs, Zs=Zs, P_noise_ref=xp.median(P), r_min=r_min, A=A, M=M, K=K, R=R)
+    return s1
+
+
+def process_cpi(H, cfg: NRConfig, link: Link, state: LinkState, pp: ProcParams | None = None,
+                keep_maps: bool = False):
+    """Stage 1 + Stage 2 for one link and one CPI."""
+    s1 = periodogram(H, cfg, link, state, pp)
+    return spatial_detect(s1, cfg, link, state, pp, keep_maps)
+
+
+def spatial_detect(s1: dict, cfg: NRConfig, link: Link, state: LinkState, pp: ProcParams | None = None,
+                   keep_maps: bool = False):
+    """Stage 2: detection on the periodogram (CFAR, rotor stripe, clutter-map change),
+    angle estimation, per-link merge and the range-azimuth map."""
+    pp = pp or ProcParams()
+    xp = B.xp()
+    out = {"link": link.name, "detections": []}
+    if s1["sync"] is not None:
+        out["sync"] = s1["sync"]
+    Xd, Pb, P, zs, Zs = s1["Xd"], s1["Pb"], s1["P"], s1["zs"], s1["Zs"]
+    P_noise_ref, r_min, A, M, K, R = s1["P_noise_ref"], s1["r_min"], s1["A"], s1["M"], s1["K"], s1["R"]
+    arr = link.rx.array
+    D0 = M // 2
 
     # ---- (a) 2D CA-CFAR on moving targets
     gd, gr = pp.cfar_guard
@@ -150,8 +165,8 @@ def process_cpi(H, cfg: NRConfig, link: Link, state: LinkState, pp: ProcParams |
     Pn = P.copy()
     Pn[D0 - pp.notch_bins:D0 + pp.notch_bins + 1, :] = P_noise_ref     # do not train on the notch
     ones = xp.ones_like(P)
-    tot = _box_sum(Pn, gd + td, gr + tr) - _box_sum(Pn, gd, gr)
-    cnt = _box_sum(ones, gd + td, gr + tr) - _box_sum(ones, gd, gr)
+    tot = _box(Pn, gd + td, gr + tr) - _box(Pn, gd, gr)
+    cnt = _box(ones, gd + td, gr + tr) - _box(ones, gd, gr)
     mu = tot / xp.maximum(cnt, 1)
     nb = arr.n
     hb = float(np.sum(1.0 / np.arange(1, nb + 1)))
@@ -164,15 +179,18 @@ def process_cpi(H, cfg: NRConfig, link: Link, state: LinkState, pp: ProcParams |
     mu_c = B.to_cpu(mu)
 
     lab, n = ndimage.label(det_c)
+    peaks = []
     for j in range(1, n + 1):
         dd, rr = np.nonzero(lab == j)
-        w = P_c[dd, rr]
-        i = int(np.argmax(w))
-        d, r = int(dd[i]), int(rr[i])
+        i = int(np.argmax(P_c[dd, rr]))
+        peaks.append((int(dd[i]), int(rr[i])))
+    snaps = B.to_cpu(Xd[:, xp.asarray([p[0] for p in peaks], dtype=xp.int64),
+                        xp.asarray([p[1] for p in peaks], dtype=xp.int64)]) if peaks else None
+    for j, (d, r) in enumerate(peaks):
         rf = r + _parabolic(P_c[d, max(r - 1, 0):r + 2]) if 0 < r < R - 1 else r
         dm, dp = (d - 1) % M, (d + 1) % M
         df = d + _parabolic(np.array([P_c[dm, r], P_c[d, r], P_c[dp, r]]))
-        snap = B.to_cpu(Xd[:, d, r])
+        snap = snaps[:, j]
         u = angle_from_snapshot(snap, link)
         fd = (df - D0) / (M * cfg.pri)
         if abs(d - D0) <= pp.notch_bins + 1:
@@ -188,8 +206,8 @@ def process_cpi(H, cfg: NRConfig, link: Link, state: LinkState, pp: ProcParams |
     S = Sb.max(axis=0)
     S[:r_min] = 0
     h_out = pp.stripe_train + pp.stripe_guard
-    tot = _box_sum_1d(S, h_out) - _box_sum_1d(S, pp.stripe_guard)
-    cnt = _box_sum_1d(xp.ones_like(S), h_out) - _box_sum_1d(xp.ones_like(S), pp.stripe_guard)
+    tot = _box1(S, h_out) - _box1(S, pp.stripe_guard)
+    cnt = _box1(xp.ones_like(S), h_out) - _box1(xp.ones_like(S), pp.stripe_guard)
     sm = tot / xp.maximum(cnt, 1)
     sdet = B.to_cpu(S > 10 ** (pp.stripe_alpha_db / 10) * sm)
     S_c, sm_c = B.to_cpu(S), B.to_cpu(sm)
@@ -245,6 +263,7 @@ def process_cpi(H, cfg: NRConfig, link: Link, state: LinkState, pp: ProcParams |
 
     out["detections"] = merge_link_detections(out["detections"], cfg)
     if keep_maps:
+        out["range_azimuth"] = range_azimuth_map(Xd, P, link, D0, pp.notch_bins)
         out["rd_map_db"] = 10 * np.log10(P_c + 1e-30)
         out["stripe"] = S_c
         out["noise_ref"] = float(B.to_cpu(P_noise_ref))
@@ -296,3 +315,23 @@ def merge_link_detections(dets, cfg: NRConfig, path_bins=4.0, ang_deg=8.0):
             d["n_lines"] = 1
             kept.append(d)
     return kept
+
+
+def range_azimuth_map(Xd, P, link: Link, D0: int, notch: int, n_az: int = 64):
+    """Per range bin, take the strongest moving Doppler bin and run a zero-padded
+    azimuth FFT on its snapshot: a fan-shaped range-azimuth intensity map."""
+    xp = B.xp()
+    arr = link.rx.array
+    Pm = P.copy()
+    Pm[D0 - notch:D0 + notch + 1, :] = 0
+    dbest = Pm.argmax(axis=0)                                        # (R,)
+    R = P.shape[1]
+    snap = Xd[:, dbest, xp.arange(R)]                                # (A,R)
+    s = snap.reshape(arr.n_h, arr.n_v, R).sum(axis=1)                # elevation sum
+    taper = xp.asarray(np.hanning(arr.n_h + 2)[1:-1], dtype=xp.float32)[:, None]   # Hann taper
+    F = xp.fft.fftshift(xp.fft.fft(s * taper, n=n_az, axis=0), axes=0)
+    fh = (np.arange(n_az) - n_az // 2) / n_az
+    uy = np.clip(fh / arr.spacing_wl, -1, 1)
+    az_local = np.degrees(np.arcsin(uy))
+    return {"power_db": 10 * np.log10(B.to_cpu(xp.abs(F) ** 2) + 1e-30), "az_local_deg": az_local,
+            "boresight_az_deg": link.rx.boresight_az_deg}
