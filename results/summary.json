@@ -1,0 +1,218 @@
+{
+ "frames": 80,
+ "device": "CPU (NumPy)",
+ "timing_s": {
+  "simulate": 107.18033068400155,
+  "process": 132.42281558299942,
+  "fuse_track_classify": 28.410105199000327
+ },
+ "targets": {
+  "1": {
+   "type": "mini_quad_plastic",
+   "airframe": "ABS / polycarbonate shell, plastic props",
+   "class_truth": "multirotor",
+   "Pd_A->A": 1.0,
+   "kinds_A->A": {
+    "point": 80
+   },
+   "Pd_A->B": 0.525,
+   "kinds_A->B": {
+    "point": 42
+   },
+   "Pd_A->C": 0.3375,
+   "kinds_A->C": {
+    "point": 26,
+    "static_change": 1
+   },
+   "track_coverage_mono": 0.975,
+   "rmse_m_mono": 7.3941195545497775,
+   "class_mono": "multirotor",
+   "track_coverage_multi": 0.975,
+   "rmse_m_multi": 7.508800473163738,
+   "class_multi": "multirotor"
+  },
+  "2": {
+   "type": "printed_pla_quad",
+   "airframe": "3D-printed PLA frame, plastic props",
+   "class_truth": "multirotor",
+   "Pd_A->A": 1.0,
+   "kinds_A->A": {
+    "point": 80
+   },
+   "Pd_A->B": 0.9625,
+   "kinds_A->B": {
+    "point": 77
+   },
+   "Pd_A->C": 0.9375,
+   "kinds_A->C": {
+    "point": 75
+   },
+   "track_coverage_mono": 0.975,
+   "rmse_m_mono": 3.281043005266199,
+   "class_mono": "fixed_wing",
+   "track_coverage_multi": 0.975,
+   "rmse_m_multi": 0.6087023899303974,
+   "class_multi": "fixed_wing"
+  },
+  "3": {
+   "type": "fpv_carbon",
+   "airframe": "Carbon-fiber plates, plastic props",
+   "class_truth": "multirotor",
+   "Pd_A->A": 0.975,
+   "kinds_A->A": {
+    "point": 78
+   },
+   "Pd_A->B": 1.0,
+   "kinds_A->B": {
+    "point": 80
+   },
+   "Pd_A->C": 0.9375,
+   "kinds_A->C": {
+    "point": 75
+   },
+   "track_coverage_mono": 0.975,
+   "rmse_m_mono": 8.971038929137737,
+   "class_mono": "multirotor",
+   "track_coverage_multi": 0.95,
+   "rmse_m_multi": 3.929496226468085,
+   "class_multi": "multirotor"
+  },
+  "4": {
+   "type": "fixed_wing_foam",
+   "airframe": "EPP foam airframe, nylon pusher prop",
+   "class_truth": "fixed_wing",
+   "Pd_A->A": 1.0,
+   "kinds_A->A": {
+    "point": 80
+   },
+   "Pd_A->B": 0.3625,
+   "kinds_A->B": {
+    "point": 29
+   },
+   "Pd_A->C": 0.825,
+   "kinds_A->C": {
+    "point": 66
+   },
+   "track_coverage_mono": 0.975,
+   "rmse_m_mono": 4.73731758747855,
+   "class_mono": "fixed_wing",
+   "track_coverage_multi": 0.975,
+   "rmse_m_multi": 0.7679444851972055,
+   "class_multi": "fixed_wing"
+  },
+  "5": {
+   "type": "hexa_carbon_heavy",
+   "airframe": "Carbon-fiber frame, carbon props, metal payload",
+   "class_truth": "multirotor",
+   "Pd_A->A": 1.0,
+   "kinds_A->A": {
+    "point": 80
+   },
+   "Pd_A->B": 1.0,
+   "kinds_A->B": {
+    "point": 80
+   },
+   "Pd_A->C": 1.0,
+   "kinds_A->C": {
+    "point": 80
+   },
+   "track_coverage_mono": 0.975,
+   "rmse_m_mono": 13.38801979746224,
+   "class_mono": "multirotor",
+   "track_coverage_multi": 0.975,
+   "rmse_m_multi": 0.5224954687740855,
+   "class_multi": "multirotor"
+  },
+  "6": {
+   "type": "vtol_fiberglass",
+   "airframe": "Fiberglass VTOL, lift props stop in cruise",
+   "class_truth": "fixed_wing",
+   "Pd_A->A": 1.0,
+   "kinds_A->A": {
+    "point": 80
+   },
+   "Pd_A->B": 1.0,
+   "kinds_A->B": {
+    "point": 80
+   },
+   "Pd_A->C": 0.9875,
+   "kinds_A->C": {
+    "point": 79
+   },
+   "track_coverage_mono": 0.975,
+   "rmse_m_mono": 4.06207591339688,
+   "class_mono": "fixed_wing",
+   "track_coverage_multi": 0.975,
+   "rmse_m_multi": 0.6748348862590855,
+   "class_multi": "fixed_wing"
+  },
+  "7": {
+   "type": "bird",
+   "airframe": "Biological",
+   "class_truth": "bird",
+   "Pd_A->A": 1.0,
+   "kinds_A->A": {
+    "point": 80
+   },
+   "Pd_A->B": 0.5,
+   "kinds_A->B": {
+    "point": 40
+   },
+   "Pd_A->C": 0.925,
+   "kinds_A->C": {
+    "point": 74
+   },
+   "track_coverage_mono": 0.975,
+   "rmse_m_mono": 1.541344010213499,
+   "class_mono": "bird",
+   "track_coverage_multi": 0.975,
+   "rmse_m_multi": 1.383580502098688,
+   "class_multi": "bird"
+  },
+  "8": {
+   "type": "car",
+   "airframe": "Metal",
+   "class_truth": "vehicle",
+   "Pd_A->A": 1.0,
+   "kinds_A->A": {
+    "point": 80
+   },
+   "Pd_A->B": 0.9875,
+   "kinds_A->B": {
+    "point": 79
+   },
+   "Pd_A->C": 1.0,
+   "kinds_A->C": {
+    "point": 80
+   },
+   "track_coverage_mono": 0.9125,
+   "rmse_m_mono": 2.734732283530397,
+   "class_mono": "vehicle",
+   "track_coverage_multi": 0.975,
+   "rmse_m_multi": 7.072531101839894,
+   "class_multi": "vehicle"
+  }
+ },
+ "false_detections_per_frame": {
+  "A->A": 0.625,
+  "A->B": 1.2625,
+  "A->C": 0.075
+ },
+ "false_tracks_per_frame": {
+  "mono": 0.75,
+  "multi": 0.975
+ },
+ "wall_time_s": 268.0389094352722,
+ "config": {
+  "carrier_GHz": 3.5,
+  "bandwidth_MHz": 98.28,
+  "sensing_REs_per_symbol": 1638,
+  "mono_range_resolution_m": 1.5251956552706554,
+  "mono_max_unambiguous_range_m": 2498.2704833333332,
+  "CPI_ms": 64.0,
+  "mono_velocity_resolution_mps": 0.66917959375,
+  "mono_max_radial_speed_mps": 42.827494,
+  "burst_PRF_kHz": 28.029524432402127,
+  "burst_ms": 73.06581333333334
+ }
+}

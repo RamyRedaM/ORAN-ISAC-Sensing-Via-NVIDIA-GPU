@@ -1,0 +1,140 @@
+{
+ "rcs_table": {
+  "mini_quad_plastic": {
+   "FR1 3.5 GHz": {
+    "total_dbsm": -15.544475964278469,
+    "conductive_m2": 0.025,
+    "airframe_dielectric_m2": 0.0004903339462627859,
+    "rotating_m2": 0.002406338529335185,
+    "conductive_share": 0.896164229689696
+   },
+   "FR2 26 GHz": {
+    "total_dbsm": -14.50465746941884,
+    "conductive_m2": 0.025,
+    "airframe_dielectric_m2": 0.003171839403767026,
+    "rotating_m2": 0.007271468948418938,
+    "conductive_share": 0.7053517620755096
+   }
+  },
+  "printed_pla_quad": {
+   "FR1 3.5 GHz": {
+    "total_dbsm": -13.528783320125486,
+    "conductive_m2": 0.04,
+    "airframe_dielectric_m2": 0.0007274968398872858,
+    "rotating_m2": 0.0036457970300664234,
+    "conductive_share": 0.9014431093898356
+   },
+   "FR2 26 GHz": {
+    "total_dbsm": -12.16284710748456,
+    "conductive_m2": 0.04,
+    "airframe_dielectric_m2": 0.0033708320806582967,
+    "rotating_m2": 0.017402813561976354,
+    "conductive_share": 0.6581800314434111
+   }
+  },
+  "fpv_carbon": {
+   "FR1 3.5 GHz": {
+    "total_dbsm": -13.150976319617344,
+    "conductive_m2": 0.046,
+    "airframe_dielectric_m2": 0.0,
+    "rotating_m2": 0.0024063535012960107,
+    "conductive_share": 0.9502884781182375
+   },
+   "FR2 26 GHz": {
+    "total_dbsm": -12.734115296364779,
+    "conductive_m2": 0.046,
+    "airframe_dielectric_m2": 0.0,
+    "rotating_m2": 0.007282975630553337,
+    "conductive_share": 0.8633151481431687
+   }
+  },
+  "fixed_wing_foam": {
+   "FR1 3.5 GHz": {
+    "total_dbsm": -15.67299523891249,
+    "conductive_m2": 0.027,
+    "airframe_dielectric_m2": 6.365222597831677e-05,
+    "rotating_m2": 1.957890782425521e-05,
+    "conductive_share": 0.9969268388475742
+   },
+   "FR2 26 GHz": {
+    "total_dbsm": -14.819527271428765,
+    "conductive_m2": 0.027,
+    "airframe_dielectric_m2": 6.365222597831677e-05,
+    "rotating_m2": 0.005900906981377463,
+    "conductive_share": 0.8190614602234744
+   }
+  },
+  "vtol_fiberglass": {
+   "FR1 3.5 GHz": {
+    "total_dbsm": -7.582232612794124,
+    "conductive_m2": 0.10200000000000001,
+    "airframe_dielectric_m2": 0.032957974440159965,
+    "rotating_m2": 0.039534515024455805,
+    "conductive_share": 0.5845523799503356
+   },
+   "FR2 26 GHz": {
+    "total_dbsm": 3.707329455231217,
+    "conductive_m2": 0.10200000000000001,
+    "airframe_dielectric_m2": 0.06452867108930052,
+    "rotating_m2": 2.1816597678801735,
+    "conductive_share": 0.04343774047570208
+   }
+  },
+  "hexa_carbon_heavy": {
+   "FR1 3.5 GHz": {
+    "total_dbsm": 1.0187055424628841,
+    "conductive_m2": 0.53,
+    "airframe_dielectric_m2": 0.0,
+    "rotating_m2": 0.7343594365026918,
+    "conductive_share": 0.41918459632493255
+   },
+   "FR2 26 GHz": {
+    "total_dbsm": 16.133623683387675,
+    "conductive_m2": 0.53,
+    "airframe_dielectric_m2": 0.0,
+    "rotating_m2": 40.524651353128135,
+    "conductive_share": 0.012909621261699424
+   }
+  },
+  "bird": {
+   "FR1 3.5 GHz": {
+    "total_dbsm": -19.208187539523752,
+    "conductive_m2": 0.006,
+    "airframe_dielectric_m2": 0.0,
+    "rotating_m2": 0.006,
+    "conductive_share": 0.5
+   },
+   "FR2 26 GHz": {
+    "total_dbsm": -19.208187539523752,
+    "conductive_m2": 0.006,
+    "airframe_dielectric_m2": 0.0,
+    "rotating_m2": 0.006,
+    "conductive_share": 0.5
+   }
+  }
+ },
+ "range_pd90_m_analytic": {
+  "mini_quad_plastic": 1950.0,
+  "printed_pla_quad": 2000.0,
+  "fpv_carbon": 2000.0,
+  "fixed_wing_foam": 1950.0,
+  "vtol_fiberglass": 2000.0,
+  "hexa_carbon_heavy": 2000.0,
+  "bird": 1550.0
+ },
+ "monte_carlo_pd": {
+  "mini_quad_plastic": {
+   "500": 1.0,
+   "1000": 1.0,
+   "1500": 1.0,
+   "1950": 1.0
+  },
+  "fixed_wing_foam": {
+   "500": 1.0,
+   "1000": 1.0,
+   "1500": 1.0,
+   "1950": 0.5
+  }
+ },
+ "ref_3gpp_small_uav_dbsm": -12.81
+}

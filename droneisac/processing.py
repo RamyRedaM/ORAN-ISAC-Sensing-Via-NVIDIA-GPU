@@ -1,0 +1,298 @@
+"""GPU sensing chain for one link.
+
+  1. Bistatic sync: timing offset and CFO estimated on the direct path
+  2. Background: zero-Doppler (static) beam-range map for hover detection
+  3. MTI clutter removal (slow-time mean subtraction)
+  4. Hann windows, range IFFT, Doppler FFT
+  5. Beam FFT over the 8x4 array, max over beams
+  6. Detectors:
+       a. 2D CA-CFAR on range-Doppler (moving targets)
+       b. Rotor "stripe" CFAR: energy spread over |f| > f_min at one range
+          (multirotors, also when hovering, from blade / motor micro-Doppler)
+       c. Static-change detector: new zero-Doppler energy above a learned
+          clutter map in elevated beams (hovering targets)
+  7. Peak refinement and angle estimation on the antenna snapshot
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+import numpy as np
+from scipy import ndimage
+
+from . import backend as B
+from .config import C, Link, NRConfig
+
+
+@dataclass
+class ProcParams:
+    pfa: float = 1e-6
+    cfar_guard: tuple = (2, 3)      # (doppler, range) bins
+    cfar_train: tuple = (6, 10)
+    notch_bins: int = 2             # zero-Doppler notch left after MTI
+    stripe_fmin_hz: float = 120.0
+    stripe_alpha_db: float = 4.5
+    stripe_train: int = 12
+    stripe_guard: int = 3
+    change_alpha_db: float = 12.0
+    change_min_el_deg: float = 4.0
+    bg_alpha: float = 0.1           # clutter-map learning rate
+    relearn_frames: int = 60
+    min_path_m: float = 30.0
+
+
+@dataclass
+class LinkState:
+    """Per-link memory between CPIs (clutter map for hover detection)."""
+
+    background: object = None
+    above: object = None
+    frames: int = 0
+    sync: dict = field(default_factory=dict)
+
+
+def _box_sum(P, hd, hr):
+    """Sum over a (2hd+1)x(2hr+1) window: circular in Doppler, zero-padded in range."""
+    xp = B.xp()
+    D, R = P.shape
+    P = P.astype(xp.float64)  # integral images need float64 dynamic range
+    Pp = xp.concatenate([P[-hd:], P, P[:hd]], axis=0) if hd > 0 else P
+    Pp = xp.pad(Pp, ((0, 0), (hr, hr)))
+    I = xp.cumsum(xp.cumsum(Pp, axis=0), axis=1)
+    I = xp.pad(I, ((1, 0), (1, 0)))
+    h, w = 2 * hd + 1, 2 * hr + 1
+    return I[h:h + D, w:w + R] - I[0:D, w:w + R] - I[h:h + D, 0:R] + I[0:D, 0:R]
+
+
+def _box_sum_1d(x, h):
+    xp = B.xp()
+    xpd = xp.pad(x.astype(xp.float64), (h, h))
+    I = xp.pad(xp.cumsum(xpd), (1, 0))
+    return I[2 * h + 1:] - I[:-2 * h - 1]
+
+
+def sync_correct(H, cfg: NRConfig, link: Link):
+    """Estimate timing offset and CFO from the LoS direct path and remove them."""
+    xp = B.xp()
+    K = H.shape[-1]
+    k = xp.asarray(np.arange(K) * cfg.delta_f, dtype=xp.float32)
+    hs = H.mean(axis=1)                                             # (A,K) static part
+    prof = xp.abs(xp.fft.ifft(hs, n=cfg.n_fft_range, axis=-1)) ** 2
+    prof = B.to_cpu(prof.sum(0))
+    b0 = link.baseline / cfg.path_bin
+    lo, hi = int(max(b0 - 25, 1)), int(min(b0 + 25, len(prof) - 2))
+    i = lo + int(np.argmax(prof[lo:hi]))
+    y0, y1, y2 = np.log(prof[i - 1:i + 2] + 1e-30)
+    frac = 0.5 * (y0 - y2) / (y0 - 2 * y1 + y2 + 1e-30)
+    tau = ((i + frac) * cfg.path_bin - link.baseline) / C
+    H = H * xp.exp(2j * np.pi * k * tau).astype(xp.complex64)[None, None, :]
+    # CFO: phase progression of the direct-path bin over slow time
+    z = B.to_cpu(xp.fft.ifft(H, n=cfg.n_fft_range, axis=-1)[:, :, i])  # (A,M)
+    dphi = np.angle(np.sum(z[:, 1:] * np.conj(z[:, :-1])))
+    cfo = dphi / (2 * np.pi * cfg.pri)
+    M = H.shape[1]
+    H = H * xp.asarray(np.exp(-2j * np.pi * cfo * np.arange(M) * cfg.pri), dtype=xp.complex64)[None, :, None]
+    return H, {"timing_ns": tau * 1e9, "cfo_hz": cfo}
+
+
+def angle_from_snapshot(x: np.ndarray, link: Link, pad=(64, 32)):
+    """Zero-padded 2D FFT DoA on one antenna snapshot -> global unit vector."""
+    arr = link.rx.array
+    X = np.fft.fft2(x.reshape(arr.n_h, arr.n_v), s=pad)
+    ih, iv = np.unravel_index(np.argmax(np.abs(X)), X.shape)
+    fh = ih / pad[0]
+    fv = iv / pad[1]
+    fh = fh - 1 if fh >= 0.5 else fh
+    fv = fv - 1 if fv >= 0.5 else fv
+    uy = np.clip(fh / arr.spacing_wl, -1, 1)
+    uz = np.clip(fv / arr.spacing_wl, -1, 1)
+    ux = np.sqrt(max(1e-6, 1 - uy ** 2 - uz ** 2))
+    ul = np.array([ux, uy, uz])
+    return link.rx.to_global(ul / np.linalg.norm(ul))
+
+
+def process_cpi(H, cfg: NRConfig, link: Link, state: LinkState, pp: ProcParams | None = None,
+                keep_maps: bool = False):
+    pp = pp or ProcParams()
+    xp = B.xp()
+    out = {"link": link.name, "detections": []}
+    if not link.monostatic:
+        H, est = sync_correct(H, cfg, link)
+        state.sync = est
+        out["sync"] = est
+    A, M, K = H.shape
+    arr = link.rx.array
+    R = cfg.n_range_keep
+    r_min = int(pp.min_path_m / cfg.path_bin) if link.monostatic else int((link.baseline + 15) / cfg.path_bin)
+
+    wk = xp.asarray(np.hanning(K), dtype=xp.float32)
+    wm = xp.asarray(np.hanning(M), dtype=xp.float32)
+
+    # ---- static (zero-Doppler) map for the hover / change detector
+    hs = H.mean(axis=1) * wk[None, :]
+    zs = xp.fft.ifft(hs, n=cfg.n_fft_range, axis=-1)[:, :R] * cfg.n_fft_range
+    zs_b = xp.fft.fft2(zs.reshape(arr.n_h, arr.n_v, R), axes=(0, 1))
+    Zs = xp.abs(zs_b) ** 2                                                 # (nh,nv,R)
+
+    # ---- MTI + range-Doppler
+    Hm = (H - H.mean(axis=1, keepdims=True)) * wm[None, :, None] * wk[None, None, :]
+    Xr = xp.fft.ifft(Hm, n=cfg.n_fft_range, axis=-1)[:, :, :R] * cfg.n_fft_range
+    Xd = xp.fft.fftshift(xp.fft.fft(Xr, axis=1), axes=1)                  # (A,D,R)
+    Xb = xp.fft.fft2(Xd.reshape(arr.n_h, arr.n_v, M, R), axes=(0, 1))     # beams
+    Pb = (xp.abs(Xb) ** 2).reshape(arr.n, M, R)
+    P = Pb.max(axis=0)
+    D0 = M // 2
+    P[:, :r_min] = 0
+    P_noise_ref = xp.median(P)
+
+    # ---- (a) 2D CA-CFAR on moving targets
+    gd, gr = pp.cfar_guard
+    td, tr = pp.cfar_train
+    Pn = P.copy()
+    Pn[D0 - pp.notch_bins:D0 + pp.notch_bins + 1, :] = P_noise_ref     # do not train on the notch
+    ones = xp.ones_like(P)
+    tot = _box_sum(Pn, gd + td, gr + tr) - _box_sum(Pn, gd, gr)
+    cnt = _box_sum(ones, gd + td, gr + tr) - _box_sum(ones, gd, gr)
+    mu = tot / xp.maximum(cnt, 1)
+    nb = arr.n
+    hb = float(np.sum(1.0 / np.arange(1, nb + 1)))
+    alpha = np.log(nb / pp.pfa) / hb * 1.35
+    det = P > alpha * mu
+    det[D0 - pp.notch_bins:D0 + pp.notch_bins + 1, :] = False
+    det[:, :r_min] = False
+    det_c = B.to_cpu(det)
+    P_c = B.to_cpu(P)
+    mu_c = B.to_cpu(mu)
+
+    lab, n = ndimage.label(det_c)
+    for j in range(1, n + 1):
+        dd, rr = np.nonzero(lab == j)
+        w = P_c[dd, rr]
+        i = int(np.argmax(w))
+        d, r = int(dd[i]), int(rr[i])
+        rf = r + _parabolic(P_c[d, max(r - 1, 0):r + 2]) if 0 < r < R - 1 else r
+        dm, dp = (d - 1) % M, (d + 1) % M
+        df = d + _parabolic(np.array([P_c[dm, r], P_c[d, r], P_c[dp, r]]))
+        snap = B.to_cpu(Xd[:, d, r])
+        u = angle_from_snapshot(snap, link)
+        fd = (df - D0) / (M * cfg.pri)
+        if abs(d - D0) <= pp.notch_bins + 1:
+            fd = np.nan   # leakage of a slow body line next to the MTI notch
+        out["detections"].append(_meas(cfg, link, "point", rf * cfg.path_bin, fd, u,
+                                       P_c[d, r], mu_c[d, r], snap, A, K, M))
+
+    # ---- (b) rotor stripe detector (multirotor micro-Doppler, incl. hover)
+    fbin = int(np.ceil(pp.stripe_fmin_hz * M * cfg.pri))
+    mask = np.ones(M, bool)
+    mask[D0 - fbin:D0 + fbin + 1] = False
+    Sb = Pb[:, xp.asarray(mask), :].sum(axis=1)                            # (beams,R)
+    S = Sb.max(axis=0)
+    S[:r_min] = 0
+    h_out = pp.stripe_train + pp.stripe_guard
+    tot = _box_sum_1d(S, h_out) - _box_sum_1d(S, pp.stripe_guard)
+    cnt = _box_sum_1d(xp.ones_like(S), h_out) - _box_sum_1d(xp.ones_like(S), pp.stripe_guard)
+    sm = tot / xp.maximum(cnt, 1)
+    sdet = B.to_cpu(S > 10 ** (pp.stripe_alpha_db / 10) * sm)
+    S_c, sm_c = B.to_cpu(S), B.to_cpu(sm)
+    sdet[:r_min] = False
+    point_bins = [d["path"] / cfg.path_bin for d in out["detections"]]
+    for r in _peaks_1d(S_c, sdet):
+        if any(abs(r - pb) < 4 for pb in point_bins):
+            continue
+        b = int(B.to_cpu(Sb[:, r].argmax()))
+        col = B.to_cpu(Pb[b, :, r]) * mask
+        d = int(np.argmax(col))
+        snap = B.to_cpu(Xd[:, d, r])
+        u = angle_from_snapshot(snap, link)
+        out["detections"].append(_meas(cfg, link, "stripe", r * cfg.path_bin, np.nan, u,
+                                       S_c[r], sm_c[r], snap, A, K, M))
+        point_bins.append(r)
+
+    # ---- (c) static-change detector (hovering targets above clutter map)
+    warm = 5
+    floor = xp.median(Zs, axis=2, keepdims=True)          # per-beam noise floor
+    if state.background is None:
+        state.background = Zs.copy()
+        state.above = xp.zeros(Zs.shape, dtype=xp.int32)
+    elif state.frames < warm:
+        state.background = (state.background * state.frames + Zs) / (state.frames + 1)
+    else:
+        bg = xp.maximum(state.background, floor)
+        raw_ratio = Zs / bg
+        thr = 10 ** (pp.change_alpha_db / 10)
+        # only elevated beams: vertical spatial frequency maps to elevation
+        fv = np.fft.fftfreq(arr.n_v)
+        el = np.degrees(np.arcsin(np.clip(fv / arr.spacing_wl, -1, 1)))
+        el_ok = xp.asarray((el >= pp.change_min_el_deg).astype(np.float32))
+        ratio = raw_ratio * el_ok[None, :, None]
+        cmap = B.to_cpu(ratio.max(axis=(0, 1)))
+        cmap[:r_min] = 0
+        cdet = cmap > thr
+        for r in _peaks_1d(cmap, cdet):
+            if any(abs(r - pb) < 4 for pb in point_bins):
+                continue
+            snap = B.to_cpu(zs[:, r])
+            u = angle_from_snapshot(snap, link)
+            out["detections"].append(_meas(cfg, link, "static_change", r * cfg.path_bin, 0.0, u,
+                                           cmap[r], 1.0, snap, A, K, 1))
+        # learn the clutter map, but do not learn cells holding a target
+        # (unless the change persists for a long time: then it is new clutter)
+        hit = raw_ratio > thr
+        state.above = xp.where(hit, state.above + 1, 0)
+        freeze = hit & (state.above < pp.relearn_frames)
+        learn = xp.where(freeze, state.background, Zs)
+        state.background = (1 - pp.bg_alpha) * state.background + pp.bg_alpha * learn
+    state.frames += 1
+
+    out["detections"] = merge_link_detections(out["detections"], cfg)
+    if keep_maps:
+        out["rd_map_db"] = 10 * np.log10(P_c + 1e-30)
+        out["stripe"] = S_c
+        out["noise_ref"] = float(B.to_cpu(P_noise_ref))
+    return out
+
+
+def _parabolic(y):
+    if len(y) < 3:
+        return 0.0
+    y = np.log(np.asarray(y, float) + 1e-30)
+    den = y[0] - 2 * y[1] + y[2]
+    return float(np.clip(0.5 * (y[0] - y[2]) / den, -0.5, 0.5)) if den != 0 else 0.0
+
+
+def _peaks_1d(x, mask):
+    lab, n = ndimage.label(mask)
+    out = []
+    for j in range(1, n + 1):
+        idx = np.nonzero(lab == j)[0]
+        out.append(int(idx[np.argmax(x[idx])]))
+    return out
+
+
+def _meas(cfg, link, kind, path, fd, u, peak, noise, snap, A, K, M):
+    lam = cfg.wavelength
+    # coherent processing gain with Hann windows on K and M
+    wk2 = (np.sum(np.hanning(K)) * cfg.n_fft_range / cfg.n_fft_range) ** 2
+    wm2 = np.sum(np.hanning(M)) ** 2 if M > 1 else 1.0
+    amp2_re = (np.abs(np.sum(snap * np.conj(link.rx.steering(u)[0]))) ** 2) / (A ** 2) / (wk2 * wm2)
+    return {"link": link.name, "mono": link.monostatic, "kind": kind, "path": float(path),
+            "doppler_hz": float(fd), "path_rate": float(-lam * fd) if np.isfinite(fd) else np.nan,
+            "u": u, "snr_db": float(10 * np.log10(max(peak, 1e-30) / max(noise, 1e-30))),
+            "amp2_re": float(amp2_re)}
+
+
+def merge_link_detections(dets, cfg: NRConfig, path_bins=4.0, ang_deg=8.0):
+    """One target can give several peaks (body line + rotor lines).
+    Keep the strongest peak per range/angle cell, count the Doppler lines."""
+    dets = sorted(dets, key=lambda d: -d["snr_db"])
+    kept = []
+    for d in dets:
+        for k in kept:
+            if abs(d["path"] - k["path"]) < path_bins * cfg.path_bin and \
+                    np.degrees(np.arccos(np.clip(d["u"] @ k["u"], -1, 1))) < ang_deg:
+                k["n_lines"] += 1
+                break
+        else:
+            d = dict(d)
+            d["n_lines"] = 1
+            kept.append(d)
+    return kept
