@@ -1,0 +1,10 @@
+flowchart LR
+  ARU["Access RU<br/>O-RAN 7.2x, Tx + Rx"] -- "L1 CUSM-plane" --- FHS["Fronthaul switch<br/>25/100 GbE, T-BC, mirroring"]
+  SRU["Sensing RU<br/>Tx disabled, 32 Rx"] -- "L2 UL U-plane, BFP 12 bit" --- FHS
+  GM["GNSS + PTP grandmaster"] -- "L5 G.8275.1 + SyncE" --- FHS
+  FHS -- "L3" --- DU["DU"]
+  FHS -- "L4 mirror" --> NIC["SmartNIC<br/>GPUDirect"] --> GPU["NVIDIA GPU<br/>DGX Spark / GH200"]
+  DU -- "L6 F1 / NG" --- CORE["CU / 5G Core"]
+  GPU -- "L9 reports" --> SENF["SenF-P"]
+  SENFC["SenF-C"] -- "L7 config" --> DU
+  SENFC -- "L8 plan" --> GPU

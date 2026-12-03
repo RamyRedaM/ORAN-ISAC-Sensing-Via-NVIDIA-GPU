@@ -20,23 +20,9 @@
 
 ## 2. System context
 
-```mermaid
-flowchart LR
-  DRONE(["Drones, birds, vehicles<br/>(targets, no UE needed)"])
-  NET["Mobile network sites<br/>gNB + sensing RU + edge GPU"]
-  SENF["Sensing Function<br/>SenF-C + SenF-P"]
-  NEF["NEF"]
-  AF1["Trusted AF<br/>C-UAS / public safety operations"]
-  AF2["Untrusted AF<br/>third-party application"]
-  CORE["5G Core"]
-  DRONE -. "RF echo of the 5G downlink" .-> NET
-  NET -- "sensing data reports" --> SENF
-  SENF -- "sensing operation configuration" --> NET
-  NET --- CORE
-  SENF -- "SEN3" --- AF1
-  SENF -- "SEN1" --- NEF
-  NEF -- "N33" --- AF2
-```
+<p align="center"><img src="diagrams/hld-system-context.png" alt="System context" width="100%"/></p>
+
+<sub>Figure: System context. Editable source: [hld-system-context.mmd](diagrams/hld-system-context.mmd)</sub>
 
 The network illuminates the airspace with its normal downlink (plus scheduled sensing reference signals),
 receives the echoes on dedicated sensing RUs, turns them into detections at the edge and fuses them centrally
@@ -44,31 +30,9 @@ into tracks that applications consume through standard exposure interfaces.
 
 ## 3. Logical architecture (3GPP TS 23.137 mapping)
 
-```mermaid
-flowchart TB
-  subgraph RAN["RAN, per gNB site: Sensing Entity (SenE)"]
-    direction LR
-    ARU["Access RU<br/>Tx + Rx"]
-    SRU["Sensing RU<br/>Rx only"]
-    DU["DU / gNB"]
-    GPU["Edge GPU sensing processor<br/>Stage 1 periodogram<br/>Stage 2 detection"]
-    ARU --- DU
-    SRU --- DU
-    SRU -. "IQ tap" .-> GPU
-  end
-  subgraph CN["Core network side"]
-    SENFC["SenF-C: sensing control<br/>request authorization<br/>gNB discovery and selection<br/>link, beam and dwell planning"]
-    SENFP["SenF-P: sensing processing<br/>report collection<br/>multistatic fusion, tracking<br/>classification, result generation"]
-    NEF["NEF: exposure"]
-  end
-  AF["AF: sensing client"]
-  AF -- "sensing service request" --> NEF --> SENFC
-  SENFC -- "sensing operation configuration" --> DU
-  SENFC -- "beam and dwell plan" --> GPU
-  GPU -- "sensing data reports" --> SENFP
-  SENFC -. "internal, not standardized" .- SENFP
-  SENFP -- "sensing results" --> NEF --> AF
-```
+<p align="center"><img src="diagrams/hld-logical-architecture.png" alt="Logical architecture, 3GPP TS 23.137 mapping" width="100%"/></p>
+
+<sub>Figure: Logical architecture, 3GPP TS 23.137 mapping. Editable source: [hld-logical-architecture.mmd](diagrams/hld-logical-architecture.mmd)</sub>
 
 | Function | Responsibility (TS 23.137) | This design |
 |---|---|---|
@@ -80,24 +44,9 @@ flowchart TB
 
 ## 4. Deployment view
 
-```mermaid
-flowchart LR
-  subgraph S1["Site A"]
-    A1["Access RU"]; A2["Sensing RU"]; A3["Edge GPU"]
-  end
-  subgraph S2["Site B"]
-    B1["Access RU"]; B2["Sensing RU"]; B3["Edge GPU"]
-  end
-  subgraph S3["Site C (illuminator for this session)"]
-    C1["Access RU"]; C2["Sensing RU"]; C3["Edge GPU"]
-  end
-  C1 == "monostatic" ==> C2
-  C1 == "bistatic" ==> A2
-  C1 == "bistatic" ==> B2
-  A3 & B3 & C3 -- "reports" --> P["SenF-P (regional DC)"]
-  Q["SenF-C"] -- "config" --> S1 & S2 & S3
-  T["GNSS / PTP time"] -.-> S1 & S2 & S3
-```
+<p align="center"><img src="diagrams/hld-deployment.png" alt="Deployment view, three sites" width="100%"/></p>
+
+<sub>Figure: Deployment view, three sites (all sites share GNSS / PTP time). Editable source: [hld-deployment.mmd](diagrams/hld-deployment.mmd)</sub>
 
 * **Monostatic:** the illuminating site's own sensing RU, 2 to 3 m below the access RU, shares its clock.
   Needs high Tx-to-Rx isolation (at least 95 dB in this design) but no inter-site sync.

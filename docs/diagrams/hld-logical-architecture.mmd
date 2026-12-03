@@ -1,0 +1,23 @@
+flowchart TB
+  subgraph RAN["RAN, per gNB site: Sensing Entity (SenE)"]
+    direction LR
+    ARU["Access RU<br/>Tx + Rx"]
+    SRU["Sensing RU<br/>Rx only"]
+    DU["DU / gNB"]
+    GPU["Edge GPU sensing processor<br/>Stage 1 periodogram<br/>Stage 2 detection"]
+    ARU --- DU
+    SRU --- DU
+    SRU -. "IQ tap" .-> GPU
+  end
+  subgraph CN["Core network side"]
+    SENFC["SenF-C: sensing control<br/>request authorization<br/>gNB discovery and selection<br/>link, beam and dwell planning"]
+    SENFP["SenF-P: sensing processing<br/>report collection<br/>multistatic fusion, tracking<br/>classification, result generation"]
+    NEF["NEF: exposure"]
+  end
+  AF["AF: sensing client"]
+  AF -- "sensing service request" --> NEF --> SENFC
+  SENFC -- "sensing operation configuration" --> DU
+  SENFC -- "beam and dwell plan" --> GPU
+  GPU -- "sensing data reports" --> SENFP
+  SENFC -. "internal, not standardized" .- SENFP
+  SENFP -- "sensing results" --> NEF --> AF

@@ -1,0 +1,84 @@
+# Limitations and Validation Status
+
+This page lists, without softening, what the current version does not yet prove. Every number in the
+README and the design documents is a simulation result or a design target until it is confirmed in
+hardware.
+
+## 1. Why every result so far comes from the CPU and not the GPU
+
+* **No NVIDIA GPU in the development environment.** The code was written and run in a cloud Linux
+  workspace that has no NVIDIA GPU, no CUDA driver and no `nvidia-smi`. CuPy needs a CUDA device, so it
+  cannot run there.
+* **The code chooses the backend at start-up.** `droneisac/backend.py` tries CuPy and falls back to NumPy
+  when no CUDA device is found. Every published run therefore used the NumPy (CPU) path.
+* **The GPU path is written but not executed.** All heavy steps go through `xp` (CuPy or NumPy) and
+  `cupyx.scipy.ndimage`, so the same code should run on a GPU. It has not been tested there, so:
+  * small CuPy / NumPy differences (advanced indexing, random-number API, `ndimage` modes) may need fixes;
+  * no GPU timing exists yet. The real-time claim is a target, not a measurement.
+* **CPU speed today:** 0.6 to 0.9 s of processing per link per CPI, against a real-time budget of 64 ms per
+  CPI. Real time needs roughly a 10 to 15 times speed-up per link. The GPU target is under 20 ms per link.
+* **What it takes:** run `python scripts/benchmark.py` on a DGX Spark, GH200 or any CUDA GPU with
+  `pip install cupy-cuda12x` (or `cupy-cuda13x`). This is work package WP1 / phase P1 of the roadmap.
+
+## 2. Data
+
+* **Simulation only.** No real radio data has been processed. The public NVIDIA SRS dataset and own
+  recordings are planned for phase P1.
+* **Small scenarios.** Three sites, eight targets and 8 s per run; statistics such as RMSE and coverage come
+  from one run per configuration.
+
+## 3. Physical models
+
+* **Target RCS and materials:** engineering estimates. Dielectric parts use half-space and thin-sheet
+  reflectivity formulas; no full-wave or anechoic RCS data yet.
+* **Micro-Doppler:** blades and motor bells are point scatterers; blade flash and motor-bell features are
+  simplified.
+* **Narrow-band target model:** the whole target sits in one range bin for the subcarrier phase.
+* **Propagation:** free-space radar equation, no multipath, flat-earth clutter, simple foliage motion; not
+  yet calibrated against the 3GPP TR 38.901 Rel-19 ISAC channel model.
+* **Birds and cars:** simple models used only as confusers.
+
+## 4. Hardware assumptions not yet proven
+
+* **Monostatic isolation:** 95 dB between the access RU and the co-sited sensing RU is assumed.
+* **Sensing RU:** 32 receive elements (8 x 4), noise figure 5 dB, fixed gain within each 64 ms CPI.
+* **Bistatic reception:** in a synchronised TDD network, the receiving site transmits its own downlink at
+  the same time. The simulator assumes it can still receive, which in practice needs sensing slots with that
+  site muted, uplink-slot sensing or UE illuminators.
+* **Direct path:** bistatic timing and CFO correction need line of sight between the illuminator and the
+  sensing RU.
+* **Fronthaul:** block floating point over 6-RE blocks, ideal AGC, no packet loss or jitter.
+
+## 5. Processing and algorithms
+
+* **Classifier:** trained and tested on the same simulator (95 % 4-class, 97 % drone vs non-drone); it
+  will be lower on real data. The fast PLA quad is still classified as fixed wing.
+* **Tracker:** constant-velocity Kalman filter with global nearest neighbour; no IMM or track-before-detect yet.
+* **Detection thresholds:** CFAR factors are set by analysis, not tuned on recorded clutter.
+* **Beam sweep:** one search pattern and one dwell policy; not optimised.
+
+## 6. Architecture layer
+
+* **TS 23.137 roles are modelled functionally.** Message content follows the roles in the specification but is
+  not a bit-exact implementation of any 3GPP protocol.
+* **SenF-C / SenF-P interface:** not standardised; the prototype uses its own JSON messages.
+* **Transport:** an in-process bus measures message sizes; no real network, security or authentication.
+* **NEF:** area filtering and coarsening only; no full authorisation or charging.
+
+## 7. Band study
+
+* Ranges in the band table are noise-limited for assumed transmit powers and array sizes.
+* FR3 (cmWave) bandwidths are assumptions for 6G candidate bands.
+* FR2 needs more sensing occasions per slot to follow fast drones; this is not yet implemented.
+
+## 8. How each limitation is closed
+
+| Limitation | Closed by | Roadmap |
+|---|---|---|
+| No GPU measurement | Benchmark and profile on DGX Spark / GH200 | P1 / WP1 |
+| No real data | Ingest public SRS captures, then own recordings | P1, P2 |
+| Model assumptions | Calibrate against recordings and TR 38.901; anechoic RCS of drones | P1, P4 |
+| Isolation and sensing RU | Build and measure the receive-only sensing RU | P3 / WP3 |
+| Bistatic in TDD | Sensing-slot scheduling or UE illuminators on a testbed | P2 / WP2 |
+| Classifier on simulated data | Flight campaign and retraining | P4 / WP4 |
+| Bands beyond n78 | Band-specific RUs or channel sounders | B1 to B3 / WP5 |

@@ -1,0 +1,32 @@
+flowchart TB
+  subgraph APP["Sensing clients"]
+    direction LR
+    AFT["Trusted AF<br/>C-UAS / public safety"]
+    AFU["Untrusted AF<br/>third-party app"]
+  end
+  subgraph CN["Operator core / regional data centre"]
+    direction LR
+    NEF["NEF<br/>exposure"]
+    SENFC["SenF-C<br/>authorize, select gNBs,<br/>links, beams, dwells"]
+    SENFP["SenF-P<br/>fusion, tracking,<br/>classification, results"]
+  end
+  subgraph SITE["gNB site = Sensing Entity (SenE), one per site"]
+    direction LR
+    ARU["Access RU<br/>Tx + Rx"]
+    SRU["Sensing RU<br/>Rx only"]
+    SW["Fronthaul switch<br/>eCPRI, PTP, mirroring"]
+    DU["DU / gNB"]
+    GPU["Edge NVIDIA GPU<br/>Stage 1 periodogram<br/>Stage 2 detection"]
+    ARU --- SW
+    SRU --- SW
+    SW --- DU
+    SW -- "IQ tap (C+U plane)" --> GPU
+  end
+  AFU -- "N33" --> NEF
+  NEF -- "SEN1" --> SENFC
+  AFT -- "SEN3" --> SENFC
+  SENFC -- "sensing operation configuration" --> DU
+  SENFC -- "beam / dwell plan" --> GPU
+  GPU -- "sensing data reports" --> SENFP
+  SENFP -- "results" --> NEF
+  SENFP -- "results" --> AFT

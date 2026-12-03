@@ -1,0 +1,29 @@
+flowchart TB
+  SENFC["SenF-C<br/>selects sites and links"]
+  subgraph S3["Site C: illuminator for this session"]
+    direction LR
+    C1["Access RU<br/>transmits DL + sensing RS"]
+    C2["Sensing RU<br/>Rx only"]
+    C3["Edge GPU"]
+    C2 --> C3
+  end
+  subgraph S1["Site A"]
+    direction LR
+    A2["Sensing RU<br/>Rx only"]
+    A3["Edge GPU"]
+    A2 --> A3
+  end
+  subgraph S2["Site B"]
+    direction LR
+    B2["Sensing RU<br/>Rx only"]
+    B3["Edge GPU"]
+    B2 --> B3
+  end
+  P["SenF-P (regional DC)<br/>multistatic fusion"]
+  SENFC -- "config" --> S3
+  C1 == "monostatic echo" ==> C2
+  C1 == "bistatic echo" ==> A2
+  C1 == "bistatic echo" ==> B2
+  C3 -- "reports" --> P
+  A3 -- "reports" --> P
+  B3 -- "reports" --> P

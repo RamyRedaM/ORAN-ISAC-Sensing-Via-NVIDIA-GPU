@@ -107,44 +107,15 @@ fronthaul tap** feeds the sensing RU's IQ to an **edge NVIDIA GPU**, which repor
 
 ### High-level design
 
-```mermaid
-flowchart LR
-  subgraph SITE["gNB site = Sensing Entity (SenE), x N"]
-    ARU["Access RU<br/>Tx + Rx"]
-    SRU["Sensing RU<br/>Rx only"]
-    SW["Fronthaul switch<br/>eCPRI, PTP"]
-    DU["DU / gNB"]
-    GPU["Edge NVIDIA GPU<br/>Stage 1 periodogram<br/>Stage 2 detection"]
-    ARU --- SW
-    SRU --- SW
-    SW --- DU
-    SW -- "IQ tap (C+U plane)" --> GPU
-  end
-  SENFC["SenF-C<br/>authorize, select gNBs,<br/>links, beams, dwells"]
-  SENFP["SenF-P<br/>fusion, tracking,<br/>classification"]
-  NEF["NEF"]
-  AF["AF<br/>(C-UAS, public safety)"]
-  SENFC -- "sensing operation configuration" --> DU
-  SENFC -- "beam / dwell plan" --> GPU
-  GPU -- "sensing data reports" --> SENFP
-  SENFP -- "results" --> NEF -- "N33" --> AF
-  AF -- "request" --> NEF -- "SEN1" --> SENFC
-```
+<p align="center"><img src="docs/diagrams/readme-hld.png" alt="High-level design" width="100%"/></p>
+
+<sub>Figure: High-level design. Editable source: [readme-hld.mmd](docs/diagrams/readme-hld.mmd)</sub>
 
 ### Low-level design (site)
 
-```mermaid
-flowchart LR
-  ARU["Access RU<br/>O-RAN 7.2x, Tx + Rx"] -- "L1 CUSM-plane" --- FHS["Fronthaul switch<br/>25/100 GbE, T-BC, mirroring"]
-  SRU["Sensing RU<br/>Tx disabled, 32 Rx"] -- "L2 UL U-plane, BFP 12 bit" --- FHS
-  GM["GNSS + PTP grandmaster"] -- "L5 G.8275.1 + SyncE" --- FHS
-  FHS -- "L3" --- DU["DU"]
-  FHS -- "L4 mirror" --> NIC["SmartNIC<br/>GPUDirect"] --> GPU["NVIDIA GPU<br/>DGX Spark / GH200"]
-  DU -- "L6 F1 / NG" --- CORE["CU / 5G Core"]
-  GPU -- "L9 reports" --> SENF["SenF-P"]
-  SENFC["SenF-C"] -- "L7 config" --> DU
-  SENFC -- "L8 plan" --> GPU
-```
+<p align="center"><img src="docs/diagrams/readme-lld-site.png" alt="Low-level design, site" width="100%"/></p>
+
+<sub>Figure: Low-level design, site. Editable source: [readme-lld-site.mmd](docs/diagrams/readme-lld-site.mmd)</sub>
 
 Full documents:
 
@@ -152,6 +123,7 @@ Full documents:
 * **[LLD.md](docs/LLD.md)**: site wiring and links L1 to L11, waveform, GPU pipeline with array shapes, session sequence, message schemas, timing budget, failure handling
 * **[REQUIREMENTS.md](docs/REQUIREMENTS.md)**: minimum hardware, per-link requirements, standards per link, software stack, KPIs
 * **[ROADMAP.md](docs/ROADMAP.md)**: phases, multi-band plan, engineering backlog
+* **[LIMITATIONS.md](docs/LIMITATIONS.md)**: what is not yet proven, and why results are from the CPU
 
 ## Signal processing on the GPU
 
@@ -247,24 +219,26 @@ droneisac/
   scenario.py    demo network and targets
   pipeline.py    link-level end-to-end loop
 scripts/         run_senf_demo, fronthaul_study, band_study, rcs_and_range, run_demo, benchmark
-docs/            HLD, LLD, REQUIREMENTS, ROADMAP
+docs/            HLD, LLD, REQUIREMENTS, ROADMAP, LIMITATIONS; diagrams/ (PNG + editable .mmd)
 results/         sample outputs (plots, JSON, NDJSON result streams)
 tests/           unit tests
 ```
 
 ## Validation status and limitations
 
+The full list is in **[LIMITATIONS.md](docs/LIMITATIONS.md)**. The main points:
+
 | Area | Status |
 |---|---|
-| Signal processing chain | Implemented and unit-tested in simulation |
-| GPU execution | CuPy path written; not yet benchmarked on an NVIDIA GPU |
+| **GPU execution** | **Not yet run on a GPU.** The development environment had no NVIDIA GPU or CUDA driver, so CuPy could not run and every result used the NumPy (CPU) fallback. The GPU code path is written but untested; no GPU timing exists yet |
+| Processing speed | CPU: 0.6 to 0.9 s per link per 64 ms CPI. Real time needs about 10 to 15 times more speed; the GPU target is under 20 ms per link |
+| Data | Simulation only; real SRS captures and own recordings come next (phase P1) |
 | Target and clutter models | Engineering assumptions; to be calibrated against measured data and TR 38.901 Rel-19 |
-| Monostatic hardware | Assumes 95 dB access-to-sensing RU isolation; to be proven in Phase P3 |
-| Real data | Next step: ingest of public SRS captures and own recordings (Phase P1) |
+| Monostatic hardware | 95 dB access-to-sensing RU isolation is assumed, not measured |
+| Bistatic in TDD | Assumes the receiving site can listen while the network transmits; needs sensing slots or UE illuminators in practice |
 | Classifier | Trained and tested on simulated data; needs flight data |
 
-Narrow-band target model (target smaller than a range bin), no multipath, flat-earth clutter. Treat every number as a
-design target until it is confirmed in hardware.
+Treat every number in this repository as a design target until it is confirmed in hardware.
 
 ## Roadmap and sponsorship opportunities
 

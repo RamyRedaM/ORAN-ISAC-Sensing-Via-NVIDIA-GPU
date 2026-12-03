@@ -7,34 +7,9 @@ Companion to [HLD.md](HLD.md). Link identifiers **L1 to L11** are used in
 
 ## 1. Site hardware and links
 
-```mermaid
-flowchart LR
-  subgraph MAST["Antenna mast"]
-    ARU["Access RU<br/>O-RAN 7.2x, n78 100 MHz<br/>Tx + Rx, 4T4R to 64T64R"]
-    SRU["Sensing RU<br/>O-RAN 7.2x, Rx only (Tx disabled)<br/>32 Rx elements (8 x 4)<br/>2 to 3 m below access RU"]
-  end
-  subgraph CAB["Site cabinet"]
-    GM["GNSS receiver +<br/>PTP grandmaster (PRTC)"]
-    FHS["Fronthaul switch<br/>25/100 GbE, PTP T-BC<br/>port mirroring"]
-    DU["DU (gNB L1/L2)<br/>GPU L1 or any O-RAN DU"]
-    subgraph EDGE["Edge sensing server"]
-      NIC["SmartNIC<br/>ConnectX-7 / BlueField-3<br/>GPUDirect RDMA"]
-      GPU["NVIDIA GPU<br/>DGX Spark (GB10) min,<br/>GH200 recommended"]
-      NIC --- GPU
-    end
-  end
-  CU["CU / 5G Core"]
-  SENF["SenF-C / SenF-P<br/>(regional DC)"]
-  ARU -- "L1: 7.2x CUSM-plane" --- FHS
-  SRU -- "L2: 7.2x UL U-plane + C/M-plane" --- FHS
-  FHS -- "L3: 7.2x to DU" --- DU
-  FHS -- "L4: mirror of SRU C+U plane" --> NIC
-  GM -- "L5: PTP + SyncE" --- FHS
-  DU -- "L6: F1 / NG backhaul" --- CU
-  SENF -- "L7: sensing operation configuration" --> DU
-  SENF -- "L8: beam / dwell plan" --> GPU
-  GPU -- "L9: sensing data reports" --> SENF
-```
+<p align="center"><img src="diagrams/lld-site-hardware.png" alt="Site hardware and links L1 to L9" width="100%"/></p>
+
+<sub>Figure: Site hardware and links L1 to L9. Editable source: [lld-site-hardware.mmd](diagrams/lld-site-hardware.mmd)</sub>
 
 | Link | From to | Carries | Typical rate |
 |---|---|---|---|
@@ -64,34 +39,9 @@ flowchart LR
 
 ## 3. GPU processing pipeline (per link, per CPI)
 
-```mermaid
-flowchart TB
-  IN["IQ from NIC (GPUDirect)<br/>BFP decompress, LS estimate<br/>H: 32 x 128 x 1638 complex64 (27 MB)"]
-  SYNC["Bistatic sync<br/>timing offset + CFO on direct path"]
-  CM["Clutter map<br/>zero-Doppler beams, learned per Tx beam"]
-  MTI["MTI + Hann windows"]
-  RFFT["Range IFFT (2048) -> crop to 4 km path"]
-  DFFT["Doppler FFT (128)"]
-  BFFT["Beam FFT 8 x 4"]
-  CFAR["2D CA-CFAR<br/>separable box filters, float32"]
-  STR["Rotor stripe CFAR<br/>energy beyond 120 Hz"]
-  CHG["Static-change detector<br/>hovering targets"]
-  DOA["Peak refine + 2D DoA<br/>zero-padded 64 x 32"]
-  MERGE["Per-link merge -> report"]
-  RA["Range-azimuth map (display)"]
-  IN --> SYNC --> CM --> MTI --> RFFT --> DFFT --> BFFT
-  BFFT --> CFAR --> DOA
-  BFFT --> STR --> DOA
-  CM --> CHG --> DOA
-  DOA --> MERGE
-  BFFT --> RA
-  subgraph S1["Stage 1: periodogram"]
-    SYNC; CM; MTI; RFFT; DFFT; BFFT
-  end
-  subgraph S2["Stage 2: spatial detection"]
-    CFAR; STR; CHG; DOA; MERGE; RA
-  end
-```
+<p align="center"><img src="diagrams/lld-gpu-pipeline.png" alt="GPU processing pipeline" width="100%"/></p>
+
+<sub>Figure: GPU processing pipeline. Editable source: [lld-gpu-pipeline.mmd](diagrams/lld-gpu-pipeline.mmd)</sub>
 
 | Step | Array shape | Main GPU primitive | Code |
 |---|---|---|---|
@@ -110,28 +60,9 @@ zero-copy ingest through DOCA GPUNetIO.
 
 ## 4. Sensing session sequence
 
-```mermaid
-sequenceDiagram
-  participant AF
-  participant NEF
-  participant C as SenF-C
-  participant E as SenE (gNB + edge GPU)
-  participant P as SenF-P
-  AF->>NEF: Sensing service request (area, accuracy, refresh)
-  NEF->>C: Authorized request
-  C->>C: Select gNBs covering the area, choose illuminator, build links
-  C->>E: Sensing operation configuration (links, RS pattern, beam mode)
-  loop every CPI (64 ms CPI, 10 Hz reports)
-    E->>E: Stage 1 + Stage 2 on GPU
-    E->>P: Sensing data report (detections)
-    P->>P: Fuse, track
-    P-->>C: Track cues
-    C->>E: Beam plan / dwell request (every 0.5 s per track)
-    E->>P: Dwell report (micro-Doppler features)
-    P->>NEF: Sensing result
-    NEF->>AF: Exposed result (area-filtered, coarsened if untrusted)
-  end
-```
+<p align="center"><img src="diagrams/lld-session-sequence.png" alt="Sensing session sequence" width="100%"/></p>
+
+<sub>Figure: Sensing session sequence. Editable source: [lld-session-sequence.mmd](diagrams/lld-session-sequence.mmd)</sub>
 
 ## 5. Message schemas (wire format of the prototype)
 

@@ -1,0 +1,26 @@
+flowchart LR
+  subgraph MAST["Antenna mast"]
+    ARU["Access RU<br/>O-RAN 7.2x, n78 100 MHz<br/>Tx + Rx, 4T4R to 64T64R"]
+    SRU["Sensing RU<br/>O-RAN 7.2x, Rx only (Tx disabled)<br/>32 Rx elements (8 x 4)<br/>2 to 3 m below access RU"]
+  end
+  subgraph CAB["Site cabinet"]
+    GM["GNSS receiver +<br/>PTP grandmaster (PRTC)"]
+    FHS["Fronthaul switch<br/>25/100 GbE, PTP T-BC<br/>port mirroring"]
+    DU["DU (gNB L1/L2)<br/>GPU L1 or any O-RAN DU"]
+    subgraph EDGE["Edge sensing server"]
+      NIC["SmartNIC<br/>ConnectX-7 / BlueField-3<br/>GPUDirect RDMA"]
+      GPU["NVIDIA GPU<br/>DGX Spark (GB10) min,<br/>GH200 recommended"]
+      NIC --- GPU
+    end
+  end
+  CU["CU / 5G Core"]
+  SENF["SenF-C / SenF-P<br/>(regional DC)"]
+  ARU -- "L1: 7.2x CUSM-plane" --- FHS
+  SRU -- "L2: 7.2x UL U-plane + C/M-plane" --- FHS
+  FHS -- "L3: 7.2x to DU" --- DU
+  FHS -- "L4: mirror of SRU C+U plane" --> NIC
+  GM -- "L5: PTP + SyncE" --- FHS
+  DU -- "L6: F1 / NG backhaul" --- CU
+  SENF -- "L7: sensing operation configuration" --> DU
+  SENF -- "L8: beam / dwell plan" --> GPU
+  GPU -- "L9: sensing data reports" --> SENF
