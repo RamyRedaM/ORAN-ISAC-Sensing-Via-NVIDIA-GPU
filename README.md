@@ -24,6 +24,30 @@
 
 ---
 
+## See it in action
+
+<p align="center">
+  <a href="media/ISAC_drone_mono_multistatic_15s.mp4"><img src="media/isac_demo_preview.gif" alt="ISAC demo: monostatic and multistatic drone sensing with live track" width="100%"/></a>
+</p>
+<p align="center"><b><a href="media/ISAC_drone_mono_multistatic_15s.mp4">Watch the full-quality video (MP4, 1920x1080, 15 s)</a></b></p>
+
+**What the video shows, second by second:**
+
+| Time | Scene | What happens in the system |
+|---|---|---|
+| 0 to 2.5 s | Three gNB sites, overlapping n78 cells | Each site has an **access RU** (transmits), a **receive-only sensing RU** and an **edge NVIDIA GPU** |
+| 2.5 to 6 s | **Monostatic** | A plastic mini quad flies into the middle of gNB C's serving cell. C's access RU transmits the downlink; the echo from the drone returns to C's co-sited sensing RU, which streams IQ samples to the edge GPU. The drone is detected |
+| 6 to 10 s | **Multistatic** | The drone moves into the area where the cells overlap. The same downlink echo now also reaches the sensing RUs at gNB A and gNB B (dashed bistatic paths). Each site's GPU sends detection reports to SenF-P |
+| 10 to 15 s | **Split screen: sensing software** | The processing chain runs: IQ tap, Stage 1 range-Doppler periodogram, Stage 2 CFAR and angle estimation, 3-link fusion, tracking and classification. The track map shows each link's position fixes and the fused track, with position, altitude, speed, heading and accuracy |
+
+The software panel is **real simulator output**, not artwork: `scripts/video/precompute.py` runs this repository's
+pipeline on the drone's flight path (gNB C illuminating, sensing RUs at A, B and C, 12-bit fronthaul) and
+`scripts/video/render.py` draws the frames. Over the run the fused track stayed within 0.35 m of the true
+position on average. The classifier output is shown as "UAV (drone)": on this fast plastic quad the subtype
+classifier says fixed wing, a known limitation (see [LIMITATIONS.md](docs/LIMITATIONS.md)).
+
+---
+
 ## Software downloads per network element
 
 Where to get the software for every element of the [system design](#system-architecture). Open-source software
@@ -56,7 +80,7 @@ is listed wherever it exists; RU and switch firmware comes from the hardware ven
 
 ## Contents
 
-0. [Software downloads per network element](#software-downloads-per-network-element)
+0. [See it in action](#see-it-in-action) · [Software downloads per network element](#software-downloads-per-network-element)
 1. [Why this matters](#why-this-matters)
 2. [What the simulator does](#what-the-simulator-does)
 3. [Key results](#key-results)
@@ -314,7 +338,9 @@ droneisac/
   senf.py        TS 23.137 roles: SensingEntity, SenF-C, SenF-P, NEF, message bus
   scenario.py    demo network and targets
   pipeline.py    link-level end-to-end loop
-scripts/         run_senf_demo, fronthaul_study, band_study, rcs_and_range, run_demo, benchmark, gpu_check
+scripts/         run_senf_demo, fronthaul_study, band_study, rcs_and_range, run_demo, benchmark, gpu_check;
+                 video/ (precompute.py + render.py for the demo video)
+media/           demo video (MP4), GIF preview and poster
 docs/            HLD, LLD, REQUIREMENTS, ROADMAP, LIMITATIONS, GPU_SETUP; diagrams/ (PNG + editable .mmd)
 results/         sample outputs (plots, JSON, NDJSON result streams)
 tests/           unit tests
