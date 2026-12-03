@@ -52,8 +52,9 @@ into tracks that applications consume through standard exposure interfaces.
   Needs high Tx-to-Rx isolation (at least 95 dB in this design) but no inter-site sync.
 * **Bistatic / multistatic:** sensing RUs at neighbouring sites receive the same downlink. They need
   GNSS / PTP time; residual timing offset and CFO are removed on the line-of-sight direct path.
-* **Benefit of multistatic:** in the link-level demo, position error fell from 3 to 13 m (monostatic only) to
-  0.5 to 4 m for targets seen by two or more links, and one CPI gives the full 3D velocity vector.
+* **Benefit of multistatic:** one CPI gives the full 3D velocity vector, and extra links keep a target when one
+  link loses it. After the angle-estimation fix (see [AUDIT.md](AUDIT.md)) monostatic tracks are already accurate
+  (0.2 to 5.4 m RMSE in the link-level demo); geometry near a bistatic baseline is weak (9.5 m for the car).
 
 ## 5. End-to-end data flow
 
@@ -76,7 +77,7 @@ into tracks that applications consume through standard exposure interfaces.
 | Fronthaul IQ tap | DU-internal channel estimates (dApp / E3) | Independent of DU vendor; the dApp path is supported as a second data source |
 | Edge GPU per site | Central GPU cluster | Raw IQ is about 4 orders of magnitude larger than reports |
 | 12-bit BFP for sensing streams | 9-bit (common for communication) | 9-bit breaks bistatic links with a steered beam (441 false detections per CPI vs 4) |
-| Wide sensing beam by default, sweep as option | Beam sweep + track dwells | Sweep cut false tracks from 0.76 to 0.48 per frame in simulation but halves the search revisit; both are implemented |
+| Wide sensing beam by default, sweep as option | Beam sweep + track dwells | After the audit fixes both perform similarly in simulation (0.56 vs 0.60 false tracks per frame) and sweep halves the search revisit; both are implemented |
 | TS 23.137 functional split | Monolithic sensing server | Matches the standard; lets SenF-P run in the operator cloud |
 
 See [LLD.md](LLD.md) for the hardware wiring, GPU pipeline and message schemas, and

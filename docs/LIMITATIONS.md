@@ -55,6 +55,10 @@ hardware.
 * **Classifier:** trained and tested on the same simulator (95 % 4-class, 97 % drone vs non-drone); it
   will be lower on real data. The fast PLA quad is still classified as fixed wing.
 * **Tracker:** constant-velocity Kalman filter with global nearest neighbour; no IMM or track-before-detect yet.
+  Drones flying about 15 m apart can produce duplicate tracks (audit check C24).
+* **Doppler ambiguity:** targets faster than the unambiguous radial speed (42.8 m/s at n78 with one occasion per
+  slot) are reported with an aliased speed (audit check C13).
+* **Range window:** only the first 2 km (monostatic) are processed by default (`NRConfig.max_path_m`).
 * **Detection thresholds:** CFAR factors are set by analysis, not tuned on recorded clutter.
 * **Beam sweep:** one search pattern and one dwell policy; not optimised.
 

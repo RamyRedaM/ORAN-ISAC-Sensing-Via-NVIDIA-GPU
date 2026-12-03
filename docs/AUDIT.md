@@ -1,0 +1,83 @@
+# Functional Audit
+
+**Date:** 3 December 2026 · **Backend:** CPU (NumPy); no NVIDIA GPU in the audit environment
+**Reproduce:** `python scripts/audit.py` (25 checks, exit code 1 on any failure) and the script runs below.
+
+Every module was checked against ground truth (known target position, speed, angle, timing offset) and every
+script was run end to end. PASS = works as specified, WARN = works but reaches a documented limit, FAIL = bug.
+
+## 1. Result after fixes
+
+**22 PASS · 3 WARN · 0 FAIL** (before fixes: 17 PASS · 1 WARN · 5 FAIL)
+
+| # | Check | Result | Measured |
+|---|---|---|---|
+| C01 | NR numerology | PASS | 1.525 m range resolution, 42.8 m/s max radial speed |
+| C02 | Direction of arrival, 20 directions | PASS | max error 0.00 deg (was 1.71 deg) |
+| C03 | Material reflectivity | PASS | metal 0 dB, carbon -1.5, fiberglass -14.3, ABS -20.1, foam -49.6 dB |
+| C04 | Target library, VTOL rotor modes | PASS | 8 types; VTOL 55 scatterers hovering vs 19 cruising |
+| C05 | RCS vs 3GPP small-UAV mean (-12.8 dBsm) | PASS | -15.5, -13.2, -15.7 dBsm |
+| C06 | Scene without clutter | PASS | crashed before the fix |
+| C07 | Monostatic point target | PASS | range 0.01 m, radial speed 0.14 m/s, angle 0.04 deg, amplitude -0.1 dB |
+| C08 | Bistatic sync (40 ns, 7 Hz) | PASS | 39.3 ns, 7.001 Hz; single-link position error 0.3 m (was 14 m) |
+| C09 | Sync capture range (250 ns) | PASS | 249.8 ns (failed at 164 ns before the fix) |
+| C10 | CFAR false alarms, noise only | PASS | 0.0 per CPI |
+| C11 | False alarms, clutter, no targets | PASS | 1.3 per CPI monostatic, 0.7 bistatic |
+| C12 | Hover detection after clutter-map warm-up | PASS | 4/4 CPIs (point + static-change detectors) |
+| C13 | Target faster than the unambiguous speed | **WARN** | 55 m/s radial reported as 29.9 m/s: no Doppler ambiguity resolution |
+| C14 | Per-link merge | PASS | separate angles kept, same cell merged |
+| C15 | Single-link geometry (mono, bistatic, co-sited RU) | PASS | exact |
+| C16 | Multistatic fusion + 3D velocity | PASS | exact on exact input |
+| C17 | Tracker, two crossing targets | PASS | confirmed at step 2, RMSE 1.32 m with 2 m noise, no track swap |
+| C18 | Classifier (small training set) | PASS | 0.90 four-class, 0.93 drone vs non-drone |
+| C19 | Fronthaul BFP and data volume | PASS | 12-bit -69 dB error, 2.59 Gbit/s per sensing RU |
+| C20 | Tx sensing beam | PASS | 18.1 dBi on beam, -36.9 dBi behind the panel |
+| C21 | SenF-C authorization, selection, links; NEF; bus | PASS | all rejection paths correct, 3 links |
+| C22 | Determinism | PASS | identical detections with the same seeds |
+| C23 | Target beyond the processed window (2.2 km) | **WARN** | not detected: window ends at 2 km (configurable `max_path_m`) |
+| C24 | Three drones 15 m apart | **WARN** | coverage 0.73 to 0.87, but 1.4 false tracks per frame (2.3 before the fix) |
+| C25 | Hovering plastic quad, multistatic end to end | PASS | coverage 0.87, RMSE 2.0 m |
+
+## 2. Scripts run end to end
+
+| Script | Result | Notes |
+|---|---|---|
+| `pytest` (8 tests) | pass | |
+| `run_senf_demo.py --beam-mode wide` | pass | |
+| `run_senf_demo.py --beam-mode sweep` | pass | |
+| `run_senf_demo.py --iq-width 0` (no fronthaul model) | pass | |
+| `run_demo.py` (link-level) | pass | |
+| `fronthaul_study.py` | pass | 9-bit steered-beam bistatic: 440 detections per CPI vs 4 at 12-bit (reproduced) |
+| `band_study.py` | pass | |
+| `rcs_and_range.py` | pass | |
+| `benchmark.py` | pass | CPU 0.56 to 0.81 s per link per CPI |
+| `video/render.py` | pass | |
+| `gpu_check.py` | exit 1 (expected) | no NVIDIA GPU in this environment; prints install steps |
+
+## 3. Bugs found and fixed
+
+| # | Bug | Effect | Fix |
+|---|---|---|---|
+| 1 | `channel._static_component` crashed when a scene had no static clutter | any clutter-free simulation failed (`need at least one array to stack`) | empty scenes return a zero static component |
+| 2 | Direction of arrival quantized to the FFT grid | up to 1.7 deg azimuth error and coarser elevation; 14 m single-link bistatic position error | larger zero-padding (128 x 64) plus parabolic peak interpolation in both dimensions: 0.04 deg and 0.3 m |
+| 3 | Bistatic sync searched only +/-25 range bins | timing offsets beyond about +/-200 ns were mis-estimated | search window widened to +/-100 bins (about +/-800 ns) |
+| 4 | Lone monostatic clutter leaks next to the zero-Doppler notch became stationary false tracks | about 1 extra false track per frame in dense scenes | in multistatic mode, a single-link point hit with undefined Doppler is dropped unless the hover detectors support it; merged detections now record which detectors supported them |
+| 5 | (hardening) multistatic grouping had no consistency check | wrong cross-link pairings could pass | association gate: a link whose path sum misses the fused position by more than 4 m is removed from the group |
+
+## 4. Open issues (not yet fixed)
+
+| Issue | Impact | Suggested fix |
+|---|---|---|
+| No Doppler ambiguity resolution (C13) | targets faster than 42.8 m/s radial (n78, one occasion per slot) report a wrong speed; position is still correct | staggered sensing periodicity, or unfold with the track velocity |
+| Closely spaced targets (C24) | occasional duplicate tracks when drones fly about 15 m apart | joint probabilistic data association (JPDA) or multiple-hypothesis tracking; track merging |
+| Processed range window (C23) | nothing beyond 2 km monostatic is processed | raise `NRConfig.max_path_m` (costs memory and time) |
+| Classifier subtype | fast plastic quads are labelled fixed wing (drone vs non-drone is right) | train on flight data; add a CNN on spectrograms |
+| GPU path not executed | CuPy code reviewed statically but never run | run `scripts/gpu_check.py` on a DGX Spark / GH200 |
+| CPU speed | 0.56 to 0.81 s per link per CPI vs a 64 ms budget | GPU execution, batched cuFFT, CUDA Graphs |
+
+## 5. GPU compatibility review (static)
+
+All arrays in the heavy path are created with `xp` (CuPy or NumPy); host transfers happen only through
+`backend.to_cpu` for small arrays (detection snapshots, maps for plotting). Random numbers use
+`backend.randn`; CFAR uses `cupyx.scipy.ndimage`. No NumPy-only call on a device array was found. This
+review cannot replace a run on a GPU: `scripts/gpu_check.py` compares CPU and GPU results on the same data.

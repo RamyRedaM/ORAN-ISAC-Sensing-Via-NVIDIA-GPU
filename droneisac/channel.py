@@ -96,13 +96,16 @@ def _static_component(cfg: NRConfig, link: Link, clutter: Clutter):
         comps_amp.append(a)
         comps_path.append(L)
         comps_u.append(u)
-    amp = np.asarray(comps_amp)
-    path = np.asarray(comps_path)
-    U = np.stack(comps_u)
-    st = link.rx.steering(U)                                      # (N, A)
-    ph = np.exp(-2j * np.pi * (cfg.fc * path / C))                # carrier phase
-    rng_ph = np.exp(-2j * np.pi * np.outer(path / C, k))          # (N, K)
-    S = (st * (amp * ph)[:, None]).T @ rng_ph                     # (A, K)
+    if comps_amp:
+        amp = np.asarray(comps_amp)
+        path = np.asarray(comps_path)
+        U = np.stack(comps_u)
+        st = link.rx.steering(U)                                      # (N, A)
+        ph = np.exp(-2j * np.pi * (cfg.fc * path / C))                # carrier phase
+        rng_ph = np.exp(-2j * np.pi * np.outer(path / C, k))          # (N, K)
+        S = (st * (amp * ph)[:, None]).T @ rng_ph                     # (A, K)
+    else:                                                             # empty scene (no clutter)
+        S = np.zeros((link.rx.array.n, cfg.n_sc), complex)
     si = None
     if link.monostatic:
         a_si = np.sqrt(link.tx.p_re_w(cfg) * 10 ** (-link.si_isolation_db / 10))

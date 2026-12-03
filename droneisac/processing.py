@@ -71,7 +71,8 @@ def sync_correct(H, cfg: NRConfig, link: Link):
     prof = xp.abs(xp.fft.ifft(hs, n=cfg.n_fft_range, axis=-1)) ** 2
     prof = B.to_cpu(prof.sum(0))
     b0 = link.baseline / cfg.path_bin
-    lo, hi = int(max(b0 - 25, 1)), int(min(b0 + 25, len(prof) - 2))
+    win = 100   # +/-100 bins = about +/-800 ns of timing offset captured
+    lo, hi = int(max(b0 - win, 1)), int(min(b0 + win, len(prof) - 2))
     i = lo + int(np.argmax(prof[lo:hi]))
     y0, y1, y2 = np.log(prof[i - 1:i + 2] + 1e-30)
     frac = 0.5 * (y0 - y2) / (y0 - 2 * y1 + y2 + 1e-30)
@@ -86,15 +87,25 @@ def sync_correct(H, cfg: NRConfig, link: Link):
     return H, {"timing_ns": tau * 1e9, "cfo_hz": cfo}
 
 
-def angle_from_snapshot(x: np.ndarray, link: Link, pad=(64, 32)):
-    """Zero-padded 2D FFT DoA on one antenna snapshot -> global unit vector."""
+def angle_from_snapshot(x: np.ndarray, link: Link, pad=(128, 64)):
+    """2D DoA on one antenna snapshot -> global unit vector.
+
+    Zero-padded 2D FFT for the coarse peak, then parabolic interpolation of the
+    log magnitude in each dimension (fixes the FFT-grid quantization).
+    """
     arr = link.rx.array
-    X = np.fft.fft2(x.reshape(arr.n_h, arr.n_v), s=pad)
-    ih, iv = np.unravel_index(np.argmax(np.abs(X)), X.shape)
-    fh = ih / pad[0]
-    fv = iv / pad[1]
-    fh = fh - 1 if fh >= 0.5 else fh
-    fv = fv - 1 if fv >= 0.5 else fv
+    X = np.abs(np.fft.fft2(x.reshape(arr.n_h, arr.n_v), s=pad))
+    ih, iv = np.unravel_index(np.argmax(X), X.shape)
+
+    def interp(v_m, v_0, v_p):
+        a, b, c = np.log(v_m + 1e-30), np.log(v_0 + 1e-30), np.log(v_p + 1e-30)
+        den = a - 2 * b + c
+        return float(np.clip(0.5 * (a - c) / den, -0.5, 0.5)) if den < 0 else 0.0
+
+    dh = interp(X[(ih - 1) % pad[0], iv], X[ih, iv], X[(ih + 1) % pad[0], iv])
+    dv = interp(X[ih, (iv - 1) % pad[1]], X[ih, iv], X[ih, (iv + 1) % pad[1]])
+    fh = ((ih + dh) / pad[0] + 0.5) % 1.0 - 0.5
+    fv = ((iv + dv) / pad[1] + 0.5) % 1.0 - 0.5
     uy = np.clip(fh / arr.spacing_wl, -1, 1)
     uz = np.clip(fv / arr.spacing_wl, -1, 1)
     ux = np.sqrt(max(1e-6, 1 - uy ** 2 - uz ** 2))
@@ -309,10 +320,12 @@ def merge_link_detections(dets, cfg: NRConfig, path_bins=4.0, ang_deg=8.0):
             if abs(d["path"] - k["path"]) < path_bins * cfg.path_bin and \
                     np.degrees(np.arccos(np.clip(d["u"] @ k["u"], -1, 1))) < ang_deg:
                 k["n_lines"] += 1
+                k["support"] = sorted(set(k["support"]) | {d["kind"]})
                 break
         else:
             d = dict(d)
             d["n_lines"] = 1
+            d["support"] = [d["kind"]]
             kept.append(d)
     return kept
 

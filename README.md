@@ -131,14 +131,16 @@ All figures are from simulation on CPU (see [limitations](#validation-status-and
 
 | Result | Value |
 |---|---|
-| Track coverage, 8 mixed targets incl. plastic and foam, full architecture run | **94 to 97 %** |
-| Position RMSE, multistatic fusion | **0.3 to 10.7 m** (median about 2.3 m) |
+| Track coverage, 8 mixed targets incl. plastic and foam, full architecture run | **90 to 97 %** |
+| Position RMSE, full architecture run | **0.4 to 10.7 m** (median 0.8 m) |
+| False tracks, full architecture run | **0.56 per frame** (8 targets) |
 | Classification, held-out simulated bursts | **95 %** 4-class, **97 %** drone vs non-drone |
 | Noise-limited monostatic range, plastic mini quad at n78 (Pd 0.9) | **about 1.95 km** (Monte Carlo Pd 1.0 at 1.5 km) |
 | Share of a plastic drone's echo from battery, motors and electronics | **90 to 100 %** (airframe alone is 20 to 30 dB weaker) |
 | Transport saved by edge processing | **about 15,000x** (7.8 Gbit/s raw IQ vs 0.53 Mbit/s of reports, 3 links) |
 | Fronthaul bits needed | **12-bit BFP**: 9-bit gives 441 false detections per CPI on a bistatic link with a steered beam, 12-bit gives 4 |
-| Steered sensing beams + track dwells vs one wide beam | false tracks **0.76 -> 0.48** per frame; foam fixed-wing RMSE **2.5 -> 1.2 m** |
+| Steered sensing beams + track dwells vs one wide beam | similar after the audit fixes (**0.60 vs 0.56** false tracks per frame); kept as an option |
+| Functional audit (`scripts/audit.py`, 25 checks) | **22 pass, 3 warnings, 0 failures** after fixing 4 bugs ([AUDIT.md](docs/AUDIT.md)) |
 
 <table>
 <tr>
@@ -186,6 +188,7 @@ Full documents:
 * **[ROADMAP.md](docs/ROADMAP.md)**: phases, multi-band plan, engineering backlog
 * **[LIMITATIONS.md](docs/LIMITATIONS.md)**: what is not yet proven, and why results are from the CPU
 * **[GPU_SETUP.md](docs/GPU_SETUP.md)**: driver, CUDA and CuPy requirements, install and verification on NVIDIA GPUs
+* **[AUDIT.md](docs/AUDIT.md)**: functional audit of every module (25 checks), bugs found and fixed, open issues
 
 ## Running on NVIDIA GPUs
 
@@ -315,6 +318,7 @@ python scripts/band_study.py --out out/                        # n41 / n77 / n78
 python scripts/rcs_and_range.py --out out/                     # RCS budget and Pd vs range
 python scripts/run_demo.py --out out/                          # link-level demo and plots
 python scripts/benchmark.py                                    # per-CPI timing on the active device
+python scripts/audit.py                                        # 25 ground-truth checks: PASS / WARN / FAIL
 pytest -q
 ```
 
@@ -338,10 +342,10 @@ droneisac/
   senf.py        TS 23.137 roles: SensingEntity, SenF-C, SenF-P, NEF, message bus
   scenario.py    demo network and targets
   pipeline.py    link-level end-to-end loop
-scripts/         run_senf_demo, fronthaul_study, band_study, rcs_and_range, run_demo, benchmark, gpu_check;
+scripts/         run_senf_demo, fronthaul_study, band_study, rcs_and_range, run_demo, benchmark, gpu_check, audit;
                  video/ (precompute.py + render.py for the demo video)
 media/           demo video (MP4), GIF preview and poster
-docs/            HLD, LLD, REQUIREMENTS, ROADMAP, LIMITATIONS, GPU_SETUP; diagrams/ (PNG + editable .mmd)
+docs/            HLD, LLD, REQUIREMENTS, ROADMAP, LIMITATIONS, GPU_SETUP, AUDIT; diagrams/ (PNG + editable .mmd)
 results/         sample outputs (plots, JSON, NDJSON result streams)
 tests/           unit tests
 ```
@@ -359,6 +363,8 @@ The full list is in **[LIMITATIONS.md](docs/LIMITATIONS.md)**. The main points:
 | Monostatic hardware | 95 dB access-to-sensing RU isolation is assumed, not measured |
 | Bistatic in TDD | Assumes the receiving site can listen while the network transmits; needs sensing slots or UE illuminators in practice |
 | Classifier | Trained and tested on simulated data; needs flight data |
+| Doppler ambiguity | Targets faster than 42.8 m/s radial (n78) get a wrong speed; no ambiguity resolution yet |
+| Closely spaced targets | Drones about 15 m apart can produce duplicate tracks (1.4 false tracks per frame in the audit) |
 
 Treat every number in this repository as a design target until it is confirmed in hardware.
 

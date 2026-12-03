@@ -1,0 +1,440 @@
+"""Functional audit: every module checked against ground truth.
+
+    python scripts/audit.py            # prints a PASS / WARN / FAIL table, exit 1 on any FAIL
+
+PASS = works as specified, WARN = works but hits a documented limit, FAIL = bug.
+"""
+from __future__ import annotations
+
+import sys
+import time
+import traceback
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from droneisac import backend as B  # noqa: E402
+from droneisac.config import NRConfig, Node, Link, TxBeam, C  # noqa: E402
+from droneisac.targets import (library, Target, Trajectory, TargetSpec, Part, material_reflectivity,  # noqa: E402
+                               mean_rcs_breakdown)
+from droneisac.channel import Clutter, make_clutter, simulate_cpi, path_length, _amp_scale, _unit  # noqa: E402
+from droneisac.processing import process_cpi, LinkState, angle_from_snapshot, merge_link_detections  # noqa: E402
+from droneisac.localize import single_link_position, fuse, velocity_from_rates  # noqa: E402
+from droneisac.tracker import Tracker  # noqa: E402
+from droneisac.fronthaul import FronthaulCfg, fronthaul_tap, transport_bits_per_cpi  # noqa: E402
+from droneisac.senf import make_site, SenFC, NEF, Bus, SensingServiceRequest  # noqa: E402
+from droneisac.scenario import demo_clutter  # noqa: E402
+
+CFG = NRConfig()
+RESULTS = []
+
+
+def check(name):
+    def deco(fn):
+        def run():
+            t = time.time()
+            try:
+                status, detail = fn()
+            except Exception as e:  # noqa: BLE001
+                status, detail = "FAIL", f"exception: {type(e).__name__}: {e}"
+                traceback.print_exc()
+            RESULTS.append((name, status, detail, time.time() - t))
+            print(f"[{status:4s}] {name}: {detail}", flush=True)
+        RESULTS_FN.append(run)
+        return fn
+    return deco
+
+
+RESULTS_FN = []
+
+
+def empty_clutter():
+    z = np.zeros((0, 3))
+    return Clutter(z, np.zeros(0), z.copy(), np.zeros(0))
+
+
+def point_spec(rcs=1.0):
+    return TargetSpec("point", "multirotor", "metal", parts=[Part("p", (0, 0, 0), rcs, "metal", 0, 0.0)])
+
+
+def point_target(p0, v, rcs=1.0, tid=1):
+    p0, v = np.asarray(p0, float), np.asarray(v, float)
+    return Target(point_spec(rcs), Trajectory([(-5, *(p0 - 5 * v)), (5, *(p0 + 5 * v))]), tid, 1)
+
+
+def best_det(out, truth):
+    dets = out["detections"]
+    if not dets:
+        return None
+    return min(dets, key=lambda d: abs(d["path"] - truth["path"]) + 50 * (1 - d["u"] @ truth["u"]))
+
+
+A = Node("A", (0, 0, 25), 30)
+Bn = Node("B", (600, 0, 25), 150)
+
+
+# ------------------------------------------------------------------ config
+@check("C01 NR numerology")
+def _():
+    s = CFG.summary()
+    ok = abs(s["mono_range_resolution_m"] - 1.525) < 0.01 and abs(s["mono_max_unambiguous_range_m"] - 2498) < 5 \
+        and abs(s["mono_velocity_resolution_mps"] - 0.669) < 0.01 and abs(s["mono_max_radial_speed_mps"] - 42.83) < 0.1
+    return ("PASS" if ok else "FAIL"), f"range res {s['mono_range_resolution_m']:.3f} m, vmax {s['mono_max_radial_speed_mps']:.1f} m/s"
+
+
+@check("C02 DoA round trip (8x4 array)")
+def _():
+    errs = []
+    for daz in (-50, -25, 0, 25, 50):
+        for el in (0, 10, 25, 40):
+            az = np.deg2rad(30 + daz)
+            e = np.deg2rad(el)
+            u = np.array([np.cos(e) * np.cos(az), np.cos(e) * np.sin(az), np.sin(e)])
+            snap = A.steering(u)[0] * np.exp(1j * 0.7)
+            ue = angle_from_snapshot(snap, Link(A, A))
+            errs.append(np.degrees(np.arccos(np.clip(u @ ue, -1, 1))))
+    m = max(errs)
+    return ("PASS" if m < 1.5 else "FAIL"), f"max angle error {m:.2f} deg over 20 directions"
+
+
+# ------------------------------------------------------------------ targets
+@check("C03 material reflectivity")
+def _():
+    lam1, lam2 = C / 3.5e9, C / 26e9
+    r = {m: material_reflectivity(m, 0.0015, lam1) for m in ("metal", "carbon_fiber", "fiberglass", "abs_plastic", "epp_foam")}
+    ok = r["metal"] == 1 and r["carbon_fiber"] > r["fiberglass"] > r["abs_plastic"] > r["epp_foam"] \
+        and material_reflectivity("abs_plastic", 0.0015, lam2) > r["abs_plastic"]
+    return ("PASS" if ok else "FAIL"), ", ".join(f"{k} {10 * np.log10(v):.1f} dB" for k, v in r.items())
+
+
+@check("C04 target library (8 types, scatterers, VTOL rotor modes, wheels)")
+def _():
+    lib = library()
+    rng = np.random.default_rng(0)
+    t = np.linspace(0, 0.05, 64)
+    n = {}
+    for name, spec in lib.items():
+        tg = Target(spec, Trajectory([(0, 0, 0, 50), (10, 100, 0, 50)]), 1, 1)
+        pos, amp = tg.scatterers(t, CFG.wavelength, rng)
+        if not (np.all(np.isfinite(pos)) and np.all(amp >= 0) and pos.shape[1] == len(t)):
+            return "FAIL", f"{name} bad scatterers"
+        n[name] = len(amp)
+    v = lib["vtol_fiberglass"]
+    hov = Target(v, Trajectory([(0, 0, 0, 50), (10, 0, 0, 50)]), 1, 1).scatterers(t, CFG.wavelength, rng)[1].size
+    cru = Target(v, Trajectory([(0, 0, 0, 50), (10, 200, 0, 50)]), 1, 1).scatterers(t, CFG.wavelength, rng)[1].size
+    ok = hov != cru and len(lib) == 8
+    return ("PASS" if ok else "FAIL"), f"{len(lib)} types; VTOL scatterers hover {hov} vs cruise {cru}"
+
+
+@check("C05 RCS budget vs 3GPP small-UAV mean")
+def _():
+    lib = library()
+    rcs = {k: mean_rcs_breakdown(lib[k], CFG.wavelength)["total_dbsm"] for k in ("mini_quad_plastic", "fpv_carbon", "fixed_wing_foam")}
+    ok = all(-20 < v < -8 for v in rcs.values())
+    return ("PASS" if ok else "WARN"), ", ".join(f"{k} {v:.1f} dBsm" for k, v in rcs.items()) + " (3GPP ref -12.8)"
+
+
+# ------------------------------------------------------------------ channel + processing
+@check("C06 empty-clutter monostatic CPI (edge case)")
+def _():
+    rng = np.random.default_rng(1)
+    H, truth = simulate_cpi(CFG, Link(A, A), [point_target((300, 250, 60), (-5, -4, 0))], empty_clutter(), 0, rng)
+    return "PASS", f"H {tuple(H.shape)}"
+
+
+@check("C07 monostatic point target: range, Doppler sign, angle, amplitude")
+def _():
+    rng = np.random.default_rng(2)
+    B.seed(2)
+    lk = Link(A, A)
+    tg = point_target((300, 250, 60), (-8, -6, 0), rcs=0.1)
+    H, truth = simulate_cpi(CFG, lk, [tg], make_clutter(rng), 0, rng)
+    out = process_cpi(H, CFG, lk, LinkState())
+    tr = truth[0]
+    d = best_det(out, tr)
+    if d is None:
+        return "FAIL", "not detected"
+    er = abs(d["path"] - tr["path"]) / 2
+    ev = abs(d["path_rate"] - tr["path_rate"]) / 2
+    ea = np.degrees(np.arccos(np.clip(d["u"] @ tr["u"], -1, 1)))
+    p = tr["pos"]
+    exp = _amp_scale(CFG, lk, p) ** 2 * 0.1
+    ed = 10 * np.log10(d["amp2_re"] / exp)
+    ok = er < 0.5 and ev < 0.3 and ea < 2 and abs(ed) < 2
+    return ("PASS" if ok else "FAIL"), (f"range err {er:.2f} m, radial speed err {ev:.2f} m/s (sign ok: "
+                                        f"{np.sign(d['path_rate']) == np.sign(tr['path_rate'])}), angle err {ea:.2f} deg, "
+                                        f"amplitude err {ed:+.1f} dB")
+
+
+@check("C08 bistatic sync (40 ns, 7 Hz) + range/angle")
+def _():
+    rng = np.random.default_rng(3)
+    B.seed(3)
+    lk = Link(A, Bn, timing_offset_ns=40, cfo_hz=7)
+    tg = point_target((300, 250, 60), (-8, -6, 0), rcs=0.1)
+    H, truth = simulate_cpi(CFG, lk, [tg], make_clutter(rng), 0, rng)
+    out = process_cpi(H, CFG, lk, LinkState())
+    s = out["sync"]
+    d = best_det(out, truth[0])
+    if d is None:
+        return "FAIL", "target not detected"
+    x = single_link_position(d, lk)
+    ep = np.linalg.norm(x - truth[0]["pos"])
+    ok = abs(s["timing_ns"] - 40) < 1 and abs(s["cfo_hz"] - 7) < 0.05 and abs(d["path"] - truth[0]["path"]) < 1.5
+    return ("PASS" if ok else "FAIL"), (f"timing est {s['timing_ns']:.2f} ns, CFO est {s['cfo_hz']:.3f} Hz, "
+                                        f"path err {abs(d['path'] - truth[0]['path']):.2f} m, single-link position err {ep:.1f} m")
+
+
+@check("C09 bistatic sync capture range (250 ns offset)")
+def _():
+    rng = np.random.default_rng(4)
+    B.seed(4)
+    lk = Link(A, Bn, timing_offset_ns=250, cfo_hz=2)
+    H, _ = simulate_cpi(CFG, lk, [], make_clutter(rng), 0, rng)
+    s = process_cpi(H, CFG, lk, LinkState())["sync"]
+    ok = abs(s["timing_ns"] - 250) < 2
+    return ("PASS" if ok else "WARN"), f"estimated {s['timing_ns']:.1f} ns (search window about +/-800 ns)"
+
+
+@check("C10 CFAR false alarms, noise only")
+def _():
+    rng = np.random.default_rng(5)
+    B.seed(5)
+    lk = Link(A, A, si_isolation_db=300)
+    n = 0
+    for k in range(4):
+        H, _ = simulate_cpi(CFG, lk, [], empty_clutter(), k * 0.1, rng)
+        n += len(process_cpi(H, CFG, lk, LinkState())["detections"])
+    rate = n / 4
+    return ("PASS" if rate <= 1 else "FAIL"), f"{rate:.2f} false detections per CPI (128 x 1640 cells x 32 beams)"
+
+
+@check("C11 false alarms, demo clutter, no targets (mono + bistatic)")
+def _():
+    rng = np.random.default_rng(6)
+    B.seed(6)
+    cl = demo_clutter()
+    r = {}
+    for lk in (Link(A, A), Link(A, Bn, timing_offset_ns=30, cfo_hz=5)):
+        st, n = LinkState(), 0
+        for k in range(8):
+            H, _ = simulate_cpi(CFG, lk, [], cl, k * 0.1, rng)
+            n += len(process_cpi(H, CFG, lk, st)["detections"]) if k >= 5 else 0
+        r[lk.name] = n / 3
+    ok = all(v <= 2 for v in r.values())
+    return ("PASS" if ok else "WARN"), ", ".join(f"{k}: {v:.1f}/CPI" for k, v in r.items())
+
+
+@check("C12 hover detection (plastic quad appears and hovers after clutter-map warm-up)")
+def _():
+    rng = np.random.default_rng(7)
+    B.seed(7)
+    lk = Link(A, A)
+    cl = demo_clutter()
+    tg = Target(library()["mini_quad_plastic"], Trajectory([(0, 300, 330, 70), (10, 300, 330, 70)]), 1, 5)
+    st = LinkState()
+    found = []
+    for k in range(10):
+        tgs = [tg] if k >= 6 else []
+        H, truth = simulate_cpi(CFG, lk, tgs, cl, k * 0.1, rng)
+        out = process_cpi(H, CFG, lk, st)
+        if tgs:
+            d = best_det(out, truth[0])
+            if d is not None and abs(d["path"] - truth[0]["path"]) < 10:
+                found.append(d["kind"])
+    return ("PASS" if len(found) >= 3 else "FAIL"), f"detected in {len(found)}/4 hover CPIs, detector: {sorted(set(found))}"
+
+
+@check("C13 Doppler aliasing above the unambiguous speed")
+def _():
+    rng = np.random.default_rng(8)
+    B.seed(8)
+    lk = Link(A, A)
+    u = _unit(np.array([300, 250, 60.0]) - A.pos)
+    tg = point_target((300, 250, 60), -55 * u, rcs=0.5)
+    H, truth = simulate_cpi(CFG, lk, [tg], empty_clutter(), 0, rng)
+    d = best_det(process_cpi(H, CFG, lk, LinkState()), truth[0])
+    if d is None:
+        return "FAIL", "not detected"
+    aliased = abs(d["path_rate"] - truth[0]["path_rate"]) > 5
+    return ("WARN" if aliased else "PASS"), (f"true radial 55 m/s, reported {d['path_rate'] / 2:.1f} m/s "
+                                             f"({'aliased: no ambiguity resolution' if aliased else 'ok'})")
+
+
+@check("C14 per-link merge keeps separate angles, merges same cell")
+def _():
+    base = {"link": "x", "mono": True, "kind": "point", "doppler_hz": 0, "path_rate": 1.0, "amp2_re": 1}
+    a = dict(base, path=500.0, u=np.array([1.0, 0, 0]), snr_db=20)
+    b = dict(base, path=501.0, u=np.array([np.cos(0.3), np.sin(0.3), 0]), snr_db=15)
+    c = dict(base, path=501.0, u=np.array([np.cos(0.02), np.sin(0.02), 0]), snr_db=10)
+    m = merge_link_detections([a, b, c], CFG)
+    return ("PASS" if len(m) == 2 else "FAIL"), f"{len(m)} detections after merge (expected 2)"
+
+
+# ------------------------------------------------------------------ localization + tracking
+@check("C15 single-link geometry exact (mono, bistatic, co-sited RU)")
+def _():
+    s = make_site("C", (300, 520, 25), 270)
+    p = np.array([310.0, 300, 70])
+    errs = []
+    for lk in (Link(A, A), Link(A, Bn), Link(s.access_ru, s.sensing_ru)):
+        m = {"path": float(path_length(lk, p[None])[0]), "u": _unit(p - lk.rx.pos)}
+        errs.append(np.linalg.norm(single_link_position(m, lk) - p))
+    return ("PASS" if max(errs) < 1e-6 else "FAIL"), "position errors " + ", ".join(f"{e:.1e} m" for e in errs)
+
+
+@check("C16 multistatic fusion + 3D velocity from exact measurements")
+def _():
+    Cn = Node("C", (300, 520, 25), 270)
+    links = {lk.name: lk for lk in (Link(A, A), Link(A, Bn), Link(A, Cn))}
+    p, v = np.array([310.0, 260, 80]), np.array([5.0, -12, 1])
+    outs = []
+    for lk in links.values():
+        ut, ur = _unit(p - lk.tx.pos), _unit(p - lk.rx.pos)
+        outs.append({"link": lk.name, "detections": [{"link": lk.name, "mono": lk.monostatic, "kind": "point",
+                                                      "path": float(path_length(lk, p[None])[0]), "u": ur,
+                                                      "path_rate": float((ut + ur) @ v), "snr_db": 30}]})
+    f = fuse(outs, links, multistatic=True)
+    ep = np.linalg.norm(f[0]["pos"] - p)
+    ev = np.linalg.norm(f[0]["vel"] - v) if f[0]["vel"] is not None else np.inf
+    return ("PASS" if ep < 0.5 and ev < 0.2 else "FAIL"), f"{f[0]['n_links']} links, position err {ep:.2f} m, velocity err {ev:.2f} m/s"
+
+
+@check("C17 tracker: confirmation, accuracy, two crossing targets")
+def _():
+    rng = np.random.default_rng(9)
+    trk = Tracker(0.1)
+    errs, first = [], None
+    for k in range(60):
+        t = k * 0.1
+        ms = []
+        for p0, v in (((0, 0, 50), (10, 5, 0)), ((60, 0, 50), (-10, 5, 0))):
+            p = np.array(p0, float) + np.array(v) * t
+            ms.append({"pos": p + rng.normal(0, 2, 3), "cov": np.eye(3) * 4, "vel": None})
+        conf = trk.step(ms, t)
+        if conf and first is None:
+            first = k
+        if k > 10:
+            p = np.array([0, 0, 50.0]) + np.array([10, 5, 0]) * t
+            errs.append(min(np.linalg.norm(tr.pos - p) for tr in conf))
+    n_tracks = len(trk.tracks) + len([tr for tr in trk.archive])
+    rmse = float(np.sqrt(np.mean(np.square(errs))))
+    ok = first is not None and first <= 3 and rmse < 2.5 and n_tracks == 2
+    return ("PASS" if ok else "FAIL"), f"confirmed at step {first}, RMSE {rmse:.2f} m (noise 2 m), {n_tracks} tracks for 2 targets"
+
+
+# ------------------------------------------------------------------ classifier, fronthaul, beams
+@check("C18 classifier training and held-out accuracy")
+def _():
+    from droneisac.classify import train_and_evaluate
+    clf, rep, (X, y, meta) = train_and_evaluate(30)
+    ok = np.all(np.isfinite(X)) and rep["drone_vs_non_drone_accuracy"] > 0.85
+    return ("PASS" if ok else "FAIL"), (f"4-class {rep['accuracy_4class']:.2f}, drone vs non-drone "
+                                        f"{rep['drone_vs_non_drone_accuracy']:.2f} (small training set)")
+
+
+@check("C19 fronthaul BFP quantization and data volume")
+def _():
+    rng = np.random.default_rng(10)
+    H = B.asarray((rng.standard_normal((4, 8, 600)) + 1j * rng.standard_normal((4, 8, 600))).astype(np.complex64))
+    e = []
+    for w in (14, 12, 9, 7):
+        y = B.to_cpu(fronthaul_tap(H, FronthaulCfg(w)))
+        e.append(10 * np.log10(np.mean(np.abs(y - B.to_cpu(H)) ** 2) / np.mean(np.abs(B.to_cpu(H)) ** 2)))
+    bits = transport_bits_per_cpi(32, 128, 1638, FronthaulCfg(12)) / 0.064 / 1e9
+    ok = all(a < b for a, b in zip(e, e[1:])) and 2.4 < bits < 2.8
+    return ("PASS" if ok else "FAIL"), "error " + ", ".join(f"{w}b {v:.0f} dB" for w, v in zip((14, 12, 9, 7), e)) + f"; {bits:.2f} Gbit/s at 12-bit"
+
+
+@check("C20 Tx sensing beam gain and back-lobe")
+def _():
+    b = TxBeam(30, 10, 30, 15)
+    u = np.array([np.cos(np.deg2rad(10)) * np.cos(np.deg2rad(30)), np.cos(np.deg2rad(10)) * np.sin(np.deg2rad(30)), np.sin(np.deg2rad(10))])
+    lk = Link(A, A, tx_beam=b)
+    g_on = 10 * np.log10(lk.tx_gain(u)[0])
+    g_back = 10 * np.log10(lk.tx_gain(-u)[0])
+    ok = 18 < g_on < 22 and g_back < g_on - 40
+    return ("PASS" if ok else "FAIL"), f"on-beam {g_on:.1f} dBi, behind panel {g_back:.1f} dBi"
+
+
+# ------------------------------------------------------------------ architecture layer
+@check("C21 SenF-C authorization, gNB selection, links; NEF exposure; bus")
+def _():
+    sites = [make_site("A", (0, 0, 25), 30), make_site("B", (600, 0, 25), 150), make_site("C", (300, 520, 25), 270)]
+    fc = SenFC(sites, trusted_afs=["ops"])
+    r_ok = {"af_id": "app", "target_types": ["uav"], "area_center": (300, 200), "area_radius_m": 150}
+    c1 = fc.handle_request(r_ok, via_nef=False)[0] is False
+    c2, conf = fc.handle_request(r_ok, via_nef=True)
+    c3 = fc.handle_request(dict(r_ok, target_types=["human"]), via_nef=True)[0] is False
+    c4 = fc.handle_request(dict(r_ok, area_center=(5000, 5000)), via_nef=True)[0] is False
+    bus = Bus()
+    bus.send(SensingServiceRequest("R", "ops", (0, 0), 10))
+    ok = c1 and c2 and c3 and c4 and len(conf.links) == 3 and bus.count["SensingServiceRequest"] == 1
+    return ("PASS" if ok else "FAIL"), (f"untrusted-direct rejected {c1}, via NEF accepted {c2}, non-UAV rejected {c3}, "
+                                        f"uncovered area rejected {c4}, links {len(conf.links)}")
+
+
+@check("C22 determinism (same seeds, same detections)")
+def _():
+    res = []
+    for _ in range(2):
+        rng = np.random.default_rng(11)
+        B.seed(11)
+        H, _ = simulate_cpi(CFG, Link(A, A), [point_target((300, 250, 60), (-8, -6, 0), 0.1)], demo_clutter(), 0, rng)
+        res.append(sorted(round(d["path"], 2) for d in process_cpi(H, CFG, Link(A, A), LinkState())["detections"]))
+    return ("PASS" if res[0] == res[1] else "FAIL"), f"run 1 {res[0][:4]}, run 2 {res[1][:4]}"
+
+
+@check("C23 target beyond the processed range window (2.2 km)")
+def _():
+    rng = np.random.default_rng(12)
+    B.seed(12)
+    u = np.array([np.cos(np.deg2rad(30)), np.sin(np.deg2rad(30)), 0.03])
+    tg = point_target(A.pos + 2200 * u, (-5, -3, 0), rcs=5.0)
+    H, truth = simulate_cpi(CFG, Link(A, A), [tg], empty_clutter(), 0, rng)
+    out = process_cpi(H, CFG, Link(A, A), LinkState())
+    ghosts = [d for d in out["detections"] if np.degrees(np.arccos(np.clip(d["u"] @ truth[0]["u"], -1, 1))) < 5]
+    return ("WARN" if not ghosts else "PASS"), (f"{len(ghosts)} detections; targets past {CFG.max_path_m / 2:.0f} m "
+                                                "are outside the processed window (configurable)")
+
+
+@check("C24 three drones 15 m apart (resolution and association)")
+def _():
+    from droneisac.pipeline import run
+    lib = library()
+    tgs = [Target(lib["fpv_carbon"], Trajectory([(0, 280 + 15 * i, 250 + 8 * i, 60), (3, 250 + 15 * i, 220 + 8 * i, 60)]), i + 1, 40 + i)
+           for i in range(3)]
+    Cn = Node("C", (300, 520, 25), 270)
+    links = [Link(A, A), Link(A, Bn, timing_offset_ns=30, cfo_hz=5), Link(A, Cn, timing_offset_ns=-20, cfo_hz=-3)]
+    summ, *_ = run(CFG, links, tgs, demo_clutter(), duration=1.5, verbose=False)
+    cov = [summ["targets"][t.tid]["track_coverage_multi"] for t in tgs]
+    ok = min(cov) >= 0.6 and summ["false_tracks_per_frame"]["multi"] <= 1.0
+    return ("PASS" if ok else "WARN"), "multistatic track coverage per drone " + ", ".join(f"{c:.2f}" for c in cov) + \
+        f"; false tracks/frame {summ['false_tracks_per_frame']['multi']:.2f}"
+
+
+@check("C25 hovering plastic quad tracked end to end (multistatic fusion)")
+def _():
+    from droneisac.pipeline import run
+    tg = Target(library()["mini_quad_plastic"], Trajectory([(0, 300, 330, 70), (5, 300, 330, 70)]), 1, 9)
+    Cn = Node("C", (300, 520, 25), 270)
+    links = [Link(A, A), Link(A, Bn, timing_offset_ns=30, cfo_hz=5), Link(A, Cn, timing_offset_ns=-20, cfo_hz=-3)]
+    summ, *_ = run(CFG, links, [tg], demo_clutter(), duration=1.5, verbose=False)
+    r = summ["targets"][1]
+    ok = r["track_coverage_multi"] >= 0.6
+    return ("PASS" if ok else "FAIL"), (f"coverage multistatic {r['track_coverage_multi']:.2f}, mono {r['track_coverage_mono']:.2f}, "
+                                        f"RMSE multi {r['rmse_m_multi']}")
+
+
+def main():
+    print(f"backend: {B.device_name()}\n")
+    for fn in RESULTS_FN:
+        fn()
+    n = {s: sum(1 for r in RESULTS if r[1] == s) for s in ("PASS", "WARN", "FAIL")}
+    print(f"\nSUMMARY  PASS {n['PASS']}  WARN {n['WARN']}  FAIL {n['FAIL']}")
+    sys.exit(1 if n["FAIL"] else 0)
+
+
+if __name__ == "__main__":
+    main()

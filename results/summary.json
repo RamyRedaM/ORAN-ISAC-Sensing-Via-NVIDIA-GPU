@@ -2,9 +2,9 @@
  "frames": 80,
  "device": "CPU (NumPy)",
  "timing_s": {
-  "simulate": 107.18033068400155,
-  "process": 132.42281558299942,
-  "fuse_track_classify": 28.410105199000327
+  "simulate": 132.06454852500565,
+  "process": 219.895382212992,
+  "fuse_track_classify": 30.74772023100013
  },
  "targets": {
   "1": {
@@ -19,16 +19,16 @@
    "kinds_A->B": {
     "point": 42
    },
-   "Pd_A->C": 0.3375,
+   "Pd_A->C": 0.3,
    "kinds_A->C": {
-    "point": 26,
+    "point": 23,
     "static_change": 1
    },
    "track_coverage_mono": 0.975,
-   "rmse_m_mono": 7.3941195545497775,
+   "rmse_m_mono": 5.3514746688781765,
    "class_mono": "multirotor",
    "track_coverage_multi": 0.975,
-   "rmse_m_multi": 7.508800473163738,
+   "rmse_m_multi": 6.466284937438306,
    "class_multi": "multirotor"
   },
   "2": {
@@ -43,38 +43,38 @@
    "kinds_A->B": {
     "point": 77
    },
-   "Pd_A->C": 0.9375,
+   "Pd_A->C": 0.95,
    "kinds_A->C": {
-    "point": 75
+    "point": 76
    },
    "track_coverage_mono": 0.975,
-   "rmse_m_mono": 3.281043005266199,
+   "rmse_m_mono": 0.4237377339155579,
    "class_mono": "fixed_wing",
    "track_coverage_multi": 0.975,
-   "rmse_m_multi": 0.6087023899303974,
+   "rmse_m_multi": 0.5366031191398177,
    "class_multi": "fixed_wing"
   },
   "3": {
    "type": "fpv_carbon",
    "airframe": "Carbon-fiber plates, plastic props",
    "class_truth": "multirotor",
-   "Pd_A->A": 0.975,
+   "Pd_A->A": 0.9875,
    "kinds_A->A": {
-    "point": 78
+    "point": 79
    },
-   "Pd_A->B": 1.0,
+   "Pd_A->B": 0.9875,
    "kinds_A->B": {
-    "point": 80
+    "point": 79
    },
-   "Pd_A->C": 0.9375,
+   "Pd_A->C": 0.95,
    "kinds_A->C": {
-    "point": 75
+    "point": 76
    },
    "track_coverage_mono": 0.975,
-   "rmse_m_mono": 8.971038929137737,
+   "rmse_m_mono": 1.982713870013938,
    "class_mono": "multirotor",
-   "track_coverage_multi": 0.95,
-   "rmse_m_multi": 3.929496226468085,
+   "track_coverage_multi": 0.975,
+   "rmse_m_multi": 1.2881931665483046,
    "class_multi": "multirotor"
   },
   "4": {
@@ -85,19 +85,19 @@
    "kinds_A->A": {
     "point": 80
    },
-   "Pd_A->B": 0.3625,
+   "Pd_A->B": 0.3875,
    "kinds_A->B": {
-    "point": 29
+    "point": 31
    },
-   "Pd_A->C": 0.825,
+   "Pd_A->C": 0.85,
    "kinds_A->C": {
-    "point": 66
+    "point": 68
    },
    "track_coverage_mono": 0.975,
-   "rmse_m_mono": 4.73731758747855,
+   "rmse_m_mono": 0.8463658772777781,
    "class_mono": "fixed_wing",
    "track_coverage_multi": 0.975,
-   "rmse_m_multi": 0.7679444851972055,
+   "rmse_m_multi": 0.920055154770719,
    "class_multi": "fixed_wing"
   },
   "5": {
@@ -117,10 +117,10 @@
     "point": 80
    },
    "track_coverage_mono": 0.975,
-   "rmse_m_mono": 13.38801979746224,
+   "rmse_m_mono": 0.42578957942817514,
    "class_mono": "multirotor",
    "track_coverage_multi": 0.975,
-   "rmse_m_multi": 0.5224954687740855,
+   "rmse_m_multi": 0.5819365629621243,
    "class_multi": "multirotor"
   },
   "6": {
@@ -135,15 +135,15 @@
    "kinds_A->B": {
     "point": 80
    },
-   "Pd_A->C": 0.9875,
+   "Pd_A->C": 1.0,
    "kinds_A->C": {
-    "point": 79
+    "point": 80
    },
    "track_coverage_mono": 0.975,
-   "rmse_m_mono": 4.06207591339688,
+   "rmse_m_mono": 0.8120455953799116,
    "class_mono": "fixed_wing",
    "track_coverage_multi": 0.975,
-   "rmse_m_multi": 0.6748348862590855,
+   "rmse_m_multi": 0.6135871636562927,
    "class_multi": "fixed_wing"
   },
   "7": {
@@ -154,19 +154,20 @@
    "kinds_A->A": {
     "point": 80
    },
-   "Pd_A->B": 0.5,
+   "Pd_A->B": 0.4625,
    "kinds_A->B": {
-    "point": 40
+    "point": 36,
+    "stripe": 1
    },
    "Pd_A->C": 0.925,
    "kinds_A->C": {
     "point": 74
    },
    "track_coverage_mono": 0.975,
-   "rmse_m_mono": 1.541344010213499,
+   "rmse_m_mono": 0.5344683670238034,
    "class_mono": "bird",
    "track_coverage_multi": 0.975,
-   "rmse_m_multi": 1.383580502098688,
+   "rmse_m_multi": 0.8773825167619294,
    "class_multi": "bird"
   },
   "8": {
@@ -185,24 +186,24 @@
    "kinds_A->C": {
     "point": 80
    },
-   "track_coverage_mono": 0.9125,
-   "rmse_m_mono": 2.734732283530397,
+   "track_coverage_mono": 0.975,
+   "rmse_m_mono": 0.22439838580858257,
    "class_mono": "vehicle",
    "track_coverage_multi": 0.975,
-   "rmse_m_multi": 7.072531101839894,
+   "rmse_m_multi": 9.533995780093246,
    "class_multi": "vehicle"
   }
  },
  "false_detections_per_frame": {
-  "A->A": 0.625,
-  "A->B": 1.2625,
-  "A->C": 0.075
+  "A->A": 0.6375,
+  "A->B": 1.175,
+  "A->C": 0.0875
  },
  "false_tracks_per_frame": {
-  "mono": 0.75,
-  "multi": 0.975
+  "mono": 0.675,
+  "multi": 0.15
  },
- "wall_time_s": 268.0389094352722,
+ "wall_time_s": 382.73740673065186,
  "config": {
   "carrier_GHz": 3.5,
   "bandwidth_MHz": 98.28,

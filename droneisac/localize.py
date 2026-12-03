@@ -14,6 +14,7 @@ import numpy as np
 from .config import Link
 
 SIGMA_PATH = 1.0               # m, after peak interpolation
+PATH_GATE_M = 4.0              # max path-sum residual for a link to stay in a fused group
 SIGMA_ANG_AZ = np.deg2rad(1.5)
 SIGMA_ANG_EL = np.deg2rad(4.0)  # only 4 vertical elements
 
@@ -130,9 +131,26 @@ def fuse(link_outputs: list[dict], links: dict, gate_m: float = 45.0, multistati
                     group.append(mj)
                     links_in.add(mj["link"])
                     used[j] = True
-        if multistatic and len(group) == 1 and not m["mono"] and not np.isfinite(m["path_rate"]):
-            continue   # lone bistatic hit next to the MTI notch: usually clutter leakage
+        hover_support = {"stripe", "static_change"} & set(m.get("support", [m["kind"]]))
+        if multistatic and len(group) == 1 and m["kind"] == "point" and not np.isfinite(m["path_rate"]) \
+                and not hover_support:
+            continue   # lone single-link hit next to the MTI notch: usually clutter leakage
+                       # (hovering drones are kept: they come through the stripe / static-change detectors)
         xr, cov = refine(x, group, links)
+        # association gate: every member's path sum must fit the fused position
+        # (rejects ghost pairings between different targets on different links)
+        while len(group) > 1:
+            res = [abs(np.linalg.norm(xr - links[g["link"]].tx.pos) + np.linalg.norm(xr - links[g["link"]].rx.pos)
+                       - g["path"]) for g in group]
+            k = int(np.argmax(res))
+            if res[k] <= PATH_GATE_M or group[k] is m:
+                break
+            bad = group.pop(k)
+            links_in.discard(bad["link"])
+            for j, (_, mj) in enumerate(cands):
+                if mj is bad:
+                    used[j] = False
+            xr, cov = refine(x, group, links)
         if not np.all(np.isfinite(xr)) or np.linalg.norm(xr - x) > 3 * gate_m:
             xr, cov = x, _single_cov(m, links[m["link"]], x)
         if len(group) == 1:
