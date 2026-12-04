@@ -71,7 +71,7 @@ is listed wherever it exists; RU and switch firmware comes from the hardware ven
 | **Edge GPU server: CUDA** | CUDA Toolkit 13.x (optional with CuPy `[ctk]`) | <https://developer.nvidia.com/cuda-downloads> | |
 | **Edge GPU server: array library** | CuPy 14 (`cupy-cuda13x` / `cupy-cuda12x`) | <https://pypi.org/project/cupy-cuda13x/> | see [GPU_SETUP.md](docs/GPU_SETUP.md) |
 | **Edge GPU server: IQ ingest** | NVIDIA DOCA (GPUNetIO) | <https://developer.nvidia.com/doca-downloads> | NIC-to-GPU packet path (ConnectX / BlueField) |
-| **SenE Stage 1 + Stage 2, SenF-C, SenF-P, NEF / AF simulation** | this repository (`droneisac`) | <https://github.com/RamyRedaM/Nvidia-Open-Source-ISAC-simulator> | `git clone` + `pip install -r requirements.txt` |
+| **SenE Stage 1 + Stage 2, SenF-C, SenF-P, NEF / AF simulation** | this repository (`droneisac`) | <https://github.com/RamyRedaM/ORAN-ISAC-Sensing-Via-NVIDIA-GPU> | `git clone` + `pip install -r requirements.txt` |
 | **SenF platform** | Kubernetes, NATS or Apache Kafka | <https://kubernetes.io/releases/download/> · <https://nats.io/download/> · <https://kafka.apache.org/downloads> | for a distributed SenF-C / SenF-P deployment |
 | **E3 agent (trace replay into dApps)** | NVIDIA Aerial E3 agent standalone (`cuPHY-CP/e3agent-standalone`) | <https://github.com/NVIDIA/aerial-cuda-accelerated-ran> | replays `.trace` files written by `droneisac.e3trace.write_trace` |
 | **Reference ISAC SDK and data** | NVIDIA Aerial ISAC SDK, `aerial-isac-srs-iq` dataset | <https://github.com/NVIDIA/aerial-isac-sdk> · <https://huggingface.co/datasets/nvidia/aerial-isac-srs-iq> | real SRS captures with ground truth |
@@ -177,24 +177,25 @@ fronthaul tap** feeds the sensing RU's IQ to an **edge NVIDIA GPU**, which repor
 
 ### High-level design
 
-<p align="center"><img src="docs/diagrams/readme-hld.png" alt="High-level design" width="100%"/></p>
+<p align="center"><img src="docs/diagrams/hld-logical-architecture.png" alt="High-level design" width="100%"/></p>
 
-<p align="center"><sub><b>Figure 1.</b> High-level design: one gNB site (SenE) and the core-side sensing functions. Editable source: <a href="docs/diagrams/readme-hld.mmd">readme-hld.mmd</a></sub></p>
+<p align="center"><sub><b>Figure 1.</b> High-level design: one gNB site (SenE) and the core-side sensing functions. Editable source: <a href="docs/diagrams/src/diagrams.py">diagrams.py</a></sub></p>
 
 ### Low-level design (site)
 
-<p align="center"><img src="docs/diagrams/readme-lld-site.png" alt="Low-level design, site" width="100%"/></p>
+<p align="center"><img src="docs/diagrams/lld-site-hardware.png" alt="Low-level design, site" width="100%"/></p>
 
-<p align="center"><sub><b>Figure 2.</b> Low-level design of one site, links L1 to L12. Editable source: <a href="docs/diagrams/readme-lld-site.mmd">readme-lld-site.mmd</a></sub></p>
+<p align="center"><sub><b>Figure 2.</b> Low-level design of one site, links L1 to L12. Editable source: <a href="docs/diagrams/src/diagrams.py">diagrams.py</a></sub></p>
 
 ### Data sources and NVIDIA Aerial interoperability
 
-<p align="center"><img src="docs/diagrams/hld-nvidia-integration.png" alt="Data sources and NVIDIA Aerial interoperability" width="70%"/></p>
+<p align="center"><img src="docs/diagrams/hld-nvidia-integration.png" alt="Data sources and NVIDIA Aerial interoperability" width="100%"/></p>
 
-<p align="center"><sub><b>Figure 3.</b> Live fronthaul IQ, the simulator, NVIDIA E3 replay traces and the E3 agent all feed the same sensing chains. Editable source: <a href="docs/diagrams/hld-nvidia-integration.mmd">hld-nvidia-integration.mmd</a></sub></p>
+<p align="center"><sub><b>Figure 3.</b> Live fronthaul IQ, the simulator, NVIDIA E3 replay traces and the E3 agent all feed the same sensing chains. Editable source: <a href="docs/diagrams/src/diagrams.py">diagrams.py</a></sub></p>
 
 Legend for all diagrams: blue = RAN, green = edge GPU processing, purple = core / sensing function,
-grey = external, orange = timing and transport, dashed green = optional NVIDIA Aerial component.
+grey = external, orange = timing, dashed grey = standard RAN out of scope, dashed green = optional NVIDIA Aerial component.
+Every link is labelled with its LLD identifier (L1 to L12) and its interface or protocol (O-RAN 7.2x eCPRI, PTP G.8275.1, F1, NG, SEN1, SEN3, N33, E3).
 
 Full documents:
 
@@ -358,7 +359,7 @@ but needs several sensing occasions per slot to follow fast drones. Details in *
 ## Quick start
 
 ```bash
-git clone https://github.com/RamyRedaM/Nvidia-Open-Source-ISAC-simulator.git
+git clone https://github.com/RamyRedaM/ORAN-ISAC-Sensing-Via-NVIDIA-GPU.git
 cd Nvidia-Open-Source-ISAC-simulator
 pip install -r requirements.txt
 pip install "cupy-cuda13x[ctk]"               # NVIDIA GPU, driver 580+ (cupy-cuda12x[ctk] for CUDA 12)
@@ -403,7 +404,7 @@ scripts/         run_senf_demo, srs_trace_pipeline, fronthaul_study, band_study,
                  benchmark, gpu_check, audit;
                  video/ (precompute.py + render.py for the demo video)
 media/           demo video (MP4), GIF preview and poster
-docs/            HLD, LLD, REQUIREMENTS, ROADMAP, LIMITATIONS, GPU_SETUP, AUDIT; diagrams/ (PNG + editable .mmd)
+docs/            HLD, LLD, REQUIREMENTS, ROADMAP, LIMITATIONS, GPU_SETUP, AUDIT; diagrams/ (PNG; sources in diagrams/src/diagrams.py)
 results/         sample outputs (plots, JSON, NDJSON result streams)
 tests/           unit tests
 ```

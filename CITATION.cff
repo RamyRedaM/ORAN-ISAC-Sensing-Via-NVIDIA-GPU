@@ -5,7 +5,7 @@ type: software
 authors:
   - family-names: "Reda"
     given-names: "Ramy"
-repository-code: "https://github.com/RamyRedaM/Nvidia-Open-Source-ISAC-simulator"
+repository-code: "https://github.com/RamyRedaM/ORAN-ISAC-Sensing-Via-NVIDIA-GPU"
 license: Apache-2.0
 version: "0.3.0"
 date-released: "2026-12-03"
