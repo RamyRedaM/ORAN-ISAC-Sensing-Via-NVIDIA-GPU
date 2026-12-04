@@ -177,24 +177,25 @@ fronthaul tap** feeds the sensing RU's IQ to an **edge NVIDIA GPU**, which repor
 
 ### High-level design
 
-<p align="center"><img src="docs/diagrams/hld-logical-architecture.png" alt="High-level design" width="100%"/></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/hld-logical-architecture-dark.png"/><img src="docs/diagrams/hld-logical-architecture.png" alt="High-level design" width="100%"/></picture></p>
 
 <p align="center"><sub><b>Figure 1.</b> High-level design: one gNB site (SenE) and the core-side sensing functions. Editable source: <a href="docs/diagrams/src/diagrams.py">diagrams.py</a></sub></p>
 
 ### Low-level design (site)
 
-<p align="center"><img src="docs/diagrams/lld-site-hardware.png" alt="Low-level design, site" width="100%"/></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/lld-site-hardware-dark.png"/><img src="docs/diagrams/lld-site-hardware.png" alt="Low-level design, site" width="100%"/></picture></p>
 
 <p align="center"><sub><b>Figure 2.</b> Low-level design of one site, links L1 to L12. Editable source: <a href="docs/diagrams/src/diagrams.py">diagrams.py</a></sub></p>
 
 ### Data sources and NVIDIA Aerial interoperability
 
-<p align="center"><img src="docs/diagrams/hld-nvidia-integration.png" alt="Data sources and NVIDIA Aerial interoperability" width="100%"/></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/hld-nvidia-integration-dark.png"/><img src="docs/diagrams/hld-nvidia-integration.png" alt="Data sources and NVIDIA Aerial interoperability" width="100%"/></picture></p>
 
 <p align="center"><sub><b>Figure 3.</b> Live fronthaul IQ, the simulator, NVIDIA E3 replay traces and the E3 agent all feed the same sensing chains. Editable source: <a href="docs/diagrams/src/diagrams.py">diagrams.py</a></sub></p>
 
 Legend for all diagrams: blue = RAN, green = edge GPU processing, purple = core / sensing function,
 grey = external, orange = timing, dashed grey = standard RAN out of scope, dashed green = optional NVIDIA Aerial component.
+Colours and type follow GitHub's Primer palette, and each figure switches automatically between a light and a dark version with your GitHub theme.
 Every link is labelled with its LLD identifier (L1 to L12) and its interface or protocol (O-RAN 7.2x eCPRI, PTP G.8275.1, F1, NG, SEN1, SEN3, N33, E3).
 
 Full documents:

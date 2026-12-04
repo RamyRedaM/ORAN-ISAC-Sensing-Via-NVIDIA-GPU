@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from schematic import Canvas  # noqa: E402
+from schematic import Canvas, use  # noqa: E402
 
 OUT = Path(__file__).resolve().parents[1]
 FOOT = "DroneISAC  |  vendor-agnostic O-RAN ISAC reference design  |  github.com/RamyRedaM/ORAN-ISAC-Sensing-Via-NVIDIA-GPU"
@@ -47,7 +47,7 @@ def hld_logical():
     # fronthaul and timing
     c.wire([(480, 285), (535, 285), (535, 365), (590, 365)], "L1  O-RAN 7.2x\nCUS-plane, eCPRI", at=(535, 300),
            lab_dx=6, lab_ha="left", arrow="both", fs=11.5)
-    c.wire([(480, 515), (535, 515), (535, 415), (590, 415)], "L2  O-RAN 7.2x UL\nU-plane, BFP 12 bit",
+    c.wire([(480, 515), (535, 515), (535, 415), (590, 415)], "L2  7.2x UL U-plane\nBFP 12 bit",
            at=(538, 472), lab_dx=6, lab_ha="left", arrow="end", fs=11.5)
     c.wire([(680, 330), (680, 190), (890, 190)], "L3  O-RAN 7.2x", at=(785, 190), arrow="both")
     c.wire([(770, 420), (890, 420)], "L4  mirror\neCPRI", at=(830, 445), arrow="end", fs=11.5)
@@ -57,7 +57,7 @@ def hld_logical():
     c.wire([(975, 230), (975, 258)], kind="opt", dashed=True, arrow="end")
     c.wire([(1000, 320), (1000, 360)], "L12  E3, SRS IQ", kind="gpu", dashed=True, at=(1010, 340),
            lab_ha="left", fs=11.5)
-    c.text(985, 244, "E3 shared memory", fs=10.5, color="#7F7F7F")
+    c.text(985, 244, "E3 shared memory", fs=10.5, color="muted")
     # sensing control and reports
     c.wire([(1400, 300), (1400, 230)], "L7  sensing operation\nconfiguration via AMF", kind="ctrl", at=(1408, 265),
            lab_ha="left", fs=11.5)
@@ -79,7 +79,7 @@ def hld_logical():
     ], fs=15.5, dy=33)
     c.legend(60, 930, [("data", "user / sensing data", False), ("ctrl", "control / service", False),
                           ("sync", "time and frequency", False), ("opt", "standard RAN (out of scope)", True)], horizontal=True,
-             step=250)
+             step=235, fs=12)
     c.table(1080, 715, [230, 420], [
         ["Parameter", "Value"],
         ["Band", "n78 3.5 GHz (n41, n77, FR3, FR2 roadmap)"],
@@ -95,15 +95,15 @@ def hld_logical():
 
 # =============================================================================== LLD site hardware
 def lld_site():
-    c = Canvas(2100, 1060, "Sensing Site: Hardware and Interfaces",
+    c = Canvas(2170, 1060, "Sensing Site: Hardware and Interfaces",
                "One gNB site, physical view. Link IDs match the LLD interface catalogue")
     c.drone(80, 300)
     c.text(80, 350, "UAV", fs=13, ha="center")
     c.building(40, 470, 80, 90)
     c.group(250, 130, 300, 560, "Antenna mast")
-    c.box("aru", 320, 200, 190, 100, "Access RU", sub="O-RAN 7.2x, n78 100 MHz\nTx + Rx, 4T4R to 64T64R")
+    c.box("aru", 310, 200, 210, 100, "Access RU", sub="O-RAN 7.2x, n78 100 MHz\nTx + Rx, 4T4R to 64T64R", sub_fs=10.5)
     c.antenna("aru", beams=("tx", "rx"), beam_len=120)
-    c.box("sru", 320, 455, 190, 130, "Sensing RU", sub="O-RAN 7.2x, Tx disabled\n32 Rx elements (8 × 4)\n2 to 3 m below access RU")
+    c.box("sru", 310, 455, 210, 130, "Sensing RU", sub="O-RAN 7.2x, Tx disabled\n32 Rx elements (8 × 4)\n2 to 3 m below access RU", sub_fs=10.5)
     c.antenna("sru", beams=("rx",), beam_len=120)
     c.group(600, 130, 640, 790, "Site cabinet")
     c.box("sw", 640, 300, 210, 150, "Fronthaul switch", sub="25 / 100 GbE\nPTP T-BC, SyncE\nport mirroring")
@@ -116,15 +116,15 @@ def lld_site():
     c.box("gpu", 945, 520, 250, 140, "NVIDIA GPU", sub="Stage 1 + Stage 2\nmin: DGX Spark (GB10)\nrecommended: GH200", style="gpu")
     c.wire([(1070, 450), (1070, 520)], "PCIe Gen5\nGPUDirect RDMA", kind="gpu", arrow="both", at=(1078, 485),
            lab_ha="left", fs=11)
-    c.text(945, 720, "Ubuntu 24.04, CUDA 12 / 13, CuPy, DOCA", fs=11.5, color="#595959")
+    c.text(945, 720, "Ubuntu 24.04, CUDA 12 / 13, CuPy, DOCA", fs=11.5, color="muted")
     c.group(1290, 130, 230, 790, "Core / regional DC")
     c.box("cn", 1310, 180, 190, 100, "CU / 5G Core", sub="AMF, UPF", style="oos")
     c.box("senfc", 1310, 390, 190, 100, "SenF-C", sub="sensing control", style="core")
     c.box("senfp", 1310, 560, 190, 100, "SenF-P", sub="fusion and tracking", style="core")
     c.box("af", 1310, 790, 190, 80, "NEF / AF", sub="exposure", style="ext")
     # links
-    c.wire([(510, 250), (580, 250), (580, 340), (640, 340)], "L1", at=(580, 295), arrow="both")
-    c.wire([(510, 525), (580, 525), (580, 410), (640, 410)], "L2", at=(580, 470))
+    c.wire([(520, 250), (580, 250), (580, 340), (640, 340)], "L1", at=(580, 295), arrow="both")
+    c.wire([(520, 525), (580, 525), (580, 410), (640, 410)], "L2", at=(580, 470))
     c.wire([(745, 300), (745, 230), (940, 230)], "L3  100 GbE", at=(850, 230), arrow="both")
     c.wire([(850, 410), (945, 410)], "L4", at=(895, 410))
     c.wire([(745, 600), (745, 450)], "L5", kind="sync", at=(745, 525))
@@ -135,7 +135,7 @@ def lld_site():
     c.wire([(1405, 660), (1405, 790)], "L10", kind="ctrl", arrow="both", at=(1405, 725))
     c.wire([(1150, 280), (1150, 370)], "L12  E3 (opt.)", kind="gpu", dashed=True, at=(1158, 325), lab_ha="left",
            fs=11.5)
-    c.table(1550, 130, [55, 285, 200], [
+    c.table(1555, 130, [58, 315, 222], [
         ["Link", "Interface / protocol", "Medium, rate"],
         ["L1", "O-RAN 7.2x CUS + M-plane, eCPRI", "25 GbE, 10-100 Gbit/s"],
         ["L2", "7.2x UL U-plane, C/M-plane, Tx off", "25 GbE, ~2.6 Gbit/s"],
@@ -149,8 +149,8 @@ def lld_site():
         ["L10", "SEN1, N33, SEN3 exposure", "~0.15 Mbit/s per session"],
         ["L11", "Inter-site: common GNSS/PTP time", "no data"],
         ["L12", "E3 shared memory, SRS IQ (opt.)", "~1 Gbit/s per cell"],
-    ], row_h=44, fs=12.5, head_fs=14)
-    c.bullets(1550, 735, [
+    ], row_h=44, fs=12, head_fs=13.5)
+    c.bullets(1555, 735, [
         (0, "Sensing RU: Tx-Rx isolation 95 dB or more"),
         (0, "12-bit BFP on sensing streams (9 bit fails bistatic)"),
         (0, "Bistatic links: < 50 ns before direct-path correction"),
@@ -169,7 +169,7 @@ def hld_context():
     c.drone(120, 300)
     c.text(120, 352, "UAV target\n(no UE on board)", fs=13, ha="center")
     c.group(300, 150, 560, 380, "gNB site = Sensing Entity (SenE)")
-    c.box("aru", 380, 195, 190, 90, "Access RU + DU/CU", sub="normal 5G service")
+    c.box("aru", 375, 195, 215, 90, "Access RU + DU/CU", sub="normal 5G service")
     c.antenna("aru", beams=("tx",), beam_len=90)
     c.box("sru", 380, 395, 190, 90, "Sensing RU", sub="receive only")
     c.antenna("sru", beams=("rx",), beam_len=90)
@@ -179,8 +179,8 @@ def hld_context():
     c.box("aft", 1560, 300, 200, 80, "Trusted AF", sub="C-UAS, public safety", style="ext")
     c.box("afu", 1560, 160, 200, 80, "Untrusted AF", sub="third-party service", style="ext")
     c.box("ue", 640, 195, 190, 90, "UEs", sub="phones, CPE, FWA", style="ext")
-    c.wire([(570, 240), (640, 240)], "Uu", kind="opt", arrow="both", at=(605, 222))
-    c.wire([(150, 285), (275, 240)], "downlink + sensing RS", kind="air", dashed=True, arrow="start", at=(232, 285),
+    c.wire([(590, 240), (675, 240)], "Uu", kind="opt", arrow="both", at=(632, 222))
+    c.wire([(150, 285), (275, 240)], "downlink + sensing RS", kind="air", dashed=True, arrow="start", at=(190, 232),
            fs=11.5)
     c.wire([(150, 315), (275, 440)], "echo", kind="air", dashed=True, arrow="end", at=(212, 395), fs=11.5)
     c.wire([(570, 440), (640, 440)], "L4", at=(605, 422), fs=11.5)
@@ -221,7 +221,7 @@ def hld_deployment():
     c.wire([(dx + 25, dy + 10), (1585, 340)], "bistatic echo", kind="air", dashed=True, at=(1240, 240), fs=12)
     c.wire([(710, 385), (510, 385)], "direct path (LoS)\nsync reference", kind="air", dashed=True, at=(605, 385),
            fs=11)
-    c.text(1450, 618, "direct path from C used the same way", fs=11, color="#C55A11", ha="center")
+    c.text(1290, 630, "direct path from C used the same way", fs=10.5, color="air", ha="left")
     # transport
     c.box("senfc", 520, 820, 280, 85, "SenF-C", sub="link, beam and dwell plan", style="core")
     c.box("senfp", 1000, 820, 280, 85, "SenF-P", sub="fusion and tracking", style="core")
@@ -337,7 +337,7 @@ def lld_srs():
     c.box("out", x0 + 6 * (w + gap), 420, w, 80, "Detections", sub="excess path, rate, azimuth", style="core", fs=14.5,
           sub_fs=11)
     c.wire([(x0 + 6 * (w + gap) + w / 2, 305), (x0 + 6 * (w + gap) + w / 2, 420)])
-    c.table(40, 430, [300, 330, 330], [
+    c.table(40, 430, [380, 260, 260], [
         ["Setting (synthetic, 0.1 Hz/√s drift)", "Detection probability", "False alarms per CPI"],
         ["B  mean removal", "1.00", "10.6"],
         ["C  band stop + null (SDK setting)", "1.00", "10.3"],
@@ -351,6 +351,8 @@ if __name__ == "__main__":
     files = {"hld_context": "hld-system-context", "hld_logical": "hld-logical-architecture",
              "hld_deployment": "hld-deployment", "hld_nvidia": "hld-nvidia-integration",
              "lld_site": "lld-site-hardware", "lld_gpu": "lld-gpu-pipeline", "lld_srs": "lld-srs-pipeline"}
-    for name in sys.argv[1:] or files:
-        globals()[name]().save(OUT / f"{files[name]}.png")
-        print("wrote", files[name])
+    for theme, suffix in (("light", ""), ("dark", "-dark")):
+        use(theme)
+        for name in sys.argv[1:] or files:
+            globals()[name]().save(OUT / f"{files[name]}{suffix}.png")
+            print("wrote", files[name] + suffix)

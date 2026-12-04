@@ -34,7 +34,7 @@
 
 ## 1. Site hardware and interfaces
 
-<p align="center"><img src="diagrams/lld-site-hardware.png" alt="Site hardware and links" width="100%"/></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="diagrams/lld-site-hardware-dark.png"/><img src="diagrams/lld-site-hardware.png" alt="Site hardware and links" width="100%"/></picture></p>
 <p align="center"><sub><b>Figure 1.</b> Site hardware and links L1 to L12. Source: <a href="diagrams/src/diagrams.py">diagrams.py</a></sub></p>
 
 | Link | From to | Protocol / standard | Carries | Typical rate |
@@ -69,7 +69,7 @@
 
 ## 3. Downlink GPU pipeline (M1, M2)
 
-<p align="center"><img src="diagrams/lld-gpu-pipeline.png" alt="GPU pipeline" width="100%"/></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="diagrams/lld-gpu-pipeline-dark.png"/><img src="diagrams/lld-gpu-pipeline.png" alt="GPU pipeline" width="100%"/></picture></p>
 <p align="center"><sub><b>Figure 2.</b> Downlink GPU pipeline per link and per CPI. Source: <a href="diagrams/src/diagrams.py">diagrams.py</a></sub></p>
 
 | Step | Array shape | GPU primitive | Function |
@@ -98,7 +98,7 @@ The GPU target is under 20 ms per link, so one edge GPU serves three links with 
 
 ## 5. Uplink SRS pipeline (M3)
 
-<p align="center"><img src="diagrams/lld-srs-pipeline.png" alt="Uplink SRS pipeline" width="100%"/></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="diagrams/lld-srs-pipeline-dark.png"/><img src="diagrams/lld-srs-pipeline.png" alt="Uplink SRS pipeline" width="100%"/></picture></p>
 <p align="center"><sub><b>Figure 4.</b> Uplink SRS bistatic pipeline. Source: <a href="diagrams/src/diagrams.py">diagrams.py</a></sub></p>
 
 | Step | Operation | Default | Function |

@@ -66,7 +66,7 @@ sensing architecture. NVIDIA GPUs are the reference compute platform.
 
 ## 3. System context
 
-<p align="center"><img src="diagrams/hld-system-context.png" alt="System context" width="100%"/></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="diagrams/hld-system-context-dark.png"/><img src="diagrams/hld-system-context.png" alt="System context" width="100%"/></picture></p>
 <p align="center"><sub><b>Figure 1.</b> System context. Source: <a href="diagrams/src/diagrams.py">diagrams.py</a></sub></p>
 
 The network lights up the airspace with its normal downlink, and with scheduled sensing reference signals.
@@ -76,11 +76,12 @@ fuses the detections into tracks, and applications consume those tracks through 
 **Diagram legend (all figures):**
 blue = RAN, green = edge GPU processing, purple = core / sensing function,
 grey = external, orange = timing, dashed grey = standard RAN out of scope, dashed green = optional NVIDIA Aerial component.
+Colours and type follow GitHub's Primer palette, and each figure switches automatically between a light and a dark version with your GitHub theme.
 Every link is labelled with its LLD identifier (L1 to L12) and its interface or protocol (O-RAN 7.2x eCPRI, PTP G.8275.1, F1, NG, SEN1, SEN3, N33, E3).
 
 ## 4. Logical architecture (3GPP TS 23.137 mapping)
 
-<p align="center"><img src="diagrams/hld-logical-architecture.png" alt="Logical architecture" width="100%"/></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="diagrams/hld-logical-architecture-dark.png"/><img src="diagrams/hld-logical-architecture.png" alt="Logical architecture" width="100%"/></picture></p>
 <p align="center"><sub><b>Figure 2.</b> Logical architecture and TS 23.137 functional split. Source: <a href="diagrams/src/diagrams.py">diagrams.py</a></sub></p>
 
 | Function | Responsibility (TS 23.137) | Realisation in this design | Code |
@@ -105,7 +106,7 @@ available today, but its resolution and coverage are lower.
 
 ## 6. Deployment view
 
-<p align="center"><img src="diagrams/hld-deployment.png" alt="Deployment view" width="100%"/></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="diagrams/hld-deployment-dark.png"/><img src="diagrams/hld-deployment.png" alt="Deployment view" width="100%"/></picture></p>
 <p align="center"><sub><b>Figure 3.</b> Deployment view, three sites sharing GNSS/PTP time. Source: <a href="diagrams/src/diagrams.py">diagrams.py</a></sub></p>
 
 * **Monostatic.** The illuminating site's own sensing RU sits 2 to 3 m below the access RU and shares its clock.
@@ -117,7 +118,7 @@ available today, but its resolution and coverage are lower.
 
 ## 7. NVIDIA Aerial interoperability
 
-<p align="center"><img src="diagrams/hld-nvidia-integration.png" alt="NVIDIA Aerial interoperability" width="100%"/></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="diagrams/hld-nvidia-integration-dark.png"/><img src="diagrams/hld-nvidia-integration.png" alt="NVIDIA Aerial interoperability" width="100%"/></picture></p>
 <p align="center"><sub><b>Figure 4.</b> Data sources and interoperability with NVIDIA Aerial. Source: <a href="diagrams/src/diagrams.py">diagrams.py</a></sub></p>
 
 | NVIDIA component | Licence | What this design uses | Where |
