@@ -2,7 +2,7 @@
 
 <table>
 <tr><td><b>Document</b></td><td>DISAC-LLD-001, Low-Level Design</td></tr>
-<tr><td><b>Issue</b></td><td>2.0, 3 December 2026</td></tr>
+<tr><td><b>Issue</b></td><td>2.1, 6 December 2026</td></tr>
 <tr><td><b>Status</b></td><td>Research prototype</td></tr>
 <tr><td><b>Author</b></td><td>Ramy Reda (Master's research, Electrical Engineering, Electrical Communications)</td></tr>
 <tr><td><b>Parent</b></td><td><a href="HLD.md">DISAC-HLD-001</a>. Link identifiers L1 to L12 are also used in <a href="REQUIREMENTS.md">REQUIREMENTS.md</a></td></tr>
@@ -12,6 +12,7 @@
 |---|---|---|
 | 1.0 | Nov 2026 | Site hardware, waveform, GPU pipeline, message schemas |
 | 2.0 | Dec 2026 | Interface catalogue with L12 (E3). Uplink SRS pipeline. E3 replay trace format. SDK-aligned KPIs. Module map and verification matrix |
+| 2.1 | Dec 2026 | Joint multistatic association in `localize.py`; optional Stone Soup trackers; tracker benchmark (v0.5.0) |
 
 ---
 
@@ -243,7 +244,9 @@ continuity. The 3 m SDK metric is stricter, and it is the one to quote when comp
 | `srs_sensing.py` | **New.** Uplink SRS chain and synthetic SRS scene |
 | `e3trace.py` | **New.** E3 replay trace reader/writer, SRS pilot, `network.json` and `targets.json` loaders |
 | `metrics.py` | **New.** SDK-aligned detection and track KPIs |
-| `localize.py`, `tracker.py`, `classify.py` | Fusion, tracking, micro-Doppler classification |
+| `localize.py` | Multistatic fusion. **v0.5.0:** joint association: every pairing of at most one detection per link is refined and scored on path-sum and angle residuals; the highest-scoring disjoint set is solved exactly per connected component |
+| `tracker.py`, `stonesoup_trackers.py` | Built-in GNN Kalman tracker; optional Stone Soup JPDA and GM-PHD on the same measurements |
+| `classify.py` | Micro-Doppler classification |
 | `senf.py` | TS 23.137 functions and message bus |
 
 ## 12. Verification matrix
@@ -257,3 +260,5 @@ continuity. The 3 m SDK metric is stricter, and it is the one to quote when comp
 | Uplink SRS detection with phase drift | Audit C27, `test_synthetic_srs_link_detects_drone` |
 | KPI definitions (3 m gate, false per frame) | Audit C28, `test_score_tracks_sdk_definitions` |
 | Downlink chain, fusion, tracking, classifier | Audit C01 to C25 ([AUDIT.md](AUDIT.md)) |
+| Doppler unfolding and full range window | Audit C13, C23, C29, `test_range_window_covers_unambiguous_path` |
+| Multistatic association: no ghosts between closely spaced drones | Audit C24, C30, `tests/test_association.py` |

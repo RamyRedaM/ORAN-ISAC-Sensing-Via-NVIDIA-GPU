@@ -29,12 +29,19 @@ each has a measurable exit gate so results stay comparable with other groups.
 | A3 | Run the uplink SRS chain on the `nvidia/aerial-isac-srs-iq` OTA runs and compare with the SDK, including NeuralMTI from ISAC SDK 1.1 | First measured-data result; classical vs learned clutter suppression | KPIs reported with the SDK definitions (3 m gate) |
 | A4 | Package Stage 1 + Stage 2 as an O-RAN dApp on the E3 interface (NVIDIA dApp framework or the OAI dApp framework) | Native Open RAN deployment path, next to the fronthaul tap | Detections delivered through E3 from a replayed trace |
 | A5 | Several SRS illuminators (multi-UE) and a 2 x 4 planar gNB array in uplink mode | One bistatic pair cannot observe elevation | Height error under 3 m on synthetic and measured traces |
-| A6 | Multi-target tracker upgrade: JPDA and GM-PHD through the open-source Stone Soup framework, GOSPA scoring | Closes audit warning C24 (drones 15 m apart) | Under 0.5 false tracks per frame in C24 |
+| A6 | Multi-target tracker upgrade: JPDA and GM-PHD through the open-source Stone Soup framework, GOSPA scoring | Closes audit warning C24 (drones 17 m apart) | **Done in v0.5.0:** 0.00 false tracks per frame in C24 (was 1.4) |
 | A7 | Ray-traced digital twin of a site (Sionna RT, NVIDIA Aerial Omniverse Digital Twin) instead of synthetic clutter | Realistic multipath and clutter Doppler | Clutter statistics match a measured site |
 | A8 | Classifier validation on public micro-Doppler data (DIAT-µSAT, MMAUD) before flight data | Tests the feature set on real radar returns | Drone vs non-drone above 90 % on held-out real data |
 
 **Done in v0.4.0:** Doppler ambiguity resolution from the intra-CPI range walk (audit C13, C29) and processing of
 the full comb-2 unambiguous range, 2.5 km monostatic (audit C23).
+
+**Done in v0.5.0 (A6):** the C24 false tracks came from the multistatic association, not the tracker. Greedy
+grouping paired detections of different drones across links, and with three links the three path sums can
+always be fitted, so these ghosts looked precise. Association is now joint: every pairing is scored on path-sum
+and angle residuals and the best disjoint set is kept. `scripts/tracker_benchmark.py` compares both associations
+under GNN, Stone Soup JPDA and GM-PHD (audit C30). With greedy association the better trackers only reduce the
+damage (2.0 to 3.3 false tracks per frame at the 3 m gate); with joint association all three reach zero.
 
 ## 2. Band roadmap: not only centimetre-wave
 

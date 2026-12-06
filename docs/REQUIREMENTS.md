@@ -77,9 +77,9 @@ allow it; flight trials need aviation-authority permits; data handling needs a p
 | Metric | Target | Simulated today |
 |---|---|---|
 | Detection, plastic mini quad, monostatic | Pd 0.9 at 1.5 km | Pd 1.0 at 1.5 km (Monte Carlo) |
-| Track coverage, 8 mixed targets | 90 % | 90 to 97 % |
-| Position accuracy, multistatic | under 10 m | 0.4 to 10.7 m RMSE (median 0.8 m) |
+| Track coverage, 8 mixed targets | 90 % | 85 to 98 % (the fast printed PLA quad is at 85 %) |
+| Position accuracy, multistatic | under 10 m | 0.4 to 11.5 m RMSE (median 0.8 m) |
 | Classification, drone vs non-drone | 90 % on real data | 97 % on simulated data |
-| False tracks | under 1 per frame per session | 0.56 per frame |
+| False tracks | under 1 per frame per session | 0.59 per frame |
 | Latency, echo to result | under 200 ms | one CPI (64 ms) + fusion |
 | Processing time per link per CPI | under 20 ms on GPU | about 500 ms on CPU (GPU not yet measured) |

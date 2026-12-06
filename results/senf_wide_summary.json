@@ -17,67 +17,67 @@
  "beam_mode": "wide",
  "fronthaul_iq_width": 12,
  "isolation_db": 95.0,
- "wall_s": 420.892701625824,
+ "wall_s": 659.786358833313,
  "frames": 80,
  "targets": {
   "mini_quad_plastic": {
    "coverage": 0.975,
-   "rmse_m": 2.7673736908011235,
+   "rmse_m": 1.778710083491549,
    "class": "multirotor",
    "truth_class": "multirotor"
   },
   "printed_pla_quad": {
-   "coverage": 0.9,
-   "rmse_m": 10.664843944694823,
+   "coverage": 0.85,
+   "rmse_m": 11.540389576727426,
    "class": "fixed_wing",
    "truth_class": "multirotor"
   },
   "fpv_carbon": {
    "coverage": 0.975,
-   "rmse_m": 0.7578980434965805,
+   "rmse_m": 0.774691450651039,
    "class": "multirotor",
    "truth_class": "multirotor"
   },
   "fixed_wing_foam": {
    "coverage": 0.975,
-   "rmse_m": 2.4003322912766296,
+   "rmse_m": 2.3881864238438917,
    "class": "fixed_wing",
    "truth_class": "fixed_wing"
   },
   "hexa_carbon_heavy": {
    "coverage": 0.95,
-   "rmse_m": 0.4218478982321944,
+   "rmse_m": 0.4216669793190864,
    "class": "multirotor",
    "truth_class": "multirotor"
   },
   "vtol_fiberglass": {
    "coverage": 0.975,
-   "rmse_m": 0.38914250830404307,
+   "rmse_m": 0.4153480867152071,
    "class": "fixed_wing",
    "truth_class": "fixed_wing"
   },
   "bird": {
    "coverage": 0.975,
-   "rmse_m": 0.8417963553350015,
+   "rmse_m": 0.831339414870984,
    "class": "bird",
    "truth_class": "bird"
   },
   "car": {
    "coverage": 0.975,
-   "rmse_m": 0.5959790953979713,
+   "rmse_m": 0.5958721870713375,
    "class": "vehicle",
    "truth_class": "vehicle"
   }
  },
- "false_tracks_per_frame": 0.5625,
+ "false_tracks_per_frame": 0.5875,
  "transport": {
   "reports_kbit_per_s": {
    "SensingServiceRequest": 0.212,
    "SensingOperationConfig": 0.283,
-   "SensingDataReport": 589.036,
-   "SensingResult": 146.736,
-   "DwellRequest": 20.65,
-   "DwellReport": 38.654
+   "SensingDataReport": 619.745,
+   "SensingResult": 146.134,
+   "DwellRequest": 20.681,
+   "DwellReport": 38.706
   },
   "raw_iq_if_centralized_Gbit_per_s": 7.757568,
   "message_counts": {

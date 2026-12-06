@@ -2,9 +2,10 @@
 
   * Monostatic:  x = rx + (p/2) u
   * Bistatic:    range from rx  R = (p^2 - L^2) / (2 (p - d.u)),  d = tx - rx
-  * Multistatic: per-link candidates are grouped, then refined by
-                 Gauss-Newton on all path sums (about 1 m accuracy each) plus
-                 the angles (weak). With 3+ Doppler measurements the full 3D
+  * Multistatic: per-link candidates are associated jointly (all pairings
+                 scored on path sums and angles, best disjoint set kept), then
+                 refined by Gauss-Newton on all path sums (about 1 m accuracy
+                 each) plus the angles (weak). With 3+ Doppler measurements the full 3D
                  velocity vector comes from one CPI:  rate_i = (u_tx + u_rx) . v
 """
 from __future__ import annotations
@@ -14,7 +15,6 @@ import numpy as np
 from .config import Link
 
 SIGMA_PATH = 1.0               # m, after peak interpolation
-PATH_GATE_M = 4.0              # max path-sum residual for a link to stay in a fused group
 SIGMA_ANG_AZ = np.deg2rad(1.5)
 SIGMA_ANG_EL = np.deg2rad(4.0)  # only 4 vertical elements
 
@@ -95,23 +95,125 @@ def velocity_from_rates(x, meas, links, max_res=2.5):
     return None
 
 
-def fuse(link_outputs: list[dict], links: dict, gate_m: float = 45.0, multistatic: bool = True):
-    """Turn per-link detections into position measurements.
+ASSOC_GAIN = 11.34             # chi-square, 3 dof, 99 %: reward per associated link and per-member gate
 
-    multistatic=False: each monostatic detection is its own measurement.
-    multistatic=True : candidates from all links are grouped (one detection
-    per link per group) and jointly refined.
+
+def _member_cost(x, m, links):
+    """Normalised squared residual of one detection (path sum + two angles) at position x."""
+    return float(np.sum(_residuals(x, [m], links) ** 2))
+
+
+def _associate(cands, links, gate_m):
+    """Multistatic data association.
+
+    Every combination of at most one detection per link whose single-link positions lie within
+    gate_m of each other is a hypothesis. Each one is refined jointly; r_i^2 is a member's
+    normalised residual (path sum and both angles) and members above ASSOC_GAIN are not allowed.
+    The score is
+    sum(ASSOC_GAIN - r_i^2) - ASSOC_GAIN (a lone detection scores 0), and the disjoint set with
+    the highest total is kept. Unlike first-come grouping, this compares all pairings, so two
+    drones a few metres apart do not swap links and produce a ghost between them. The angle terms
+    matter: with three links the three path sums alone can always be fitted.
     """
-    cands = []
-    for out in link_outputs:
-        lk = links[out["link"]]
-        if not multistatic and not lk.monostatic:
+    by_link = {}
+    for idx, (x, m) in enumerate(cands):
+        by_link.setdefault(m["link"], []).append(idx)
+    names = list(by_link)
+    hyps = []
+
+    def grow(li, members):
+        if li == len(names):
+            if members:
+                hyps.append(tuple(members))
+            return
+        grow(li + 1, members)
+        for i in by_link[names[li]]:
+            if all(np.linalg.norm(cands[i][0] - cands[j][0]) < gate_m for j in members):
+                grow(li + 1, members + [i])
+
+    grow(0, [])
+    scored = []
+    for h in hyps:
+        seed = min(h, key=lambda i: (not cands[i][1]["mono"], -cands[i][1]["snr_db"]))
+        group = [cands[i][1] for i in h]
+        if len(h) == 1:
+            scored.append((0.0, h, seed, cands[seed][0], None))
             continue
-        for m in out["detections"]:
-            x = single_link_position(m, lk)
-            if x is None or x[2] < -5 or x[2] > 600:
-                continue
-            cands.append((x, m))
+        xr, cov = refine(cands[seed][0], group, links)
+        if not np.all(np.isfinite(xr)):
+            continue
+        c = [_member_cost(xr, g, links) for g in group]
+        if max(c) > ASSOC_GAIN:
+            continue
+        scored.append((sum(ASSOC_GAIN - ci for ci in c) - ASSOC_GAIN, h, seed, xr, cov))
+    return _best_partition(scored, len(cands))
+
+
+def _best_partition(scored, n_det, max_nodes=50_000):
+    """Choose disjoint hypotheses that cover every detection once and maximise the total score
+    (weighted exact cover; every detection also has a single-link hypothesis, so a cover always
+    exists). A best-first greedy pick is not enough: one ghost group can score higher than either
+    of the two correct groups it blocks, yet lower than both together.
+
+    Detections that share no hypothesis are independent, so the search runs per connected
+    component (a few detections each). If a component exceeds the node budget, the best cover
+    found so far is completed greedily."""
+    parent = list(range(n_det))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for s in scored:
+        h = s[1]
+        for i in h[1:]:
+            parent[find(i)] = find(h[0])
+    comps = {}
+    for k, s in enumerate(scored):
+        comps.setdefault(find(s[1][0]), []).append(k)
+    picks = []
+    for ks in comps.values():
+        dets = sorted({i for k in ks for i in scored[k][1]})
+        by_det = {i: sorted((k for k in ks if i in scored[k][1]), key=lambda k: -scored[k][0]) for i in dets}
+        best = {"score": -np.inf, "pick": None}
+        nodes = [0]
+
+        def dfs(covered, pick, score):
+            nodes[0] += 1
+            free = [i for i in dets if i not in covered]
+            if not free:
+                if score > best["score"]:
+                    best["score"], best["pick"] = score, list(pick)
+                return
+            if nodes[0] > max_nodes or score + ASSOC_GAIN * len(free) <= best["score"]:
+                return
+            for k in by_det[free[0]]:
+                h = scored[k][1]
+                if covered.isdisjoint(h):
+                    pick.append(k)
+                    dfs(covered | set(h), pick, score + scored[k][0])
+                    pick.pop()
+
+        dfs(frozenset(), [], 0.0)
+        if best["pick"] is None:          # budget exhausted before any full cover: greedy
+            taken, best["pick"] = set(), []
+            for k in sorted(ks, key=lambda k: -scored[k][0]):
+                if taken.isdisjoint(scored[k][1]):
+                    taken |= set(scored[k][1])
+                    best["pick"].append(k)
+        picks.extend(best["pick"])
+    return [(scored[k][1], scored[k][2], scored[k][3], scored[k][4]) for k in picks]
+
+
+_LEGACY_PATH_GATE_M = 4.0
+
+
+def _fuse_greedy(cands, links, gate_m):
+    """Legacy first-come grouping (v0.4.0 and earlier), kept for the association ablation in
+    scripts/tracker_benchmark.py. Seeds are taken strongest first and pull the first candidate
+    of each other link inside gate_m."""
     # strongest first; monostatic preferred as a seed
     cands.sort(key=lambda c: (not c[1]["mono"], -c[1]["snr_db"]))
     used = [False] * len(cands)
@@ -122,17 +224,16 @@ def fuse(link_outputs: list[dict], links: dict, gate_m: float = 45.0, multistati
         group = [m]
         used[i] = True
         links_in = {m["link"]}
-        if multistatic:
-            for j in range(i + 1, len(cands)):
-                xj, mj = cands[j]
-                if used[j] or mj["link"] in links_in:
-                    continue
-                if np.linalg.norm(xj - x) < gate_m:
-                    group.append(mj)
-                    links_in.add(mj["link"])
-                    used[j] = True
+        for j in range(i + 1, len(cands)):
+            xj, mj = cands[j]
+            if used[j] or mj["link"] in links_in:
+                continue
+            if np.linalg.norm(xj - x) < gate_m:
+                group.append(mj)
+                links_in.add(mj["link"])
+                used[j] = True
         hover_support = {"stripe", "static_change"} & set(m.get("support", [m["kind"]]))
-        if multistatic and len(group) == 1 and m["kind"] == "point" and not np.isfinite(m["path_rate"]) \
+        if len(group) == 1 and m["kind"] == "point" and not np.isfinite(m["path_rate"]) \
                 and not hover_support:
             continue   # lone single-link hit next to the MTI notch: usually clutter leakage
                        # (hovering drones are kept: they come through the stripe / static-change detectors)
@@ -143,7 +244,7 @@ def fuse(link_outputs: list[dict], links: dict, gate_m: float = 45.0, multistati
             res = [abs(np.linalg.norm(xr - links[g["link"]].tx.pos) + np.linalg.norm(xr - links[g["link"]].rx.pos)
                        - g["path"]) for g in group]
             k = int(np.argmax(res))
-            if res[k] <= PATH_GATE_M or group[k] is m:
+            if res[k] <= _LEGACY_PATH_GATE_M or group[k] is m:
                 break
             bad = group.pop(k)
             links_in.discard(bad["link"])
@@ -155,9 +256,56 @@ def fuse(link_outputs: list[dict], links: dict, gate_m: float = 45.0, multistati
             xr, cov = x, _single_cov(m, links[m["link"]], x)
         if len(group) == 1:
             cov = _single_cov(m, links[m["link"]], xr)
-        v = velocity_from_rates(xr, group, links) if multistatic else None
+        v = velocity_from_rates(xr, group, links)
         fused.append({"pos": xr, "cov": cov, "vel": v, "n_links": len(group),
                       "links": sorted(links_in), "meas": group,
+                      "kinds": sorted({g["kind"] for g in group}),
+                      "snr_db": max(g["snr_db"] for g in group)})
+    return fused
+
+
+def fuse(link_outputs: list[dict], links: dict, gate_m: float = 45.0, multistatic: bool = True,
+         association: str = "global"):
+    """Turn per-link detections into position measurements.
+
+    multistatic=False: each monostatic detection is its own measurement.
+    multistatic=True : detections from all links are associated jointly (see _associate),
+    at most one per link per target, and each group is refined by Gauss-Newton.
+    association="greedy" selects the legacy first-come grouping (ablation only).
+    """
+    cands = []
+    for out in link_outputs:
+        lk = links[out["link"]]
+        if not multistatic and not lk.monostatic:
+            continue
+        for m in out["detections"]:
+            x = single_link_position(m, lk)
+            if x is None or x[2] < -5 or x[2] > 600:
+                continue
+            cands.append((x, m))
+    if multistatic and association == "greedy":
+        return _fuse_greedy(cands, links, gate_m)
+    if multistatic:
+        groups = _associate(cands, links, gate_m)
+    else:
+        groups = [((i,), i, cands[i][0], None) for i in range(len(cands))]
+    groups.sort(key=lambda g: (not cands[g[1]][1]["mono"], -cands[g[1]][1]["snr_db"]))
+    fused = []
+    for h, seed, xr, cov in groups:
+        x, m = cands[seed]
+        group = [cands[i][1] for i in h]
+        hover_support = any({"stripe", "static_change"} & set(g.get("support", [g["kind"]])) for g in group)
+        no_doppler = all(g["kind"] == "point" and not np.isfinite(g["path_rate"]) for g in group)
+        if multistatic and no_doppler and not hover_support:
+            continue   # point hits next to the MTI notch on every link: clutter leakage (swaying trees)
+                       # (hovering drones are kept: they come through the stripe / static-change detectors)
+        if len(group) == 1:
+            xr, cov = x, _single_cov(m, links[m["link"]], x)
+        elif np.linalg.norm(xr - x) > 3 * gate_m:
+            xr, cov = x, _single_cov(m, links[m["link"]], x)
+        v = velocity_from_rates(xr, group, links) if multistatic else None
+        fused.append({"pos": xr, "cov": cov, "vel": v, "n_links": len(group),
+                      "links": sorted({g["link"] for g in group}), "meas": group,
                       "kinds": sorted({g["kind"] for g in group}),
                       "snr_db": max(g["snr_db"] for g in group)})
     return fused

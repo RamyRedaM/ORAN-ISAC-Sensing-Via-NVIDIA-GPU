@@ -54,8 +54,11 @@ hardware.
 
 * **Classifier:** trained and tested on the same simulator (95 % 4-class, 97 % drone vs non-drone); it
   will be lower on real data. The fast PLA quad is still classified as fixed wing.
-* **Tracker:** constant-velocity Kalman filter with global nearest neighbour; no IMM or track-before-detect yet.
-  Drones flying about 15 m apart can produce duplicate tracks (audit check C24).
+* **Tracker:** constant-velocity Kalman filter with global nearest neighbour; JPDA and GM-PHD (Stone Soup) are
+  available for comparison. No IMM or track-before-detect yet.
+* **Closely spaced targets:** multistatic detections are associated jointly across links (all pairings scored,
+  best disjoint set kept). Three drones 17 m apart give no false tracks (audit C24, C30). Spacing below about
+  10 m, and more targets than the links can separate in range and angle, are not yet tested.
 * **Doppler ambiguity:** resolved from the range walk inside each CPI (audit C13, C29). It needs about 15 dB SNR;
   weaker fast targets keep an aliased speed until the tracker confirms them.
 * **Range window:** the full comb-2 unambiguous range is processed (2.5 km monostatic, 5 km bistatic path).

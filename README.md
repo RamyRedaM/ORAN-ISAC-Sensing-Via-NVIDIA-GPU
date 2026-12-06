@@ -137,17 +137,27 @@ All figures are from simulation on CPU (see [limitations](#validation-status-and
 
 | Result | Value |
 |---|---|
-| Track coverage, 8 mixed targets incl. plastic and foam, full architecture run | **90 to 97 %** |
-| Position RMSE, full architecture run | **0.4 to 10.7 m** (median 0.8 m) |
-| False tracks, full architecture run | **0.56 per frame** (8 targets) |
+| Track coverage, 8 mixed targets incl. plastic and foam, full architecture run | **85 to 98 %** |
+| Position RMSE, full architecture run | **0.4 to 11.5 m** (median 0.8 m) |
+| False tracks, full architecture run | **0.59 per frame** (8 targets) |
 | Classification, held-out simulated bursts | **95 %** 4-class, **97 %** drone vs non-drone |
 | Noise-limited monostatic range, plastic mini quad at n78 (Pd 0.9) | **about 1.95 km** (Monte Carlo Pd 1.0 at 1.5 km) |
 | Share of a plastic drone's echo from battery, motors and electronics | **90 to 100 %** (airframe alone is 20 to 30 dB weaker) |
 | Transport saved by edge processing | **about 15,000x** (7.8 Gbit/s raw IQ vs 0.53 Mbit/s of reports, 3 links) |
 | Fronthaul bits needed | **12-bit BFP**: 9-bit gives 441 false detections per CPI on a bistatic link with a steered beam, 12-bit gives 4 |
-| Steered sensing beams + track dwells vs one wide beam | similar after the audit fixes (**0.60 vs 0.56** false tracks per frame); kept as an option |
+| Steered sensing beams + track dwells vs one wide beam | similar after the audit fixes (**0.60 vs 0.59** false tracks per frame); kept as an option |
 | Uplink SRS bistatic, synthetic E3 trace with receive-chain phase drift | **Pd 1.00, 0 false alarms per CPI**, excess-path RMSE 0.39 m |
-| Functional audit (`scripts/audit.py`, 29 checks) | **28 pass, 1 warning, 0 failures** after fixing 6 issues ([AUDIT.md](docs/AUDIT.md)) |
+| Three drones 17 m apart, multistatic (audit C24) | **0 false tracks per frame** with joint association (1.4 with the earlier greedy grouping) |
+| Functional audit (`scripts/audit.py`, 30 checks) | **30 pass, 0 warnings, 0 failures** after fixing 8 issues ([AUDIT.md](docs/AUDIT.md)) |
+
+**Closely spaced drones (roadmap item A6).** Three drones 17 m apart are seen by one monostatic and two
+bistatic links. When detections are grouped first-come across links, a drone's detection on one link is
+often paired with its neighbour's on another. With three links the three path sums can always be fitted, so
+these ghosts look precise. Joint association scores every pairing on path sums and angles and keeps the best
+disjoint set. Better trackers (Stone Soup JPDA, GM-PHD) only reduce the damage from bad association. Fixing
+the association removes it for all three trackers (`scripts/tracker_benchmark.py`, 3 m SDK gate):
+
+<p align="center"><img src="results/tracker_benchmark/tracker_benchmark.png" alt="Greedy vs joint association with GNN, JPDA and GM-PHD trackers" width="100%"/></p>
 
 <table>
 <tr>
@@ -206,7 +216,7 @@ Full documents:
 * **[ROADMAP.md](docs/ROADMAP.md)**: phases, multi-band plan, engineering backlog
 * **[LIMITATIONS.md](docs/LIMITATIONS.md)**: what is not yet proven, and why results are from the CPU
 * **[GPU_SETUP.md](docs/GPU_SETUP.md)**: driver, CUDA and CuPy requirements, install and verification on NVIDIA GPUs
-* **[AUDIT.md](docs/AUDIT.md)**: functional audit of every module (29 checks), bugs found and fixed, open issues
+* **[AUDIT.md](docs/AUDIT.md)**: functional audit of every module (30 checks), bugs found and fixed, open issues
 
 ## Measured-data path: NVIDIA Aerial E3 traces and uplink SRS sensing
 
@@ -301,7 +311,7 @@ python scripts/run_senf_demo.py --out out/
 Fronthaul IQ (BFP) -> LS channel estimate H[32 antennas x 128 slots x 1638 REs]          (GPU)
  Stage 1  bistatic sync -> clutter map -> MTI -> range IFFT -> Doppler FFT -> 8x4 beam FFT (GPU)
  Stage 2  2D CA-CFAR + rotor stripe CFAR + hover change detector -> 2D DoA -> merge       (GPU, DoA on CPU)
-SenF-P    Gauss-Newton multistatic fusion -> 3D Kalman / GNN tracking -> classifier       (CPU)
+SenF-P    joint multistatic association + Gauss-Newton fusion -> 3D Kalman tracking -> classifier (CPU)
 ```
 
 ### GPU status
@@ -361,7 +371,7 @@ but needs several sensing occasions per slot to follow fast drones. Details in *
 
 ```bash
 git clone https://github.com/RamyRedaM/ORAN-ISAC-Sensing-Via-NVIDIA-GPU.git
-cd Nvidia-Open-Source-ISAC-simulator
+cd ORAN-ISAC-Sensing-Via-NVIDIA-GPU
 pip install -r requirements.txt
 pip install "cupy-cuda13x[ctk]"               # NVIDIA GPU, driver 580+ (cupy-cuda12x[ctk] for CUDA 12)
 python scripts/gpu_check.py                   # verifies the GPU path against the CPU, prints the speed-up
@@ -374,7 +384,9 @@ python scripts/rcs_and_range.py --out out/                     # RCS budget and 
 python scripts/run_demo.py --out out/                          # link-level demo and plots
 python scripts/benchmark.py                                    # per-CPI timing on the active device
 python scripts/srs_trace_pipeline.py                           # uplink SRS sensing on an E3 replay trace
-python scripts/audit.py                                        # 29 ground-truth checks: PASS / WARN / FAIL
+pip install stonesoup                                          # optional: JPDA and GM-PHD trackers
+python scripts/tracker_benchmark.py                            # closely spaced drones: association and tracker comparison
+python scripts/audit.py                                        # 30 ground-truth checks: PASS / WARN / FAIL
 pytest -q
 ```
 
@@ -395,14 +407,15 @@ droneisac/
   srs_sensing.py uplink SRS bistatic chain (band stop, spatial null, CFAR, DoA) and synthetic SRS scene
   e3trace.py     NVIDIA Aerial E3 replay trace reader / writer, SRS pilot, network.json / targets.json
   metrics.py     KPIs aligned with aerial-isac-sdk (3 m gate, false per frame, GOSPA)
-  localize.py    monostatic / bistatic geometry, multistatic Gauss-Newton fusion, 3D velocity
+  localize.py    monostatic / bistatic geometry, joint multistatic association, Gauss-Newton fusion, 3D velocity
   tracker.py     3D constant-velocity Kalman filter with GNN association
+  stonesoup_trackers.py  optional JPDA and GM-PHD trackers (Stone Soup) on the same fused measurements
   classify.py    micro-Doppler features, range-gate search, random forest
   senf.py        TS 23.137 roles: SensingEntity, SenF-C, SenF-P, NEF, message bus
   scenario.py    demo network and targets
   pipeline.py    link-level end-to-end loop
 scripts/         run_senf_demo, srs_trace_pipeline, fronthaul_study, band_study, rcs_and_range, run_demo,
-                 benchmark, gpu_check, audit;
+                 tracker_benchmark, benchmark, gpu_check, audit;
                  video/ (precompute.py + render.py for the demo video)
 media/           demo video (MP4), GIF preview and poster
 docs/            HLD, LLD, REQUIREMENTS, ROADMAP, LIMITATIONS, GPU_SETUP, AUDIT; diagrams/ (PNG; sources in diagrams/src/diagrams.py)
@@ -423,8 +436,8 @@ The full list is in **[LIMITATIONS.md](docs/LIMITATIONS.md)**. The main points:
 | Monostatic hardware | 95 dB access-to-sensing RU isolation is assumed, not measured |
 | Bistatic in TDD | Assumes the receiving site can listen while the network transmits; needs sensing slots or UE illuminators in practice |
 | Classifier | Trained and tested on simulated data; needs flight data |
-| Doppler ambiguity | Targets faster than 42.8 m/s radial (n78) get a wrong speed; no ambiguity resolution yet |
-| Closely spaced targets | Drones about 15 m apart can produce duplicate tracks (1.4 false tracks per frame in the audit) |
+| Doppler ambiguity | Resolved from the range walk inside each CPI (up to at least 80 m/s radial); needs about 15 dB SNR |
+| Closely spaced targets | Three drones 17 m apart: no false tracks with joint multistatic association (audit C24, C30); not yet tested below 10 m spacing or with more targets than links can separate |
 
 Treat every number in this repository as a design target until it is confirmed in hardware.
 

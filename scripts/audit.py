@@ -400,7 +400,10 @@ def _():
                                                 f"{CFG.max_path_kept_m / 2:.0f} m (full comb-2 unambiguous range)")
 
 
-@check("C24 three drones 15 m apart (resolution and association)")
+_C24_LOG: dict = {}
+
+
+@check("C24 three drones 17 m apart (resolution and association)")
 def _():
     from droneisac.pipeline import run
     lib = library()
@@ -408,11 +411,13 @@ def _():
            for i in range(3)]
     Cn = Node("C", (300, 520, 25), 270)
     links = [Link(A, A), Link(A, Bn, timing_offset_ns=30, cfo_hz=5), Link(A, Cn, timing_offset_ns=-20, cfo_hz=-3)]
-    summ, *_ = run(CFG, links, tgs, demo_clutter(), duration=1.5, verbose=False)
+    log = []
+    summ, *_ = run(CFG, links, tgs, demo_clutter(), duration=1.5, verbose=False, frame_log=log)
+    _C24_LOG.update(log=log, links={lk.name: lk for lk in links})
     cov = [summ["targets"][t.tid]["track_coverage_multi"] for t in tgs]
-    ok = min(cov) >= 0.6 and summ["false_tracks_per_frame"]["multi"] <= 1.0
+    ok = min(cov) >= 0.6 and summ["false_tracks_per_frame"]["multi"] < 0.5
     return ("PASS" if ok else "WARN"), "multistatic track coverage per drone " + ", ".join(f"{c:.2f}" for c in cov) + \
-        f"; false tracks/frame {summ['false_tracks_per_frame']['multi']:.2f}"
+        f"; false tracks/frame {summ['false_tracks_per_frame']['multi']:.2f} (gate < 0.5)"
 
 
 @check("C25 hovering plastic quad tracked end to end (multistatic fusion)")
@@ -490,6 +495,22 @@ def _():
                      [np.array([[0, 0, 10.0]])] * 2)
     ok = s["target_tracked"] == 0.5 and s["false_per_frame"] == 0.5 and abs(s["horizontal_rmse_m"] - 1) < 1e-9
     return ("PASS" if ok else "FAIL"), f"tracked {s['target_tracked']}, false/frame {s['false_per_frame']}, GOSPA {s['gospa_m']:.2f} m"
+
+
+@check("C30 association ablation and trackers on C24 (greedy vs global; GNN, JPDA, GM-PHD)")
+def _():
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from tracker_benchmark import benchmark
+    if not _C24_LOG:
+        return "FAIL", "C24 did not record its frames"
+    rows = benchmark(_C24_LOG["log"], _C24_LOG["links"])
+    g = {(r["association"], r["tracker"]): r for r in rows}
+    ok = all(r["false_per_frame"] < 0.5 and r["target_tracked"] >= 0.8 for r in rows if r["association"] == "global")
+    worse = all(g[("greedy", t)]["false_per_frame"] > g[("global", t)]["false_per_frame"]
+                for (a, t) in g if a == "global")
+    txt = "; ".join(f"{a}/{t} tracked {r['target_tracked']:.2f} false {r['false_per_frame']:.2f}"
+                    for (a, t), r in g.items())
+    return ("PASS" if ok and worse else "WARN"), txt + " (3 m SDK gate)"
 
 
 def main():

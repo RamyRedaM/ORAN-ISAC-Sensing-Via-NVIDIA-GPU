@@ -39,7 +39,8 @@ class Track:
 
 
 class Tracker:
-    def __init__(self, dt: float, accel_std: float = 4.0, confirm=(3, 5), max_miss=5):
+    def __init__(self, dt: float, accel_std: float = 4.0, confirm=(3, 5), max_miss=5,
+                 accel_std_z: float | None = None):
         self.dt = dt
         self.q = accel_std
         self.confirm = confirm
@@ -51,7 +52,8 @@ class Tracker:
         F[:3, 3:] = dt * np.eye(3)
         self.F = F
         G = np.vstack([0.5 * dt ** 2 * np.eye(3), dt * np.eye(3)])
-        self.Q = (accel_std ** 2) * G @ G.T
+        qz = accel_std if accel_std_z is None else accel_std_z
+        self.Q = G @ np.diag([accel_std ** 2, accel_std ** 2, qz ** 2]) @ G.T
         self.H = np.hstack([np.eye(3), np.zeros((3, 3))])
 
     def step(self, meas: list[dict], t: float):

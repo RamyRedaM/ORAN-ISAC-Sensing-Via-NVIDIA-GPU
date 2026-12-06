@@ -5,3 +5,5 @@ matplotlib>=3.8
 # GPU (pick one, see docs/GPU_SETUP.md):
 #   pip install "cupy-cuda13x[ctk]"   # CUDA 13: DGX Spark, GH200, RTX 20-50 (driver 580+)
 #   pip install "cupy-cuda12x[ctk]"   # CUDA 12: older GPUs (driver 525+)
+# Optional multi-target trackers (JPDA, GM-PHD) for scripts/tracker_benchmark.py:
+#   pip install stonesoup

@@ -25,7 +25,8 @@ def _match(det, truth, cfg, path_bins=4, ang=8.0):
 
 
 def run(cfg: NRConfig, links, targets, clutter, duration=8.0, frame_dt=0.1, classifier: DroneClassifier = None,
-        classify_every=5, seed=0, keep_maps_at=(), pp: ProcParams | None = None, verbose=True):
+        classify_every=5, seed=0, keep_maps_at=(), pp: ProcParams | None = None, verbose=True,
+        association: str = "global", frame_log: list | None = None):
     rng = np.random.default_rng(seed)
     B.seed(seed)
     link_by_name = {lk.name: lk for lk in links}
@@ -73,8 +74,11 @@ def run(cfg: NRConfig, links, targets, clutter, duration=8.0, frame_dt=0.1, clas
 
         ts = time.perf_counter()
         meas = {"mono": fuse(outs, link_by_name, multistatic=False),
-                "multi": fuse(outs, link_by_name, multistatic=True)}
+                "multi": fuse(outs, link_by_name, multistatic=True, association=association)}
         tc = t0 + cfg.n_slow * cfg.pri / 2
+        if frame_log is not None:      # per-frame link detections and truth, for tracker benchmarks
+            frame_log.append({"t": tc, "outs": [{"link": o["link"], "detections": o["detections"]} for o in outs],
+                              "truth": np.array([tg.position(tc)[0] for tg in targets])})
         for mode, trk in trackers.items():
             conf = trk.step(meas[mode], tc)
             truth_pos = {tg.tid: tg.position(tc)[0] for tg in targets}

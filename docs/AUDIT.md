@@ -1,14 +1,14 @@
 # Functional Audit
 
-**Date:** 3 December 2026 · **Backend:** CPU (NumPy); no NVIDIA GPU in the audit environment
-**Reproduce:** `python scripts/audit.py` (29 checks, exit code 1 on any failure) and the script runs below.
+**Date:** 6 December 2026 · **Backend:** CPU (NumPy); no NVIDIA GPU in the audit environment
+**Reproduce:** `python scripts/audit.py` (30 checks, exit code 1 on any failure) and the script runs below.
 
 Every module was checked against ground truth (known target position, speed, angle, timing offset) and every
 script was run end to end. PASS = works as specified, WARN = works but reaches a documented limit, FAIL = bug.
 
 ## 1. Result after fixes
 
-**28 PASS · 1 WARN · 0 FAIL** (checks C01 to C25 before fixes: 17 PASS · 1 WARN · 5 FAIL; C26 to C28 added in v0.3.0; C13 and C23 fixed and C29 added in v0.4.0)
+**30 PASS · 0 WARN · 0 FAIL** (checks C01 to C25 before fixes: 17 PASS · 1 WARN · 5 FAIL; C26 to C28 added in v0.3.0; C13 and C23 fixed and C29 added in v0.4.0; C24 fixed and C30 added in v0.5.0)
 
 | # | Check | Result | Measured |
 |---|---|---|---|
@@ -35,9 +35,10 @@ script was run end to end. PASS = works as specified, WARN = works but reaches a
 | C21 | SenF-C authorization, selection, links; NEF; bus | PASS | all rejection paths correct, 3 links |
 | C22 | Determinism | PASS | identical detections with the same seeds |
 | C23 | Target at 2.2 km | PASS | detected: the window now covers the full comb-2 unambiguous range (2.5 km monostatic); was 2 km before v0.4.0 |
-| C24 | Three drones 15 m apart | **WARN** | coverage 0.73 to 0.87, but 1.4 false tracks per frame (2.3 before the fix) |
+| C24 | Three drones 17 m apart | PASS | coverage 0.87 per drone (the first 2 of 15 frames are the confirmation delay), 0.00 false tracks per frame; was 1.4 before v0.5.0 |
 | C25 | Hovering plastic quad, multistatic end to end | PASS | coverage 0.87, RMSE 2.0 m |
 | C29 | Doppler unfolding from -80 to +80 m/s radial | PASS | 10/10 detected, max speed error 1.13 m/s, no slow target unfolded by mistake |
+| C30 | Association ablation on the C24 frames: greedy vs joint association, each with GNN, Stone Soup JPDA and GM-PHD | PASS | greedy: 0.18 tracked, 2.1 to 2.5 false tracks per frame at the 3 m SDK gate; joint: 0.87 to 0.93 tracked, 0.00 false tracks for all three trackers |
 | C26 | E3 replay trace round trip (NVIDIA Aerial format) | PASS | IQ blob 314,496 B as in the dataset, fp16 error 2e-4 |
 | C27 | Uplink SRS bistatic detection with receive-chain phase drift | PASS | common-phase alignment 6.2 false alarms per CPI; per-chain alignment Pd 1.00, 0 false, range RMSE 0.44 m |
 | C28 | SDK-aligned track metrics | PASS | 3 m gate, false per frame and GOSPA match hand-computed values |
@@ -46,7 +47,7 @@ script was run end to end. PASS = works as specified, WARN = works but reaches a
 
 | Script | Result | Notes |
 |---|---|---|
-| `pytest` (8 tests) | pass | |
+| `pytest` (19 tests) | pass | |
 | `run_senf_demo.py --beam-mode wide` | pass | |
 | `run_senf_demo.py --beam-mode sweep` | pass | |
 | `run_senf_demo.py --iq-width 0` (no fronthaul model) | pass | |
@@ -55,6 +56,8 @@ script was run end to end. PASS = works as specified, WARN = works but reaches a
 | `band_study.py` | pass | |
 | `rcs_and_range.py` | pass | |
 | `benchmark.py` | pass | CPU 0.56 to 0.81 s per link per CPI |
+| `srs_trace_pipeline.py` (synthetic) | pass | |
+| `tracker_benchmark.py` | pass | association ablation and GNN / JPDA / GM-PHD comparison (C30), with Stone Soup installed |
 | `video/render.py` | pass | |
 | `gpu_check.py` | exit 1 (expected) | no NVIDIA GPU in this environment; prints install steps |
 
@@ -69,13 +72,15 @@ script was run end to end. PASS = works as specified, WARN = works but reaches a
 | 5 | (hardening) multistatic grouping had no consistency check | wrong cross-link pairings could pass | association gate: a link whose path sum misses the fused position by more than 4 m is removed from the group |
 | 6 | Doppler aliasing above 42.8 m/s radial (C13, v0.4.0) | fast targets reported with a wrong speed | `processing.unfold_doppler`: the target is beamformed, Doppler-compensated and range-refined in each half of the CPI; the range walk gives a coarse unambiguous rate that selects the fold number. Applied only above 15 dB SNR and when the coarse rate clearly disagrees, so slow targets are untouched (C29) |
 | 7 | Range window fixed at 2 km monostatic (C23, v0.4.0) | targets from 2 to 2.5 km never processed | `NRConfig.max_path_m` defaults to the full unambiguous path (c / delta_f, 5 km bistatic). Link-level results unchanged: same RMSE and false-track rates as before |
+| 8 | Ghost positions between closely spaced drones (C24, v0.5.0) | 1.4 false tracks per frame with three drones 17 m apart; at the 3 m SDK gate only 36 % of target-frames tracked | Cause: greedy multistatic grouping took the first detection of each link inside 45 m, often from a neighbouring drone. The path-sum gate (fix 5) could not catch it: with three links the three path sums can always be fitted, so the ghost looked precise. `localize.fuse` now scores every pairing of at most one detection per link on path-sum and angle residuals and keeps the best disjoint set (exact per connected component). Point groups with no Doppler on any link are dropped as clutter, like lone ones (fix 4). The link-level demo's multistatic false tracks fall from 0.15 to 0.04 per frame with unchanged RMSE. In the three-site architecture run the fast printed PLA quad loses 4 of 80 frames (coverage 0.90 to 0.85); the other seven targets are unchanged and false tracks are 0.59 vs 0.56 per frame |
 
 ## 4. Open issues (not yet fixed)
 
 | Issue | Impact | Suggested fix |
 |---|---|---|
-| Closely spaced targets (C24) | occasional duplicate tracks when drones fly about 15 m apart | joint probabilistic data association (JPDA) or multiple-hypothesis tracking; track merging |
+| Closely spaced targets below 10 m | not yet tested; links may merge two drones into one detection | multi-target resolution in range-angle (super-resolution), track-level split and merge |
 | Classifier subtype | fast plastic quads are labelled fixed wing (drone vs non-drone is right) | train on flight data; add a CNN on spectrograms |
+| Fast plastic quad coverage (architecture run) | 85 % for the printed PLA quad after v0.5.0 (90 % before); all others 95 to 98 % | relax the angle gate for weak far bistatic links, or let the tracker keep coasting through split groups |
 | GPU path not executed | CuPy code reviewed statically but never run | run `scripts/gpu_check.py` on a DGX Spark / GH200 |
 | CPU speed | 0.56 to 0.81 s per link per CPI vs a 64 ms budget | GPU execution, batched cuFFT, CUDA Graphs |
 

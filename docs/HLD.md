@@ -3,7 +3,7 @@
 <table>
 <tr><td><b>Document</b></td><td>DISAC-HLD-001, High-Level Design</td></tr>
 <tr><td><b>System</b></td><td>GPU-accelerated 5G NR Integrated Sensing and Communication (ISAC) for low-altitude drone detection</td></tr>
-<tr><td><b>Issue</b></td><td>2.0, 3 December 2026</td></tr>
+<tr><td><b>Issue</b></td><td>2.1, 6 December 2026</td></tr>
 <tr><td><b>Status</b></td><td>Research prototype. Validated in simulation; the measured-data path is implemented and unit tested</td></tr>
 <tr><td><b>Author</b></td><td>Ramy Reda (Master's research, Electrical Engineering, Electrical Communications)</td></tr>
 <tr><td><b>Companion documents</b></td><td><a href="LLD.md">LLD</a> · <a href="REQUIREMENTS.md">Requirements</a> · <a href="ROADMAP.md">Roadmap</a> · <a href="AUDIT.md">Audit</a> · <a href="LIMITATIONS.md">Limitations</a> · <a href="GPU_SETUP.md">GPU setup</a></td></tr>
@@ -16,6 +16,7 @@
 | 1.0 | Nov 2026 | First release: TS 23.137 mapping, deployment view, data flow |
 | 1.1 | Dec 2026 | Results refreshed after the functional audit |
 | 2.0 | Dec 2026 | Document control, requirement identifiers, interface catalogue. New uplink SRS sensing mode. Interoperability with NVIDIA Aerial (E3 replay traces, aerial-isac-sdk metrics). Restyled diagrams |
+| 2.1 | Dec 2026 | Doppler unfolding and full range window (v0.4.0). Joint multistatic association closes risk R4 (v0.5.0) |
 
 ---
 
@@ -88,7 +89,7 @@ Every link is labelled with its LLD identifier (L1 to L12) and its interface or 
 |---|---|---|---|
 | SenE (gNB) | Receive configuration, generate and collect measurements, report to SenF-P | gNB, sensing RU and edge GPU. Reports detections and micro-Doppler features | `senf.SensingEntity` |
 | SenF-C | Authorize requests, select gNBs, configure sensing | Coverage-based gNB selection, illuminator choice, link set, beam sweep and dwells | `senf.SenFC` |
-| SenF-P | Collect reports, generate results | Gauss-Newton multistatic fusion, 3D Kalman/GNN tracking, random-forest classification | `senf.SenFP` |
+| SenF-P | Collect reports, generate results | Joint multistatic association and Gauss-Newton fusion, 3D Kalman/GNN tracking (JPDA, GM-PHD optional), random-forest classification | `senf.SenFP` |
 | NEF | Expose to untrusted AFs | Area filtering and position coarsening | `senf.NEF` |
 | AF | Consume results | Trusted (direct, SEN3) or untrusted (through NEF, N33) | prototype client |
 
@@ -159,13 +160,13 @@ not a dependency.
 
 ## 10. Performance summary
 
-Simulation results after the functional audit (28 PASS, 1 WARN, 0 FAIL). Details are in [AUDIT.md](AUDIT.md).
+Simulation results after the functional audit (30 PASS, 0 WARN, 0 FAIL). Details are in [AUDIT.md](AUDIT.md).
 
 | Scenario | Coverage / Pd | Accuracy | False rate |
 |---|---|---|---|
-| Three-site architecture run, 8 targets | 90 to 97 % track coverage | median RMSE 0.8 m (0.4 to 10.7 m) | 0.56 tracks per frame |
+| Three-site architecture run, 8 targets | 85 to 98 % track coverage | median RMSE 0.8 m (0.4 to 11.5 m) | 0.59 tracks per frame |
 | Link-level, monostatic | n/a | RMSE 0.2 to 5.4 m | 0.68 tracks per frame |
-| Link-level, multistatic | n/a | RMSE 0.5 to 9.5 m | 0.15 tracks per frame |
+| Link-level, multistatic | n/a | RMSE 0.5 to 9.5 m | 0.04 tracks per frame |
 | Uplink SRS bistatic (synthetic E3 trace, 2x2, chain drift 0.1 Hz) | Pd 1.00 | excess path RMSE 0.39 m, rate RMSE 0.17 m/s | 0 per CPI |
 | Classifier (4 classes / drone vs non-drone) | 95 % / 97 % | n/a | n/a |
 
@@ -180,7 +181,7 @@ captures is the next step of roadmap phase P1.
 | R1 | All headline results are simulated | Credibility | Measured-data path (section 7). Run on the OTA dataset next |
 | R2 | Not yet profiled on a GPU | Real-time claim not proven | CuPy backend ready. `scripts/benchmark.py` on DGX Spark or GH200 ([GPU_SETUP.md](GPU_SETUP.md)) |
 | R3 | Doppler aliasing above 42.8 m/s radial | Fast fixed-wing targets | Mitigated in v0.4.0: unfolding from the intra-CPI range walk (audit C13, C29) |
-| R4 | Closely spaced drones (15 m) | 1.4 false tracks per frame | Joint association (JPDA, GM-PHD via Stone Soup). Roadmap phase P1b |
+| R4 | Closely spaced drones | Ghost positions between drones 17 m apart (1.4 false tracks per frame) | Mitigated in v0.5.0: joint multistatic association, 0 false tracks (audit C24, C30); below 10 m spacing still open |
 | R5 | The dataset's 0.145 m panel spacing is 1.75 wavelengths | Ambiguous SRS angles | Flag the ambiguity. Resolve it with multistatic geometry or the known UE position |
 
 ## 12. Terms and abbreviations

@@ -17,54 +17,54 @@
  "beam_mode": "sweep",
  "fronthaul_iq_width": 12,
  "isolation_db": 95.0,
- "wall_s": 468.11498737335205,
+ "wall_s": 674.8502471446991,
  "frames": 80,
  "targets": {
   "mini_quad_plastic": {
    "coverage": 0.975,
-   "rmse_m": 2.0030973342169127,
+   "rmse_m": 2.003097334216041,
    "class": "multirotor",
    "truth_class": "multirotor"
   },
   "printed_pla_quad": {
    "coverage": 0.75,
-   "rmse_m": 11.96425773941142,
+   "rmse_m": 11.955433031768804,
    "class": "fixed_wing",
    "truth_class": "multirotor"
   },
   "fpv_carbon": {
    "coverage": 0.975,
-   "rmse_m": 0.7083598856615559,
+   "rmse_m": 0.7083598856615803,
    "class": "multirotor",
    "truth_class": "multirotor"
   },
   "fixed_wing_foam": {
    "coverage": 0.975,
-   "rmse_m": 1.160264712485257,
+   "rmse_m": 1.1602647124833823,
    "class": "fixed_wing",
    "truth_class": "fixed_wing"
   },
   "hexa_carbon_heavy": {
    "coverage": 0.95,
-   "rmse_m": 0.4054925501306158,
+   "rmse_m": 0.4054925501306162,
    "class": "multirotor",
    "truth_class": "multirotor"
   },
   "vtol_fiberglass": {
    "coverage": 0.975,
-   "rmse_m": 0.392782289712026,
+   "rmse_m": 0.39278228971202844,
    "class": "fixed_wing",
    "truth_class": "fixed_wing"
   },
   "bird": {
    "coverage": 0.975,
-   "rmse_m": 0.9332235209331579,
+   "rmse_m": 0.9332235209337262,
    "class": "bird",
    "truth_class": "bird"
   },
   "car": {
    "coverage": 0.975,
-   "rmse_m": 0.5825844701885889,
+   "rmse_m": 0.5825844701885936,
    "class": "vehicle",
    "truth_class": "vehicle"
   }
@@ -74,10 +74,10 @@
   "reports_kbit_per_s": {
    "SensingServiceRequest": 0.212,
    "SensingOperationConfig": 0.284,
-   "SensingDataReport": 533.829,
+   "SensingDataReport": 563.362,
    "SensingResult": 142.01,
-   "DwellRequest": 20.343,
-   "DwellReport": 38.026
+   "DwellRequest": 20.328,
+   "DwellReport": 38.032
   },
   "raw_iq_if_centralized_Gbit_per_s": 7.757568,
   "message_counts": {
