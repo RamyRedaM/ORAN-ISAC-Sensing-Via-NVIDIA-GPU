@@ -83,23 +83,47 @@ is listed wherever it exists; RU and switch firmware comes from the hardware ven
 ## Contents
 
 0. [See it in action](#see-it-in-action) · [Software downloads per network element](#software-downloads-per-network-element)
-1. [Why this matters](#why-this-matters)
-2. [What the simulator does](#what-the-simulator-does)
-3. [Key results](#key-results)
-4. [System architecture](#system-architecture)
-5. [Measured-data path: NVIDIA Aerial E3 traces and uplink SRS sensing](#measured-data-path-nvidia-aerial-e3-traces-and-uplink-srs-sensing)
-6. [Running on NVIDIA GPUs](#running-on-nvidia-gpus)
-7. [Hardware, software and standards](#hardware-software-and-standards)
-8. [Band roadmap: n41, n77, n78, FR3 cmWave, FR2 mmWave](#band-roadmap)
-9. [Quick start](#quick-start)
-10. [Repository layout](#repository-layout)
-11. [Validation status and limitations](#validation-status-and-limitations)
-12. [Roadmap and sponsorship opportunities](#roadmap-and-sponsorship-opportunities)
-13. [Research context](#research-context)
-14. [Citation and license](#citation-and-license)
-15. [References](#references)
+1. [What's new](#whats-new)
+2. [Why this matters](#why-this-matters)
+3. [What the simulator does](#what-the-simulator-does)
+4. [Key results](#key-results)
+5. [System architecture](#system-architecture)
+6. [Measured-data path: NVIDIA Aerial E3 traces and uplink SRS sensing](#measured-data-path-nvidia-aerial-e3-traces-and-uplink-srs-sensing)
+7. [Running on NVIDIA GPUs](#running-on-nvidia-gpus)
+8. [Hardware, software and standards](#hardware-software-and-standards)
+9. [Band roadmap: n41, n77, n78, FR3 cmWave, FR2 mmWave](#band-roadmap)
+10. [Quick start](#quick-start)
+11. [Repository layout](#repository-layout)
+12. [Validation status and limitations](#validation-status-and-limitations)
+13. [Roadmap and sponsorship opportunities](#roadmap-and-sponsorship-opportunities)
+14. [Research context](#research-context)
+15. [Citation and license](#citation-and-license)
+16. [References](#references)
 
 ---
+
+## What's new
+
+Each release is checked by the functional audit (`scripts/audit.py`) against ground truth. Every figure below
+is from simulation on CPU.
+
+| Release | Improvement | Effect |
+|---|---|---|
+| **v0.5.0** (Dec 2026) | **Joint multistatic association.** Every pairing of detections across links is scored on path length and angle; the best set that uses each detection once is kept (`localize.fuse`) | Three drones 17 m apart: false tracks **1.4 to 0** per frame (audit C24). Link-level demo, multistatic: **0.15 to 0.04** false tracks per frame |
+| | **Tracker benchmark** with the open-source Stone Soup framework: built-in GNN vs JPDA vs GM-PHD, each with old and new association (`scripts/tracker_benchmark.py`, [figure](#key-results)) | Shows the association, not the tracker, was the limit: with the new association all three trackers reach 0 false tracks and 93 to 97 % tracked at the 3 m SDK gate |
+| | Doppler-free point groups on all links dropped as clutter (swaying trees) | Removes a persistent static ghost in dense scenes |
+| **v0.4.0** (Dec 2026) | **Doppler unfolding** from the range walk inside each 64 ms CPI (`processing.unfold_doppler`) | Fast targets get the right speed: 55 m/s radial reported as 55.8 m/s (was 29.9). Verified from -80 to +80 m/s with no wrong corrections (C13, C29) |
+| | **Full unambiguous range window** processed by default | Monostatic coverage **2.0 to 2.5 km** (5 km bistatic path); a 2.2 km target is now detected (C23) |
+| | **Roadmap phase P1b**: eight standards and ecosystem items with measurable exit gates ([ROADMAP.md](docs/ROADMAP.md)) | 3GPP Rel-19 channel model, open baselines, NeuralMTI comparison, O-RAN dApp, height from uplink, tracker upgrade (done in v0.5.0), digital twin, public micro-Doppler data |
+| **v0.3.0** (Dec 2026) | **NVIDIA Aerial interoperability**: reader and writer for the E3 replay trace format of the `aerial-isac-srs-iq` OTA dataset, `network.json` / `targets.json` loaders | The system can run on NVIDIA's measured data with the same input format |
+| | **Uplink SRS bistatic sensing** (mode M3): Doppler band stop, static spatial null, per-receive-chain direct-path alignment | Synthetic trace with receive-chain phase drift: false alarms **6.2 to 0** per CPI, Pd 1.00 (C27) |
+| | **KPIs aligned with the aerial-isac-sdk** (3 m gate, false tracks per frame, GOSPA) | Results here and NVIDIA's can be compared directly |
+| | HLD / LLD issue 2.0 and redrawn schematics: every link with its ID, interface and protocol, automatic light and dark versions | Interface catalogue L1 to L12 |
+| **v0.2.x** (Dec 2026) | **Functional audit** of every module and script, 5 fixes (empty-scene crash, DoA quantisation, bistatic sync window, clutter leaks, cross-link consistency gate) | Audit before fixes: 17 pass, 5 fail. Now **30 pass, 0 warnings, 0 failures** |
+
+**Open items:** in the full three-site run the fast printed PLA quad is tracked 85 % of the time (90 % before
+v0.5.0), and the GPU path has not yet run on NVIDIA hardware. Details are in [AUDIT.md](docs/AUDIT.md) and
+[LIMITATIONS.md](docs/LIMITATIONS.md).
 
 ## Why this matters
 
