@@ -40,6 +40,10 @@ class ProcParams:
     min_path_m: float = 30.0
     clutter_band_hz: float = 0.0    # >0: remove a +/- band around zero Doppler instead of the mean only
                                     # (aerial-isac-sdk measured-data setting is 0.78 Hz)
+    unfold_doppler: bool = True     # resolve Doppler aliasing from the intra-CPI range walk
+    unfold_min_snr_db: float = 15.0
+    unfold_margin: float = 0.6      # unfold only if coarse and fine path rates differ by > 0.6 interval
+    unfold_window_bins: int = 6
 
 
 @dataclass
@@ -153,7 +157,8 @@ def periodogram(H, cfg: NRConfig, link: Link, state: LinkState, pp: ProcParams |
     Pb = (xp.abs(Xb) ** 2).reshape(arr.n, M, R)
     P = Pb.max(axis=0)
     P[:, :r_min] = 0
-    s1.update(Xd=Xd, Pb=Pb, P=P, zs=zs, Zs=Zs, P_noise_ref=xp.median(P), r_min=r_min, A=A, M=M, K=K, R=R)
+    s1.update(Xd=Xd, Xr=Xr, wm=wm, Pb=Pb, P=P, zs=zs, Zs=Zs, P_noise_ref=xp.median(P), r_min=r_min, A=A, M=M, K=K,
+              R=R)
     return s1
 
 
@@ -214,8 +219,12 @@ def spatial_detect(s1: dict, cfg: NRConfig, link: Link, state: LinkState, pp: Pr
         fd = (df - D0) / (M * cfg.pri)
         if abs(d - D0) <= pp.notch_bins + 1:
             fd = np.nan   # leakage of a slow body line next to the MTI notch
-        out["detections"].append(_meas(cfg, link, "point", rf * cfg.path_bin, fd, u,
-                                       P_c[d, r], mu_c[d, r], snap, A, K, M))
+        k_alias = 0
+        if pp.unfold_doppler and np.isfinite(fd):
+            fd, k_alias = unfold_doppler(s1, snap, r, fd, cfg, pp, 10 * np.log10(P_c[d, r] / max(mu_c[d, r], 1e-30)))
+        m = _meas(cfg, link, "point", rf * cfg.path_bin, fd, u, P_c[d, r], mu_c[d, r], snap, A, K, M)
+        m["doppler_fold"] = k_alias
+        out["detections"].append(m)
 
     # ---- (b) rotor stripe detector (multirotor micro-Doppler, incl. hover)
     fbin = int(np.ceil(pp.stripe_fmin_hz * M * cfg.pri))
@@ -287,6 +296,50 @@ def spatial_detect(s1: dict, cfg: NRConfig, link: Link, state: LinkState, pp: Pr
         out["stripe"] = S_c
         out["noise_ref"] = float(B.to_cpu(P_noise_ref))
     return out
+
+
+def unfold_doppler(s1, snap, r, fd, cfg: NRConfig, pp, snr_db):
+    """Resolve Doppler aliasing from the range walk inside one CPI.
+
+    The slow-time Doppler is ambiguous by 1/PRI (path rate ambiguous by lambda/PRI,
+    about 171 m/s at n78 with a 0.5 ms PRI). A fast target, however, also moves in
+    range during the CPI: 110 m/s of path rate is 3.5 m in 32 ms, more than a range
+    bin. The target is beamformed with its own snapshot, Doppler-compensated with the
+    (aliased) estimate, integrated over the first and the second half of the CPI, and
+    its range is refined in each half. The range walk gives a coarse, unambiguous path
+    rate; the ambiguity number k is the one that brings the fine (aliased) estimate
+    closest to it. k is applied only when the coarse estimate clearly disagrees and the
+    SNR supports it, so slow targets are never changed.
+    Returns ``(fd, k)``.
+    """
+    xp = B.xp()
+    if snr_db < pp.unfold_min_snr_db:
+        return fd, 0
+    Xr, wm = s1["Xr"], B.to_cpu(s1["wm"])
+    M, R = s1["M"], s1["R"]
+    half = pp.unfold_window_bins
+    lo, hi = max(r - half, 0), min(r + half + 1, R)
+    w = xp.asarray(np.conj(snap) / max(np.linalg.norm(snap), 1e-30))
+    y = B.to_cpu(xp.einsum("a,amr->mr", w, Xr[:, :, lo:hi]))           # (M, window)
+    m = np.arange(M)
+    y = y * np.exp(-2j * np.pi * fd * m * cfg.pri)[:, None]
+    h = M // 2
+    p1 = np.abs(y[:h].sum(axis=0)) ** 2
+    p2 = np.abs(y[h:].sum(axis=0)) ** 2
+
+    def peak(p):
+        i = int(np.argmax(p))
+        return i + (_parabolic(p[i - 1:i + 2]) if 0 < i < len(p) - 1 else 0.0)
+    t1 = np.sum(m[:h] * wm[:h]) / np.sum(wm[:h]) * cfg.pri
+    t2 = np.sum(m[h:] * wm[h:]) / np.sum(wm[h:]) * cfg.pri
+    v_coarse = (peak(p2) - peak(p1)) * cfg.path_bin / (t2 - t1)
+    lam = cfg.wavelength
+    interval = lam / cfg.pri
+    v_alias = -lam * fd
+    k = int(np.round((v_coarse - v_alias) / interval))
+    if k == 0 or abs(v_coarse - v_alias) < pp.unfold_margin * interval:
+        return fd, 0
+    return fd - k / cfg.pri, k
 
 
 def _parabolic(y):

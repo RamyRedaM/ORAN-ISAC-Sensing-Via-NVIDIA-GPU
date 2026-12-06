@@ -17,6 +17,25 @@
 | B3 FR2 mmWave | M12 to M18 | n257 / n258 short-range layer, more occasions per slot | 0.4 m resolution, hover detection in urban canyons |
 | P5 Operator pilot | M12 to M18 | 3+ sites, exposure to a C-UAS / public-safety application | false-track rate agreed with the customer |
 
+### Phase P1b: standards and ecosystem alignment (added December 2026)
+
+Runs alongside P1 and P2. Each item comes from a review of related open-source work and recent publications, and
+each has a measurable exit gate so results stay comparable with other groups.
+
+| ID | Work item | Why | Exit gate |
+|---|---|---|---|
+| A1 | 3GPP Release 19 ISAC channel model (TR 38.901 target channel + background channel, UAV RCS, UMa-AV) as a channel option | Results comparable with 3GPP calibration and with published simulators | Single-link statistics match the TR 38.901 ISAC calibration within tolerance |
+| A2 | Benchmark against open baselines: NIST 5GNRad (gNB monostatic UAV sensing) and OpenISAC (real-time OFDM-ISAC on SDR) | Independent reference for missed detection and position error | Same scenario, same KPIs, differences explained |
+| A3 | Run the uplink SRS chain on the `nvidia/aerial-isac-srs-iq` OTA runs and compare with the SDK, including NeuralMTI from ISAC SDK 1.1 | First measured-data result; classical vs learned clutter suppression | KPIs reported with the SDK definitions (3 m gate) |
+| A4 | Package Stage 1 + Stage 2 as an O-RAN dApp on the E3 interface (NVIDIA dApp framework or the OAI dApp framework) | Native Open RAN deployment path, next to the fronthaul tap | Detections delivered through E3 from a replayed trace |
+| A5 | Several SRS illuminators (multi-UE) and a 2 x 4 planar gNB array in uplink mode | One bistatic pair cannot observe elevation | Height error under 3 m on synthetic and measured traces |
+| A6 | Multi-target tracker upgrade: JPDA and GM-PHD through the open-source Stone Soup framework, GOSPA scoring | Closes audit warning C24 (drones 15 m apart) | Under 0.5 false tracks per frame in C24 |
+| A7 | Ray-traced digital twin of a site (Sionna RT, NVIDIA Aerial Omniverse Digital Twin) instead of synthetic clutter | Realistic multipath and clutter Doppler | Clutter statistics match a measured site |
+| A8 | Classifier validation on public micro-Doppler data (DIAT-µSAT, MMAUD) before flight data | Tests the feature set on real radar returns | Drone vs non-drone above 90 % on held-out real data |
+
+**Done in v0.4.0:** Doppler ambiguity resolution from the intra-CPI range walk (audit C13, C29) and processing of
+the full comb-2 unambiguous range, 2.5 km monostatic (audit C23).
+
 ## 2. Band roadmap: not only centimetre-wave
 
 The same software runs on every 5G NR band: only `NRConfig` (carrier, bandwidth, SCS, slot) and the
@@ -59,7 +78,7 @@ multi-band case is an extension of link selection, not a new architecture.
 ## 3. Engineering backlog
 
 * GPU: batched cuFFT across links, CUDA Graphs, fused kernels, CUDA streams, DOCA GPUNetIO ingest.
-* Detection: track-before-detect for very small RCS, Doppler-ambiguity resolution with staggered occasions.
+* Detection: track-before-detect for very small RCS; staggered sensing occasions as a second Doppler-unfolding method for weak fast targets.
 * Classification: CNN on spectrograms, trained on flight data; open-set "unknown drone" class.
 * Calibration: fit clutter and RCS models on recorded data; Sionna RT digital twin of each site.
 * Robustness: interference from neighbour cells, multipath, rain clutter at FR2.

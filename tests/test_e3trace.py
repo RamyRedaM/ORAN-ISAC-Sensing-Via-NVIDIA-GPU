@@ -82,3 +82,11 @@ def test_load_network(tmp_path):
     p.write_text(json.dumps(net))
     links, nr = e3trace.load_network(p)
     assert links[0].n_cols == 2 and abs(links[0].baseline_m - 10.0045) < 1e-3 and nr["slot_rate_hz"] == 400.0
+
+
+
+def test_range_window_covers_unambiguous_path():
+    from droneisac.config import NRConfig
+    cfg = NRConfig()
+    assert abs(cfg.max_path_kept_m - 299792458.0 / cfg.delta_f) < cfg.path_bin   # 5 km path, 2.5 km monostatic
+    assert NRConfig(max_path_m=4000.0).max_path_kept_m < 4010.0

@@ -147,7 +147,7 @@ All figures are from simulation on CPU (see [limitations](#validation-status-and
 | Fronthaul bits needed | **12-bit BFP**: 9-bit gives 441 false detections per CPI on a bistatic link with a steered beam, 12-bit gives 4 |
 | Steered sensing beams + track dwells vs one wide beam | similar after the audit fixes (**0.60 vs 0.56** false tracks per frame); kept as an option |
 | Uplink SRS bistatic, synthetic E3 trace with receive-chain phase drift | **Pd 1.00, 0 false alarms per CPI**, excess-path RMSE 0.39 m |
-| Functional audit (`scripts/audit.py`, 28 checks) | **25 pass, 3 warnings, 0 failures** after fixing 4 bugs ([AUDIT.md](docs/AUDIT.md)) |
+| Functional audit (`scripts/audit.py`, 29 checks) | **28 pass, 1 warning, 0 failures** after fixing 6 issues ([AUDIT.md](docs/AUDIT.md)) |
 
 <table>
 <tr>
@@ -206,7 +206,7 @@ Full documents:
 * **[ROADMAP.md](docs/ROADMAP.md)**: phases, multi-band plan, engineering backlog
 * **[LIMITATIONS.md](docs/LIMITATIONS.md)**: what is not yet proven, and why results are from the CPU
 * **[GPU_SETUP.md](docs/GPU_SETUP.md)**: driver, CUDA and CuPy requirements, install and verification on NVIDIA GPUs
-* **[AUDIT.md](docs/AUDIT.md)**: functional audit of every module (28 checks), bugs found and fixed, open issues
+* **[AUDIT.md](docs/AUDIT.md)**: functional audit of every module (29 checks), bugs found and fixed, open issues
 
 ## Measured-data path: NVIDIA Aerial E3 traces and uplink SRS sensing
 
@@ -374,7 +374,7 @@ python scripts/rcs_and_range.py --out out/                     # RCS budget and 
 python scripts/run_demo.py --out out/                          # link-level demo and plots
 python scripts/benchmark.py                                    # per-CPI timing on the active device
 python scripts/srs_trace_pipeline.py                           # uplink SRS sensing on an E3 replay trace
-python scripts/audit.py                                        # 28 ground-truth checks: PASS / WARN / FAIL
+python scripts/audit.py                                        # 29 ground-truth checks: PASS / WARN / FAIL
 pytest -q
 ```
 
@@ -440,6 +440,7 @@ Eighteen months to an operator pilot ([ROADMAP.md](docs/ROADMAP.md)). Work packa
 | WP4 Drone flight campaign | Labelled multi-band dataset incl. plastic and foam drones | Drones, flight permits, test range |
 | WP5 Multi-band extension | n41, n77, FR3 cmWave and FR2 mmWave results | Band-specific RUs or channel sounders |
 | WP6 Operator pilot | End-to-end pilot with exposure to a C-UAS application | Sites, spectrum, operations |
+| WP7 Standards and ecosystem alignment | 3GPP Release 19 ISAC channel model, benchmarks against open ISAC baselines, O-RAN dApp packaging, NeuralMTI comparison | Joint research, GPU time, testbed access |
 
 Sponsors can shape priorities, get early access to results and datasets, and co-author publications.
 
@@ -540,3 +541,14 @@ official 3GPP, O-RAN, ITU-T, IEEE and ETSI pages; versions are those current whe
 49. NVIDIA, *E3 agent standalone: trace format* (`cuPHY-CP/e3agent-standalone/docs/trace_format.md`, `include/replay_format.hpp`), Aerial CUDA-Accelerated RAN, Apache-2.0. <https://github.com/NVIDIA/aerial-cuda-accelerated-ran>
 50. NVIDIA, *dApp Framework*, Aerial CUDA-Accelerated RAN documentation. <https://docs.nvidia.com/aerial/cuda-accelerated-ran/latest/dapp_framework/index.html>
 51. Á. F. García-Fernández, M. Rahmathullah and L. Svensson, "Generalized optimal sub-pattern assignment metric," *Proc. 20th Int. Conf. Information Fusion (FUSION)*, 2017. arXiv:1601.05585. <https://arxiv.org/abs/1601.05585>
+
+### Related open work used for roadmap phase P1b
+
+52. Y. Liu *et al.*, "A Comprehensive Survey of 3GPP Release 19 ISAC Channel Modeling: From Empirical Features to Unified Methodology and Standardized Simulator," arXiv:2512.03506, 2025. <https://arxiv.org/abs/2512.03506>
+53. 5GNRad: NR gNB monostatic sensing for the UAV use case on the Release 19 channel model (NIST and partners), arXiv:2604.02205, 2026. <https://arxiv.org/abs/2604.02205>
+54. Z. Zhou, C. Zhang, X. Xu and Y. Zeng, "OpenISAC: An Open-Source Real-Time Experimentation Platform for OFDM-ISAC," arXiv:2601.03535, 2026. <https://github.com/zhouzhiwen2000/OpenISAC>
+55. "dApps: Enabling Real-Time AI-Based Open RAN Control," arXiv:2501.16502 (OAI-based dApp framework). <https://github.com/wineslab/dApp-framework>
+56. "5G ISAC-Based UAV Detection and 3-D Tracking Using Uplink Sounding Reference Signals on an End-to-End O-RAN Simulation Testbed," arXiv:2608.05826, 2026. <https://arxiv.org/abs/2608.05826>
+57. Stone Soup: open-source framework for tracking and state estimation (ISIF). <https://stonesoup.readthedocs.io>
+58. NVIDIA, Aerial Sense and ISAC SDK 1.1 (NeuralMTI, sample dApps), NVIDIA Technical Blog, 2026. <https://developer.nvidia.com/blog/?p=125809>
+59. H. C. Kumawat *et al.*, "DIAT-μSAT: Small Aerial Targets' Micro-Doppler Signatures and Their Classification Using CNN," IEEE GRSL, vol. 19, 2022 (dataset on IEEE DataPort).

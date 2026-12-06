@@ -25,7 +25,7 @@ class NRConfig:
     pri: float = 0.5e-3         # one occasion per slot (30 kHz SCS)
     burst_len: int = 2048       # consecutive symbols for micro-Doppler (73 ms)
     n_fft_range: int = 2048
-    max_path_m: float = 4000.0  # bistatic path length kept after range FFT
+    max_path_m: float | None = None  # path length kept after the range FFT; None = full unambiguous path (c / delta_f)
     noise_figure_db: float = 5.0
     temp_k: float = 290.0
 
@@ -60,7 +60,14 @@ class NRConfig:
 
     @property
     def n_range_keep(self) -> int:
+        if self.max_path_m is None:
+            return self.n_fft_range
         return min(self.n_fft_range, int(np.ceil(self.max_path_m / self.path_bin)))
+
+    @property
+    def max_path_kept_m(self) -> float:
+        """Longest bistatic path processed (monostatic range is half of it)."""
+        return self.n_range_keep * self.path_bin
 
     @property
     def doppler_axis(self) -> np.ndarray:

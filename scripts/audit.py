@@ -207,7 +207,7 @@ def _():
         H, _ = simulate_cpi(CFG, lk, [], empty_clutter(), k * 0.1, rng)
         n += len(process_cpi(H, CFG, lk, LinkState())["detections"])
     rate = n / 4
-    return ("PASS" if rate <= 1 else "FAIL"), f"{rate:.2f} false detections per CPI (128 x 1640 cells x 32 beams)"
+    return ("PASS" if rate <= 1 else "FAIL"), f"{rate:.2f} false detections per CPI (128 x {CFG.n_range_keep} cells x 32 beams)"
 
 
 @check("C11 false alarms, demo clutter, no targets (mono + bistatic)")
@@ -246,7 +246,7 @@ def _():
     return ("PASS" if len(found) >= 3 else "FAIL"), f"detected in {len(found)}/4 hover CPIs, detector: {sorted(set(found))}"
 
 
-@check("C13 Doppler aliasing above the unambiguous speed")
+@check("C13 Doppler ambiguity above the unambiguous speed")
 def _():
     rng = np.random.default_rng(8)
     B.seed(8)
@@ -258,8 +258,9 @@ def _():
     if d is None:
         return "FAIL", "not detected"
     aliased = abs(d["path_rate"] - truth[0]["path_rate"]) > 5
-    return ("WARN" if aliased else "PASS"), (f"true radial 55 m/s, reported {d['path_rate'] / 2:.1f} m/s "
-                                             f"({'aliased: no ambiguity resolution' if aliased else 'ok'})")
+    return ("WARN" if aliased else "PASS"), (f"true radial 55 m/s (unambiguous limit {CFG.wavelength / 4 / CFG.pri:.1f} m/s), "
+                                             f"reported {d['path_rate'] / 2:.1f} m/s, fold k={d.get('doppler_fold', 0)} "
+                                             f"({'aliased' if aliased else 'resolved from the intra-CPI range walk'})")
 
 
 @check("C14 per-link merge keeps separate angles, merges same cell")
@@ -386,7 +387,7 @@ def _():
     return ("PASS" if res[0] == res[1] else "FAIL"), f"run 1 {res[0][:4]}, run 2 {res[1][:4]}"
 
 
-@check("C23 target beyond the processed range window (2.2 km)")
+@check("C23 target at 2.2 km, inside the full unambiguous range window")
 def _():
     rng = np.random.default_rng(12)
     B.seed(12)
@@ -395,8 +396,8 @@ def _():
     H, truth = simulate_cpi(CFG, Link(A, A), [tg], empty_clutter(), 0, rng)
     out = process_cpi(H, CFG, Link(A, A), LinkState())
     ghosts = [d for d in out["detections"] if np.degrees(np.arccos(np.clip(d["u"] @ truth[0]["u"], -1, 1))) < 5]
-    return ("WARN" if not ghosts else "PASS"), (f"{len(ghosts)} detections; targets past {CFG.max_path_m / 2:.0f} m "
-                                                "are outside the processed window (configurable)")
+    return ("WARN" if not ghosts else "PASS"), (f"{len(ghosts)} detection(s) at 2.2 km; processed monostatic window "
+                                                f"{CFG.max_path_kept_m / 2:.0f} m (full comb-2 unambiguous range)")
 
 
 @check("C24 three drones 15 m apart (resolution and association)")
@@ -425,6 +426,26 @@ def _():
     ok = r["track_coverage_multi"] >= 0.6
     return ("PASS" if ok else "FAIL"), (f"coverage multistatic {r['track_coverage_multi']:.2f}, mono {r['track_coverage_mono']:.2f}, "
                                         f"RMSE multi {r['rmse_m_multi']}")
+
+
+@check("C29 Doppler unfolding over speed (no false unfolding of slow targets)")
+def _():
+    errs, bad = [], 0
+    for k, vr in enumerate([-80, -60, -45, -20, -5, 5, 20, 45, 60, 80]):
+        rng = np.random.default_rng(100 + k)
+        B.seed(100 + k)
+        u = _unit(np.array([300, 250, 60.0]) - A.pos)
+        tg = point_target((300, 250, 60), vr * u, rcs=0.5)
+        H, truth = simulate_cpi(CFG, Link(A, A), [tg], empty_clutter(), 0, rng)
+        d = best_det(process_cpi(H, CFG, Link(A, A), LinkState()), truth[0])
+        if d is None:
+            bad += 1
+            continue
+        e = abs(d["path_rate"] - truth[0]["path_rate"]) / 2
+        errs.append(e)
+        bad += e > 2.0
+    return ("PASS" if bad == 0 else "FAIL"), (f"radial speeds -80..+80 m/s: {len(errs)}/10 detected, "
+                                              f"max error {max(errs):.2f} m/s, wrong {bad}")
 
 
 @check("C26 E3 replay trace round trip (NVIDIA Aerial format, dataset blob size)")

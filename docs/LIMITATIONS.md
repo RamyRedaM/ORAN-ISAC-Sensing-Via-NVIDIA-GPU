@@ -56,9 +56,10 @@ hardware.
   will be lower on real data. The fast PLA quad is still classified as fixed wing.
 * **Tracker:** constant-velocity Kalman filter with global nearest neighbour; no IMM or track-before-detect yet.
   Drones flying about 15 m apart can produce duplicate tracks (audit check C24).
-* **Doppler ambiguity:** targets faster than the unambiguous radial speed (42.8 m/s at n78 with one occasion per
-  slot) are reported with an aliased speed (audit check C13).
-* **Range window:** only the first 2 km (monostatic) are processed by default (`NRConfig.max_path_m`).
+* **Doppler ambiguity:** resolved from the range walk inside each CPI (audit C13, C29). It needs about 15 dB SNR;
+  weaker fast targets keep an aliased speed until the tracker confirms them.
+* **Range window:** the full comb-2 unambiguous range is processed (2.5 km monostatic, 5 km bistatic path).
+  Longer ranges need a denser sensing comb or a second waveform.
 * **Detection thresholds:** CFAR factors are set by analysis, not tuned on recorded clutter.
 * **Beam sweep:** one search pattern and one dwell policy; not optimised.
 

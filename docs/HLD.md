@@ -159,7 +159,7 @@ not a dependency.
 
 ## 10. Performance summary
 
-Simulation results after the functional audit (25 PASS, 3 WARN, 0 FAIL). Details are in [AUDIT.md](AUDIT.md).
+Simulation results after the functional audit (28 PASS, 1 WARN, 0 FAIL). Details are in [AUDIT.md](AUDIT.md).
 
 | Scenario | Coverage / Pd | Accuracy | False rate |
 |---|---|---|---|
@@ -179,8 +179,8 @@ captures is the next step of roadmap phase P1.
 |---|---|---|---|
 | R1 | All headline results are simulated | Credibility | Measured-data path (section 7). Run on the OTA dataset next |
 | R2 | Not yet profiled on a GPU | Real-time claim not proven | CuPy backend ready. `scripts/benchmark.py` on DGX Spark or GH200 ([GPU_SETUP.md](GPU_SETUP.md)) |
-| R3 | Doppler aliasing above 42.8 m/s radial | Fast fixed-wing targets | Staggered PRI, or tracker-aided unfolding |
-| R4 | Closely spaced drones (15 m) | 1.4 false tracks per frame | Joint association (JPDA/PMBM). Planned |
+| R3 | Doppler aliasing above 42.8 m/s radial | Fast fixed-wing targets | Mitigated in v0.4.0: unfolding from the intra-CPI range walk (audit C13, C29) |
+| R4 | Closely spaced drones (15 m) | 1.4 false tracks per frame | Joint association (JPDA, GM-PHD via Stone Soup). Roadmap phase P1b |
 | R5 | The dataset's 0.145 m panel spacing is 1.75 wavelengths | Ambiguous SRS angles | Flag the ambiguity. Resolve it with multistatic geometry or the known UE position |
 
 ## 12. Terms and abbreviations
@@ -215,4 +215,4 @@ captures is the next step of roadmap phase P1.
 | R8 | NVIDIA, aerial-isac-sdk, `examples/ota/README.md` (Apache-2.0), github.com/NVIDIA/aerial-isac-sdk |
 | R9 | D. Villa et al., Programmable and GPU-Accelerated Edge Inference for Real-Time ISAC on NVIDIA ARC-OTA, arXiv:2512.06493 |
 
-The full bibliography (51 entries) is in the [README](../README.md#references).
+The full bibliography (59 entries) is in the [README](../README.md#references).

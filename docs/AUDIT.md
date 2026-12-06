@@ -1,14 +1,14 @@
 # Functional Audit
 
 **Date:** 3 December 2026 · **Backend:** CPU (NumPy); no NVIDIA GPU in the audit environment
-**Reproduce:** `python scripts/audit.py` (28 checks, exit code 1 on any failure) and the script runs below.
+**Reproduce:** `python scripts/audit.py` (29 checks, exit code 1 on any failure) and the script runs below.
 
 Every module was checked against ground truth (known target position, speed, angle, timing offset) and every
 script was run end to end. PASS = works as specified, WARN = works but reaches a documented limit, FAIL = bug.
 
 ## 1. Result after fixes
 
-**25 PASS · 3 WARN · 0 FAIL** (checks C01 to C25 before fixes: 17 PASS · 1 WARN · 5 FAIL; C26 to C28 added in v0.3.0)
+**28 PASS · 1 WARN · 0 FAIL** (checks C01 to C25 before fixes: 17 PASS · 1 WARN · 5 FAIL; C26 to C28 added in v0.3.0; C13 and C23 fixed and C29 added in v0.4.0)
 
 | # | Check | Result | Measured |
 |---|---|---|---|
@@ -24,7 +24,7 @@ script was run end to end. PASS = works as specified, WARN = works but reaches a
 | C10 | CFAR false alarms, noise only | PASS | 0.0 per CPI |
 | C11 | False alarms, clutter, no targets | PASS | 1.3 per CPI monostatic, 0.7 bistatic |
 | C12 | Hover detection after clutter-map warm-up | PASS | 4/4 CPIs (point + static-change detectors) |
-| C13 | Target faster than the unambiguous speed | **WARN** | 55 m/s radial reported as 29.9 m/s: no Doppler ambiguity resolution |
+| C13 | Target faster than the unambiguous speed | PASS | 55 m/s radial reported as 55.8 m/s (fold k = -1 resolved from the intra-CPI range walk); was 29.9 m/s before v0.4.0 |
 | C14 | Per-link merge | PASS | separate angles kept, same cell merged |
 | C15 | Single-link geometry (mono, bistatic, co-sited RU) | PASS | exact |
 | C16 | Multistatic fusion + 3D velocity | PASS | exact on exact input |
@@ -34,9 +34,10 @@ script was run end to end. PASS = works as specified, WARN = works but reaches a
 | C20 | Tx sensing beam | PASS | 18.1 dBi on beam, -36.9 dBi behind the panel |
 | C21 | SenF-C authorization, selection, links; NEF; bus | PASS | all rejection paths correct, 3 links |
 | C22 | Determinism | PASS | identical detections with the same seeds |
-| C23 | Target beyond the processed window (2.2 km) | **WARN** | not detected: window ends at 2 km (configurable `max_path_m`) |
+| C23 | Target at 2.2 km | PASS | detected: the window now covers the full comb-2 unambiguous range (2.5 km monostatic); was 2 km before v0.4.0 |
 | C24 | Three drones 15 m apart | **WARN** | coverage 0.73 to 0.87, but 1.4 false tracks per frame (2.3 before the fix) |
 | C25 | Hovering plastic quad, multistatic end to end | PASS | coverage 0.87, RMSE 2.0 m |
+| C29 | Doppler unfolding from -80 to +80 m/s radial | PASS | 10/10 detected, max speed error 1.13 m/s, no slow target unfolded by mistake |
 | C26 | E3 replay trace round trip (NVIDIA Aerial format) | PASS | IQ blob 314,496 B as in the dataset, fp16 error 2e-4 |
 | C27 | Uplink SRS bistatic detection with receive-chain phase drift | PASS | common-phase alignment 6.2 false alarms per CPI; per-chain alignment Pd 1.00, 0 false, range RMSE 0.44 m |
 | C28 | SDK-aligned track metrics | PASS | 3 m gate, false per frame and GOSPA match hand-computed values |
@@ -66,14 +67,14 @@ script was run end to end. PASS = works as specified, WARN = works but reaches a
 | 3 | Bistatic sync searched only +/-25 range bins | timing offsets beyond about +/-200 ns were mis-estimated | search window widened to +/-100 bins (about +/-800 ns) |
 | 4 | Lone monostatic clutter leaks next to the zero-Doppler notch became stationary false tracks | about 1 extra false track per frame in dense scenes | in multistatic mode, a single-link point hit with undefined Doppler is dropped unless the hover detectors support it; merged detections now record which detectors supported them |
 | 5 | (hardening) multistatic grouping had no consistency check | wrong cross-link pairings could pass | association gate: a link whose path sum misses the fused position by more than 4 m is removed from the group |
+| 6 | Doppler aliasing above 42.8 m/s radial (C13, v0.4.0) | fast targets reported with a wrong speed | `processing.unfold_doppler`: the target is beamformed, Doppler-compensated and range-refined in each half of the CPI; the range walk gives a coarse unambiguous rate that selects the fold number. Applied only above 15 dB SNR and when the coarse rate clearly disagrees, so slow targets are untouched (C29) |
+| 7 | Range window fixed at 2 km monostatic (C23, v0.4.0) | targets from 2 to 2.5 km never processed | `NRConfig.max_path_m` defaults to the full unambiguous path (c / delta_f, 5 km bistatic). Link-level results unchanged: same RMSE and false-track rates as before |
 
 ## 4. Open issues (not yet fixed)
 
 | Issue | Impact | Suggested fix |
 |---|---|---|
-| No Doppler ambiguity resolution (C13) | targets faster than 42.8 m/s radial (n78, one occasion per slot) report a wrong speed; position is still correct | staggered sensing periodicity, or unfold with the track velocity |
 | Closely spaced targets (C24) | occasional duplicate tracks when drones fly about 15 m apart | joint probabilistic data association (JPDA) or multiple-hypothesis tracking; track merging |
-| Processed range window (C23) | nothing beyond 2 km monostatic is processed | raise `NRConfig.max_path_m` (costs memory and time) |
 | Classifier subtype | fast plastic quads are labelled fixed wing (drone vs non-drone is right) | train on flight data; add a CNN on spectrograms |
 | GPU path not executed | CuPy code reviewed statically but never run | run `scripts/gpu_check.py` on a DGX Spark / GH200 |
 | CPU speed | 0.56 to 0.81 s per link per CPI vs a 64 ms budget | GPU execution, batched cuFFT, CUDA Graphs |
