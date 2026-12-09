@@ -172,7 +172,7 @@ def detect_batch(H, t_center, *, tone_spacing_hz: float, slot_rate_hz: float, wa
     :func:`droneisac.srs_sensing.detect_cpis` gives for each link's CPI.
     """
     from scipy import ndimage as ndi_cpu
-    from .srs_sensing import RdAxes, SrsDetection, azimuth_ambiguous, bartlett_azimuth
+    from .srs_sensing import RdAxes, SrsDetection, azimuth_ambiguous, bartlett_azimuth, bartlett_elevation
     cfg = cfg or SrsDetectionConfig()
     xp = _xp_of(H)
     ex: dict = {}
@@ -193,7 +193,9 @@ def detect_batch(H, t_center, *, tone_spacing_hz: float, slot_rate_hz: float, wa
             if all(abs(excess[j] - excess[jj]) > cfg.group_mps_m[1] or abs(rate[i] - rate[ii]) > cfg.group_mps_m[0]
                    for ii, jj in kept):
                 kept.append((i, j))
-        n_rows, n_cols, dh, yaw = (arrays[b] if arrays else (2, 2, 0.145, 0.0))
+        arr = tuple(arrays[b]) if arrays else (2, 2, 0.145, 0.0)
+        n_rows, n_cols, dh, yaw = arr[:4]
+        dv = arr[4] if len(arr) > 4 else None          # row spacing: elevation only when it is given
         dets = []
         if kept:
             idx_i = np.array([k[0] for k in kept])
@@ -201,8 +203,12 @@ def detect_batch(H, t_center, *, tone_spacing_hz: float, slot_rate_hz: float, wa
             snaps = to_host(ex["cube"][b][:, xp.asarray(idx_i), xp.asarray(idx_j)])     # [A, n]
             for n, (i, j) in enumerate(kept):
                 az = bartlett_azimuth(snaps[:, n], n_rows, n_cols, dh, wavelength_m, yaw) if n_cols > 1 else float("nan")
-                dets.append(SrsDetection(float(t_center), float(excess[j]), float(rate[i]),
-                                         float(10 * np.log10(Pb[i, j] / max(noise_h[b][i, j], 1e-30))), az,
-                                         azimuth_ambiguous(dh, wavelength_m)))
+                det = SrsDetection(float(t_center), float(excess[j]), float(rate[i]),
+                                   float(10 * np.log10(Pb[i, j] / max(noise_h[b][i, j], 1e-30))), az,
+                                   azimuth_ambiguous(dh, wavelength_m))
+                if dv is not None and n_rows > 1:
+                    det.el_sf = bartlett_elevation(snaps[:, n], n_rows, n_cols, dh, dv, wavelength_m)
+                    det.el_ambiguous = azimuth_ambiguous(dv, wavelength_m)
+                dets.append(det)
         out.append(dets)
     return out, P_h, RdAxes(excess_m=excess, rate_mps=rate)

@@ -37,13 +37,17 @@ PANEL_SPACING_M = 0.145
 
 
 def scene_b_network(imsi_base: str = "00101000000000", carrier_hz: float = 3.625e9,
-                    n_slots: int = 2400) -> dict:
-    """``network.json`` of the dataset's Scene B layout: four UEs, one gNB with a 2x2 panel."""
+                    n_slots: int = 2400, n_rows: int = 2, n_cols: int = 2, dh_m: float | None = None,
+                    dv_m: float | None = None) -> dict:
+    """``network.json`` of the dataset's Scene B layout: four UEs, one gNB with a 2x2 panel (or another
+    planar array, Tier 3 feature 11)."""
+    dh_m = PANEL_SPACING_M if dh_m is None else dh_m
+    dv_m = PANEL_SPACING_M if dv_m is None else dv_m
     nodes = [{"name": f"ue_{k}", "imsi": f"{imsi_base}{k}", "pose": {"position": list(p)},
               "array": {"pattern": "hw_dipole"}, "tx_power_dbm": 23.0} for k, p in enumerate(SCENE_B_UES)]
     nodes.append({"name": "bs", "pose": {"position": list(SCENE_B_GNB), "yaw_pitch_roll_deg": [SCENE_B_YAW_DEG, 0, 0]},
-                  "array": {"n_rows": 2, "n_cols": 2, "vertical_spacing_m": PANEL_SPACING_M,
-                            "horizontal_spacing_m": PANEL_SPACING_M, "pattern": "dipole", "polarization": "V"},
+                  "array": {"n_rows": n_rows, "n_cols": n_cols, "vertical_spacing_m": dv_m,
+                            "horizontal_spacing_m": dh_m, "pattern": "dipole", "polarization": "V"},
                   "noise_figure_db": 5.0})
     links = [{"tx": f"ue_{k}", "rx": "bs", "carrier_frequency_ghz": carrier_hz / 1e9, "n_slots": n_slots,
               "srs": {"sym_idx": 8 + k}} for k in range(len(SCENE_B_UES))]
@@ -61,6 +65,8 @@ class SimTarget:
     speed_mps: float
     rcs_db: float = -8.0            # echo relative to the direct path at 1 m x 1 m spreading
     model: str = "point"
+    micro: object = None            # optional droneisac.micro_motion.MicroMotion: moving parts around the body
+    label: str | None = None        # class name for training and scoring (Tier 3 feature 10)
 
     def position(self, t: float) -> np.ndarray:
         w = np.asarray(self.waypoints, float)
@@ -108,6 +114,10 @@ class SyntheticCapture:
     ta_jitter_ns: float = 15.0
     rx_chain_drift_hz: float = 0.1
     seed: int = 11
+    array_rows: int = 2                     # gNB array (Tier 3 feature 11); default: the dataset's 2x2 panel
+    array_cols: int = 2
+    array_dh_m: float | None = None         # None: the dataset's 0.145 m
+    array_dv_m: float | None = None
 
     @property
     def wavelength(self) -> float:
@@ -126,7 +136,9 @@ class SyntheticCapture:
         gnb = np.asarray(SCENE_B_GNB)
         yaw = np.radians(SCENE_B_YAW_DEG)
         right = np.array([-np.sin(yaw), np.cos(yaw), 0.0])
-        el = np.array([[c * PANEL_SPACING_M, r * PANEL_SPACING_M] for r in range(2) for c in range(2)])
+        dh = PANEL_SPACING_M if self.array_dh_m is None else self.array_dh_m
+        dv = PANEL_SPACING_M if self.array_dv_m is None else self.array_dv_m
+        el = np.array([[c * dh, r * dv] for r in range(self.array_rows) for c in range(self.array_cols)])
         A = len(el)
 
         def steer(p):
@@ -163,9 +175,13 @@ class SyntheticCapture:
             for u, ue in enumerate(ues):
                 base = np.linalg.norm(ue - gnb)
                 h = static[u].copy()
-                for p, a in zip(pos, amps):
+                for tg, p, a in zip(self.targets, pos, amps):
                     r1, r2 = np.linalg.norm(p - ue), np.linalg.norm(p - gnb)
                     h += a * base / (r1 * r2) * steer(p)[:, None] * tone_phase(r1 + r2)[None, :]
+                    if tg.micro is not None:
+                        for q, rel in tg.micro.scatterers(p, tg.position(t + 0.01) - p, t):
+                            q1, q2 = np.linalg.norm(q - ue), np.linalg.norm(q - gnb)
+                            h += a * rel * base / (q1 * q2) * steer(q)[:, None] * tone_phase(q1 + q2)[None, :]
                 common = np.exp(1j * (phase[u, s] + 2 * np.pi * cfo[u] * t)) * \
                     np.exp(-2j * np.pi * self.tone_spacing_hz * k * ta[u, s])
                 h = h * common[None, :] * np.exp(1j * chain[:, s])[:, None]
@@ -181,12 +197,15 @@ class SyntheticCapture:
                             n_slots_hint=n_slots, toa_us=[ta[u] * 1e6 for u in range(nU)])
         E.UeMap([E.Attach(0x4601 + u, f"{imsi_base}{u}", t0_ns - 1_000_000_000, None) for u in range(nU)]).write(
             out / E.UE_MAP_NAME)
-        (out / "network.json").write_text(json.dumps(scene_b_network(imsi_base, self.carrier_hz, n_slots), indent=1))
+        (out / "network.json").write_text(json.dumps(scene_b_network(imsi_base, self.carrier_hz, n_slots, self.array_rows,
+                                                                     self.array_cols, dh, dv), indent=1))
         ts = np.unique(np.r_[np.arange(0.0, self.duration_s, 0.25), self.duration_s])
         world = {"scene": "empty", "obstacles": [], "targets": [
             {"name": tg.name, "model": "point", "trajectory": {
                 "time_s": [round(float(t), 4) for t in ts],
-                "position": [[round(float(v), 4) for v in tg.position(t)] for t in ts]}} for tg in self.targets]}
+                "position": [[round(float(v), 4) for v in tg.position(t)] for t in ts]},
+             **({"class": tg.label} if tg.label else {}),
+             **({"micro_motion": tg.micro.model} if tg.micro is not None else {})} for tg in self.targets]}
         (out / "world.json").write_text(json.dumps(world, indent=1))
         return {"trace": out / "srs_iq.trace", "network": out / "network.json", "world": out / "world.json",
                 "ue_map": out / E.UE_MAP_NAME, "n_slots": n_slots}
@@ -219,6 +238,11 @@ class MultiUeConfig:
     surveillance_margin_m: float = 12.0
     merge_m: float = 2.0                    # fused positions closer than this are one target (split link groups)
     max_dets_per_link: int = 8              # strongest detections per link and frame entering the association
+    height_mode: str = "prior"              # "prior": every target at height_m (v0.8.0); "elevation": height
+                                            # solved from the array's elevation, with only a weak prior (v0.11.0)
+    el_sigma_deg: float = 5.0
+    elevation_prior_sigma_m: float = 60.0
+    max_height_m: float = 150.0
 
 
 class MultiUeSrsSensor:
@@ -326,10 +350,63 @@ class MultiUeSrsSensor:
             pts.append(p)
         return pts
 
+    def _use_el(self, d, lk) -> bool:
+        return self.cfg.height_mode == "elevation" and np.isfinite(getattr(d, "el_sf", np.nan)) and lk.n_rows > 1
+
+    def _el_candidates(self, d, lk) -> list:
+        """sin(elevation) values the (grating-ambiguous) row phase allows."""
+        lam = C / lk.carrier_hz
+        step = lam / lk.dv_m
+        return [d.el_sf + n * step for n in range(-3, 4) if abs(d.el_sf + n * step) < 0.99]
+
+    def _dir_candidates(self, d, lk) -> list:
+        """3-D unit vectors from the gNB: every horizontal and vertical grating candidate pair."""
+        lam = C / lk.carrier_hz
+        yaw = np.radians(lk.yaw_deg)
+        bore = np.array([np.cos(yaw), np.sin(yaw), 0.0])
+        right = np.array([-np.sin(yaw), np.cos(yaw), 0.0])
+        up = np.array([0.0, 0.0, 1.0])
+        fhs = [np.sin(np.radians(d.az_deg)) + n * lam / lk.dh_m for n in range(-3, 4)] if np.isfinite(d.az_deg) and lk.n_cols > 1 else list(np.linspace(-0.98, 0.98, 41))
+        out = []
+        for fh in fhs:
+            for fv in self._el_candidates(d, lk):
+                c2 = 1 - fh * fh - fv * fv
+                if abs(fh) < 0.99 and c2 > 0.0004:
+                    out.append(np.sqrt(c2) * bore + fh * right + fv * up)
+        return out
+
+    def _ellipse_points_3d(self, path, lk, us) -> list:
+        """Points on the link's path ellipsoid along 3-D directions ``us`` from the receiver, above ground."""
+        pts = []
+        for u in us:
+            lo, hi = 0.1, path
+            for _ in range(40):
+                r = 0.5 * (lo + hi)
+                p = lk.rx_pos + r * u
+                f = np.linalg.norm(p - lk.tx_pos) + np.linalg.norm(p - lk.rx_pos) - path
+                lo, hi = (r, hi) if f < 0 else (lo, r)
+            if -1.0 <= p[2] <= self.cfg.max_height_m:
+                pts.append(p)
+        return pts
+
+    def _el_residual(self, x, lk, d):
+        """Elevation residual (rad) to the nearest grating candidate, and its gradient."""
+        v = x - lk.rx_pos
+        n = np.linalg.norm(v)
+        el = np.arcsin(np.clip(v[2] / n, -1, 1))
+        cands = [np.arcsin(f) for f in self._el_candidates(d, lk)]
+        e = min((el - c for c in cands), key=abs) if cands else 0.0
+        h = np.hypot(v[0], v[1])
+        g = np.array([-v[2] * v[0] / (n * n * max(h, 1e-9)), -v[2] * v[1] / (n * n * max(h, 1e-9)), h / (n * n)])
+        return e, g
+
     def _solve(self, members, x0):
-        """Gauss-Newton on path sums + height prior; returns position, covariance, cost per member."""
+        """Gauss-Newton on path sums + height prior (or, in elevation mode, elevation residuals and a weak
+        prior); returns position and covariance."""
         cfg = self.cfg
         x = np.array(x0, float)
+        el_mode = cfg.height_mode == "elevation" and any(self._use_el(d, lk) for lk, d in members)
+        sig_el = np.radians(cfg.el_sigma_deg)
         for _ in range(10):
             r, J = [], []
             for lk, d in members:
@@ -337,8 +414,13 @@ class MultiUeSrsSensor:
                 n1, n2 = np.linalg.norm(v1), np.linalg.norm(v2)
                 r.append((n1 + n2 - (lk.baseline_m + d.excess_path_m)) / SIGMA_PATH_M)
                 J.append((v1 / n1 + v2 / n2) / SIGMA_PATH_M)
-            r.append((x[2] - cfg.height_m) / cfg.height_sigma_m)
-            J.append(np.array([0, 0, 1.0]) / cfg.height_sigma_m)
+                if el_mode and self._use_el(d, lk):
+                    e, g = self._el_residual(x, lk, d)
+                    r.append(e / sig_el)
+                    J.append(g / sig_el)
+            hs = cfg.elevation_prior_sigma_m if el_mode else cfg.height_sigma_m
+            r.append((x[2] - cfg.height_m) / hs)
+            J.append(np.array([0, 0, 1.0]) / hs)
             r, J = np.asarray(r), np.asarray(J)
             step = np.linalg.lstsq(J, -r, rcond=None)[0]
             x += step
@@ -357,6 +439,9 @@ class MultiUeSrsSensor:
             v /= max(np.linalg.norm(v), 1e-9)
             ang = min(np.arccos(np.clip(v @ u, -1, 1)) for u in us)
             c += min((ang / SIGMA_AZ) ** 2, 9.0)                # weak, ambiguous: capped at 3 sigma
+        if self._use_el(d, lk):
+            e, _ = self._el_residual(x, lk, d)
+            c += min((e / np.radians(self.cfg.el_sigma_deg)) ** 2, 9.0)
         return float(c)
 
     def _velocity(self, x, members):
@@ -383,8 +468,13 @@ class MultiUeSrsSensor:
                 if not us:
                     yaw = np.radians(lk.yaw_deg)
                     us = [np.array([np.cos(yaw + a), np.sin(yaw + a), 0.0]) for a in np.radians(np.arange(-80, 81, 4))]
-                pts = self._ellipse_points(lk.baseline_m + d.excess_path_m, lk, us, cfg.height_m)
+                if self._use_el(d, lk):
+                    pts = self._ellipse_points_3d(lk.baseline_m + d.excess_path_m, lk, self._dir_candidates(d, lk))
+                    pts = pts or self._ellipse_points(lk.baseline_m + d.excess_path_m, lk, us, cfg.height_m)
+                else:
+                    pts = self._ellipse_points(lk.baseline_m + d.excess_path_m, lk, us, cfg.height_m)
                 dets.append((li, lk, d, pts))
+        gd = (lambda a, b: np.linalg.norm(a - b)) if cfg.height_mode == "elevation" else (lambda a, b: np.linalg.norm((a - b)[:2]))
         n = len(dets)
         # pairwise compatibility: two detections of different links whose candidates come close
         near = np.zeros((n, n), bool)
@@ -392,7 +482,7 @@ class MultiUeSrsSensor:
             for j in range(i + 1, n):
                 if dets[i][0] == dets[j][0]:
                     continue
-                dmin = min(np.linalg.norm((a - b)[:2]) for a in dets[i][3] for b in dets[j][3])
+                dmin = min(gd(a, b) for a in dets[i][3] for b in dets[j][3])
                 near[i, j] = near[j, i] = dmin < cfg.gate_xy_m
         by_link = {}
         for i, dd in enumerate(dets):
@@ -421,7 +511,7 @@ class MultiUeSrsSensor:
             best = None
             for a in dets[h[0]][3]:
                 for b in dets[h[1]][3]:
-                    dd = np.linalg.norm((a - b)[:2])
+                    dd = gd(a, b)
                     if best is None or dd < best[0]:
                         best = (dd, 0.5 * (a + b))
             x, cov = self._solve(members, best[1])

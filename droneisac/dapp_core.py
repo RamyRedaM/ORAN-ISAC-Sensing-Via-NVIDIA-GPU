@@ -84,9 +84,14 @@ class SrsDappCore:
     def __init__(self, network: str | Path | None = None, *, ue_map: str | Path | None = None,
                  cfg: MultiUeConfig | None = None, slot_rate_hz: float = 400.0, carrier_hz: float = 3.625e9,
                  scs_hz: float = 30e3, max_maps_per_response: int = 8, device: str = "auto",
-                 threaded: bool = False, camera=None):
-        """``camera``: an optional :class:`droneisac.camera_fusion.CameraFusion`; None keeps v0.8.0 output."""
+                 threaded: bool = False, camera=None, classifier=None):
+        """``camera``: an optional :class:`droneisac.camera_fusion.CameraFusion`; ``classifier``: an optional
+        :class:`droneisac.classify_tracks.TrackClassifier`. None keeps the v0.8.0 output."""
         self.camera = camera
+        self.classifier = classifier
+        self._cpi_maps: dict = {}
+        self._track_rows: dict = {}
+        self._track_class: dict = {}
         self.cfg = cfg or MultiUeConfig(detection=SrsDetectionConfig(cpi_slots=128, hop_slots=128))
         self.slot_rate_hz, self.carrier_hz, self.scs_hz = slot_rate_hz, carrier_hz, scs_hz
         self.cpi = int(self.cfg.detection.cpi_slots)
@@ -186,7 +191,10 @@ class SrsDappCore:
             arrays = []
             for ident, *_ in group:
                 lk = self.links_by_id.get(ident)
-                arrays.append((lk.n_rows, lk.n_cols, lk.dh_m, 0.0) if lk else (2, Hb.shape[1] // 2, 0.145, 0.0))
+                arr = (lk.n_rows, lk.n_cols, lk.dh_m, 0.0) if lk else (2, Hb.shape[1] // 2, 0.145, 0.0)
+                if lk is not None and getattr(self.cfg, "height_mode", "prior") == "elevation":
+                    arr = arr + (lk.dv_m,)
+                arrays.append(arr)
             tcs = [float(j[3].mean()) for j in group]
             dets_all, P_all, ax = detect_batch(Hb, tcs[0], tone_spacing_hz=spacing, slot_rate_hz=self.slot_rate_hz,
                                                wavelength_m=lam, cfg=self.cfg.detection, arrays=arrays)
@@ -216,6 +224,8 @@ class SrsDappCore:
                 self.latency_ms.append(meta["latency_ms"])
                 with self._lock:
                     self._results.append((meta, P.astype(np.float32)))
+                if self.classifier is not None:
+                    self._cpi_maps.setdefault(index, []).append((meta, P))
                 if lk is not None:
                     self._pending[index][ident] = (lk, dets, tc)
         self._track(index)
@@ -246,8 +256,37 @@ class SrsDappCore:
         if self.camera is not None and self.camera.mode != "off":
             for rec, tr in zip(tracks, conf):
                 rec["camera"] = tr.camera if tr.camera is not None and tr.camera["t"] == tc else None
+        if self.classifier is not None:
+            self._classify(index, tc, tracks, conf)
         with self._lock:
             self._frames.append({"time_s": tc, "n_live": len(self.tracker.tracks), "tracks": tracks})
+
+    def _classify(self, index, tc, tracks, conf, segment: int = 3):
+        """Per track: features over its last ``segment`` CPIs, class and confidence (votes accumulate)."""
+        from .classify_tracks import segments, track_rows, vector
+        maps = self._cpi_maps.pop(index, [])
+        links = {lk.imsi: lk for lk in self.links_by_id.values()}
+        rows = track_rows([{"time_s": tc, "tracks": tracks}], maps, links, self.cpi / self.slot_rate_hz) if maps else []
+        live = {r["id"] for r in tracks}
+        for r in rows:
+            self._track_rows.setdefault(r["track"], []).append(r)
+            self._track_rows[r["track"]] = self._track_rows[r["track"]][-segment:]
+        for tid in list(self._track_rows):
+            if tid not in live:
+                self._track_rows.pop(tid, None)
+        by_id = {tr.tid: tr for tr in conf}
+        for rec in tracks:
+            rs = self._track_rows.get(rec["id"], [])
+            if len(rs) == segment:
+                seg = segments(rs, segment)[0]
+                label, c = self.classifier.predict(vector(seg["features"]))
+                tr = by_id.get(rec["id"])
+                if tr is not None and label[0] != "unknown":
+                    tr.votes[label[0]] += float(c[0])
+                self._track_class[rec["id"]] = (label[0], float(c[0]))
+            lab = by_id[rec["id"]].label if rec["id"] in by_id else "unknown"
+            rec["class"] = lab
+            rec["class_confidence"] = self._track_class.get(rec["id"], ("unknown", 0.0))[1]
 
     # ------------------------------------------------------------------ output, as isac_srs returns it
     def take_results(self, n: int | None = None) -> list:

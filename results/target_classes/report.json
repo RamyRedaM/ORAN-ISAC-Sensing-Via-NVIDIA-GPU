@@ -1,0 +1,76 @@
+{
+ "source": "synthetic Scene B captures with micro-motion (no measured data in this run)",
+ "height_mode": "elevation",
+ "captures": 40,
+ "duration_s": 4.8,
+ "evaluation": "grouped by capture, 5 folds",
+ "segments": 364,
+ "per_class": {
+  "drone": 67,
+  "pedestrian": 66,
+  "car": 80,
+  "robot": 72,
+  "bird": 79
+ },
+ "accuracy": 0.852,
+ "unknown_share": 0.022,
+ "ground_macro_f1": 0.845,
+ "false_drone_rate": 0.02,
+ "drone_recall": 0.896,
+ "ece": 0.065,
+ "confusion": {
+  "drone": {
+   "drone": 60,
+   "pedestrian": 1,
+   "car": 3,
+   "robot": 0,
+   "bird": 3,
+   "unknown": 0
+  },
+  "pedestrian": {
+   "drone": 0,
+   "pedestrian": 48,
+   "car": 0,
+   "robot": 11,
+   "bird": 4,
+   "unknown": 3
+  },
+  "car": {
+   "drone": 0,
+   "pedestrian": 1,
+   "car": 77,
+   "robot": 0,
+   "bird": 1,
+   "unknown": 1
+  },
+  "robot": {
+   "drone": 4,
+   "pedestrian": 12,
+   "car": 0,
+   "robot": 55,
+   "bird": 0,
+   "unknown": 1
+  },
+  "bird": {
+   "drone": 2,
+   "pedestrian": 4,
+   "car": 0,
+   "robot": 0,
+   "bird": 70,
+   "unknown": 3
+  }
+ },
+ "feature_importance": {
+  "rcs_db": 0.192,
+  "n_lines": 0.175,
+  "off_body_ratio_db": 0.162,
+  "speed": 0.147,
+  "snr_db": 0.118,
+  "doppler_spread": 0.069,
+  "height": 0.061,
+  "accel": 0.031,
+  "speed_std": 0.027,
+  "turn_rate": 0.018,
+  "n_links": 0.001
+ }
+}

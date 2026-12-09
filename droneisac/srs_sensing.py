@@ -64,6 +64,8 @@ class SrsDetection:
     snr_db: float
     az_deg: float = float("nan")
     az_ambiguous: bool = False
+    el_sf: float = float("nan")          # sin(elevation) seen by the array's rows, principal value (v0.11.0)
+    el_ambiguous: bool = False
 
 
 # --------------------------------------------------------------------------- preprocessing
@@ -271,6 +273,25 @@ def bartlett_azimuth(x: np.ndarray, n_rows: int, n_cols: int, dh_m: float, wavel
     a = np.exp(2j * np.pi * dh_m / wavelength_m * col[:, None] * np.sin(az)[None, :])
     p = np.abs(a.conj().T @ x) ** 2
     return float(np.degrees(az[int(np.argmax(p))]) + yaw_deg)
+
+
+def bartlett_elevation(x: np.ndarray, n_rows: int, n_cols: int, dh_m: float, dv_m: float,
+                       wavelength_m: float) -> float:
+    """sin(elevation) of a snapshot ``x [n_rows*n_cols]`` (row-major), by a 2-D Bartlett scan over the
+    horizontal and vertical spatial frequencies in their principal sectors. With row spacing above half a
+    wavelength the value is one of several grating candidates, ``lambda / dv`` apart."""
+    if n_rows < 2:
+        return float("nan")
+    sh = min(1.0, wavelength_m / (2 * dh_m)) if n_cols > 1 else 0.0
+    sv = min(1.0, wavelength_m / (2 * dv_m))
+    fh = np.linspace(-sh, sh, 121) if n_cols > 1 else np.zeros(1)
+    fv = np.linspace(-sv, sv, 241)
+    col = np.tile(np.arange(n_cols), n_rows)
+    row = np.repeat(np.arange(n_rows), n_cols)
+    ph = np.exp(2j * np.pi / wavelength_m * dh_m * col[:, None] * fh[None, :])       # [A, H]
+    pv = np.exp(2j * np.pi / wavelength_m * dv_m * row[:, None] * fv[None, :])       # [A, V]
+    p = np.abs(np.einsum("a,ah,av->hv", x.conj(), ph, pv)) ** 2
+    return float(fv[np.unravel_index(int(np.argmax(p)), p.shape)[1]])
 
 
 def azimuth_ambiguous(dh_m: float, wavelength_m: float) -> bool:

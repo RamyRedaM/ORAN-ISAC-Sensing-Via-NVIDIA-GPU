@@ -38,6 +38,7 @@ RAN_FUNCTION_NVIDIA_KPM = 2
 
 # e3::StreamType bit index -> telemetry identifier (bit + 1)
 STREAM_BIT = {
+    "iq_samples": 0, "n_rx_ant": 7,
     "sfn": 4, "slot": 5, "cell_id": 6, "n_rx_ant_srs": 8, "n_cells": 9, "rnti": 32,
     "srs_iq_samples": 43, "srs_cell_start_sym": 51, "srs_cell_n_srs_sym": 52, "n_srs_ue": 53,
     "srs_wideband_snr": 54, "srs_toa": 57, "srs_ant_ports": 61, "srs_n_syms": 62,
@@ -46,7 +47,8 @@ STREAM_BIT = {
     "srs_sequence_id": 80, "srs_config_idx": 81, "srs_bandwidth_idx": 82,
     "srs_group_seq_hopping": 83,
 }
-SRS_STREAMS = tuple(STREAM_BIT)
+SRS_STREAMS = tuple(k for k in STREAM_BIT if k not in ("iq_samples", "n_rx_ant"))
+FH_STREAMS = ("iq_samples", "n_rx_ant", "cell_id", "timestamp_tai", "sfn", "slot", "n_cells")
 
 
 def telemetry_ids(names=SRS_STREAMS) -> list[int]:
@@ -99,6 +101,7 @@ class SharedMemoryView:
         self.mm = mmap.mmap(self._fd, 0, prot=mmap.PROT_READ)
         h = SHM_HEADER.unpack_from(self.mm, 0)
         (self.version, fh, pusch, hest, *_rest) = h[:4]
+        self.fh_buffer_size, self.num_fh_samples = fh, h[4]
         self.srs_iq_buffer_size = h[9]
         self.srs_iq_base = SHM_HEADER.size + 2 * (fh + pusch + hest)
 
@@ -107,6 +110,16 @@ class SharedMemoryView:
         if a + n_bytes > len(self.mm):
             raise ValueError("SRS IQ row outside the shared memory")
         return np.frombuffer(self.mm, np.int16, n_bytes // 2, a).copy()
+
+    def fh_iq_row(self, half: int, write_index: int) -> np.ndarray:
+        """One fronthaul IQ row (int16, ``num_fh_samples`` values) of the PUSCH path: the raw per-symbol
+        uplink grid that Tier 3 feature 11b reads micro-Doppler from. Its tensor layout is NVIDIA's
+        (``data_representation.md``)."""
+        n = self.num_fh_samples * 2
+        a = SHM_HEADER.size + half * self.fh_buffer_size + write_index * n
+        if a + n > len(self.mm):
+            raise ValueError("FH IQ row outside the shared memory")
+        return np.frombuffer(self.mm, np.int16, self.num_fh_samples, a).copy()
 
     def close(self):
         self.mm.close()
@@ -194,6 +207,24 @@ class E3Client:
                 self.copy_us.append((time.perf_counter() - t_copy) * 1e6)
                 yield SrsSlot(int(pd.get("timestamp_tai", 0)), int(pd.get("sfn", 0)), int(pd.get("slot", 0)),
                               cell, cell.get("ues", []), iq)
+                n += 1
+
+    def fh_slots(self, idle_timeout_s: float = 3.0, max_slots: int | None = None):
+        """Yield ``(tai_ns, cell, iq_int16)`` for every PUSCH-path indication carrying ``iq_samples``
+        (subscribe with ``names=FH_STREAMS``)."""
+        n = 0
+        while max_slots is None or n < max_slots:
+            if not self.sub.poll(int(idle_timeout_s * 1000)):
+                return
+            m = json.loads(self.sub.recv())
+            if m.get("type") != "indicationMessage" or m.get("subscriptionId") != self.subscription_id:
+                continue
+            pd = m.get("protocolData", {})
+            for cell in pd.get("cells", []):
+                ref = cell.get("iq_samples")
+                if ref is None:
+                    continue
+                yield int(pd.get("timestamp_tai", 0)), cell, self.shm.fh_iq_row(ref["fh_buffer_index"], ref["fh_write_index"])
                 n += 1
 
     def release(self):

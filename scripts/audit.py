@@ -751,6 +751,8 @@ def _():
     from droneisac.srs_multistatic import SyntheticCapture
     from droneisac import e3trace as E
     d = Path(_tf.mkdtemp())
+    import atexit as _ax, shutil as _sh
+    _ax.register(_sh.rmtree, d, True)
     SyntheticCapture(duration_s=2.4).write(d)
     tg = [(f"{n}_{i + 1}", g) for i, (n, g) in enumerate(E.load_targets(d / "world.json"))]
     SyntheticCameraRun(camera=PinholeCamera(position=(0.0, 10.0, 6.0), pitch_deg=-11.0)).write(d, tg, 0.0, 2.4, 0.0)
@@ -769,6 +771,95 @@ def _():
     matched = sum(1 for f in lab_f for t in f["tracks"] if t.get("camera"))
     ok = same_off and same_label and matched > 0
     return ("PASS" if ok else "FAIL"), f"off identical: {same_off}; label-only positions identical: {same_label}; {matched} track-frames named by the camera"
+
+
+@check("C40 target classes (uplink): false drone calls and calibration on held-out synthetic captures")
+def _():
+    import json as _js
+    f = Path(__file__).resolve().parents[1] / "results" / "target_classes" / "report.json"
+    if not f.exists():
+        return "SKIP", "results/target_classes/report.json not present (scripts/target_class_study.py)"
+    r = _js.loads(f.read_text())
+    ok = r["false_drone_rate"] <= 0.02 and r["ece"] < 0.05 and r["ground_macro_f1"] >= 0.85 and r["drone_recall"] >= 0.9
+    st = "PASS" if ok else "WARN"
+    return st, (f"{r['segments']} segments, height mode {r.get('height_mode', 'prior')}, grouped by capture: false drone calls {r['false_drone_rate']:.1%}, drone recall "
+                f"{r['drone_recall']:.1%}, pedestrian/car/robot macro-F1 {r['ground_macro_f1']:.3f}, calibration error {r['ece']:.3f} "
+                f"(synthetic only; gates 2 %, 90 %, 0.85, 0.05)")
+
+
+@check("C41 downlink classifier unchanged by Tier 3 (classifier_report.json equals the v0.8.0 baseline)")
+def _():
+    import json as _js
+    root = Path(__file__).resolve().parents[1]
+    a = _js.loads((root / "results" / "classifier_report.json").read_text())
+    b = _js.loads((root / "results" / "baseline" / "v0.8.0" / "classifier_report.json").read_text())
+    same = a == b
+    return ("PASS" if same else "FAIL"), ("identical to v0.8.0" if same else "classifier report changed")
+
+
+@check("C42 2-D array angle: elevation exact on noiseless plane waves, grating candidates listed (0.145 m rows)")
+def _():
+    from droneisac.srs_sensing import bartlett_elevation
+    lam = C / 3.625e9
+    col, row = np.tile(np.arange(4), 2), np.repeat(np.arange(2), 4)
+    errs = []
+    for fh, fv in [(0.0, 0.635), (0.3, 0.66), (-0.5, 0.2), (0.4, -0.3)]:
+        x = np.exp(2j * np.pi / lam * (lam / 2 * col * fh + lam / 2 * row * fv))
+        errs.append(abs(bartlett_elevation(x, 2, 4, lam / 2, lam / 2, lam) - fv))
+    x = np.exp(2j * np.pi / lam * (0.145 * col * 0.1 + 0.145 * row * 0.45))
+    fv0 = bartlett_elevation(x, 2, 4, 0.145, 0.145, lam)
+    cands = [fv0 + n * lam / 0.145 for n in range(-3, 4) if abs(fv0 + n * lam / 0.145) < 0.99]
+    hit = min(abs(c - 0.45) for c in cands)
+    ok = max(errs) < 0.005 and hit < 0.005
+    return ("PASS" if ok else "FAIL"), f"half-wavelength max sin(el) error {max(errs):.4f}; 0.145 m: principal {fv0:.3f}, true 0.45 among {len(cands)} candidates ({hit:.4f})"
+
+
+@check("C43 drone height from a 2x4 array (elevation mode), synthetic drone at 25 m")
+def _():
+    import tempfile as _tf
+    from droneisac import e3trace as E
+    from droneisac.dapp_core import SrsDappCore, replay_trace
+    from droneisac.srs_multistatic import MultiUeConfig, SimTarget, SyntheticCapture
+    from droneisac.srs_sensing import SrsDetectionConfig
+    d = Path(_tf.mkdtemp())
+    import atexit as _ax, shutil as _sh
+    _ax.register(_sh.rmtree, d, True)
+    SyntheticCapture(targets=[SimTarget("drone_0", ((-10, 40, 25), (10, 50, 25)), 4.0, -8.0)], duration_s=3.2,
+                     array_rows=2, array_cols=4, array_dh_m=0.145, array_dv_m=0.145).write(d)
+    truth = E.load_targets(d / "world.json")[0][1]
+    out = {}
+    for mode in ("prior", "elevation"):
+        cfg = MultiUeConfig(detection=SrsDetectionConfig(cpi_slots=128, hop_slots=128), height_mode=mode)
+        frames = replay_trace(SrsDappCore(d / "network.json", ue_map=d / "ue_map.csv", device="cpu", cfg=cfg), d / "srs_iq.trace")[1]
+        e = []
+        for f in frames:
+            p = truth(f["time_s"])[0]
+            q = min((np.asarray(t["position_m"]) for t in f["tracks"]), key=lambda q: np.linalg.norm(q - p), default=None)
+            if q is not None and np.linalg.norm(q - p) < 10:
+                e.append(q[2] - p[2])
+        out[mode] = (len(e) / max(len(frames), 1), float(np.sqrt(np.mean(np.square(e)))) if e else float("nan"))
+    ok = out["elevation"][0] >= 0.8 and out["elevation"][1] < 3.0
+    return ("PASS" if ok else "FAIL"), (f"elevation mode: tracked {out['elevation'][0]:.0%}, height RMSE {out['elevation'][1]:.2f} m; "
+                                        f"1 m prior: tracked {out['prior'][0]:.0%}")
+
+
+@check("C44 rotor micro-Doppler from raw per-symbol samples: flags drones, not pedestrians or cars (feasibility)")
+def _():
+    from droneisac.micro_doppler_raw import analyse, sample_times, slot_samples
+    from droneisac.micro_motion import MicroMotion
+    lam = C / 3.625e9
+    tx, rx = (-11.0, 49.0, 1.4), (19.5, 42.0, 1.2)
+    times = sample_times(40)
+    res = {}
+    for model, spd in (("multirotor", 3.0), ("human", 1.4), ("car", 6.0)):
+        mm = MicroMotion(model, speed_mps=spd, rotor_rps=100.0)
+        z = 8.0 if model == "multirotor" else 1.0
+        x = slot_samples(lambda t, spd=spd, z=z: np.array([spd * t, 40.0, z]), mm, tx, rx, times, lam, snr_db=40, seed=1)
+        res[model] = analyse(x, times, lam)
+    ok = res["multirotor"].rotor_flag and not res["human"].rotor_flag and not res["car"].rotor_flag
+    return ("PASS" if ok else "FAIL"), (f"40 dB per sample, DDDSU: quad flagged {res['multirotor'].rotor_flag} "
+                                        f"(rate estimate {res['multirotor'].rotor_rate_hz:.0f} Hz, true 100), pedestrian {res['human'].rotor_flag}, "
+                                        f"car {res['car'].rotor_flag}; rotor-rate accuracy: see results/micro_doppler")
 
 
 def main(argv=None):

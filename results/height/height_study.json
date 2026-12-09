@@ -1,0 +1,276 @@
+{
+ "duration_s": 4.8,
+ "rows": [
+  {
+   "array": "2x2 at 0.145 m (dataset)",
+   "distance_m": 25.0,
+   "height_m": 10.0,
+   "prior": {
+    "tracked": 0.333,
+    "horizontal_rmse_m": 3.08,
+    "height_rmse_m": 9.01
+   },
+   "elevation": {
+    "tracked": 0.6,
+    "horizontal_rmse_m": 3.37,
+    "height_rmse_m": 0.44
+   }
+  },
+  {
+   "array": "2x2 at 0.145 m (dataset)",
+   "distance_m": 25.0,
+   "height_m": 30.0,
+   "prior": {
+    "tracked": 0.0,
+    "horizontal_rmse_m": null,
+    "height_rmse_m": null
+   },
+   "elevation": {
+    "tracked": 1.0,
+    "horizontal_rmse_m": 2.25,
+    "height_rmse_m": 1.07
+   }
+  },
+  {
+   "array": "2x2 at 0.145 m (dataset)",
+   "distance_m": 25.0,
+   "height_m": 60.0,
+   "prior": {
+    "tracked": 0.0,
+    "horizontal_rmse_m": null,
+    "height_rmse_m": null
+   },
+   "elevation": {
+    "tracked": 1.0,
+    "horizontal_rmse_m": 1.43,
+    "height_rmse_m": 0.39
+   }
+  },
+  {
+   "array": "2x2 at 0.145 m (dataset)",
+   "distance_m": 50.0,
+   "height_m": 10.0,
+   "prior": {
+    "tracked": 1.0,
+    "horizontal_rmse_m": 1.55,
+    "height_rmse_m": 9.01
+   },
+   "elevation": {
+    "tracked": 1.0,
+    "horizontal_rmse_m": 1.11,
+    "height_rmse_m": 0.65
+   }
+  },
+  {
+   "array": "2x2 at 0.145 m (dataset)",
+   "distance_m": 50.0,
+   "height_m": 30.0,
+   "prior": {
+    "tracked": 0.0,
+    "horizontal_rmse_m": null,
+    "height_rmse_m": null
+   },
+   "elevation": {
+    "tracked": 1.0,
+    "horizontal_rmse_m": 0.6,
+    "height_rmse_m": 0.55
+   }
+  },
+  {
+   "array": "2x2 at 0.145 m (dataset)",
+   "distance_m": 50.0,
+   "height_m": 60.0,
+   "prior": {
+    "tracked": 0.0,
+    "horizontal_rmse_m": null,
+    "height_rmse_m": null
+   },
+   "elevation": {
+    "tracked": 1.0,
+    "horizontal_rmse_m": 5.39,
+    "height_rmse_m": 0.88
+   }
+  },
+  {
+   "array": "2x4 at half wavelength",
+   "distance_m": 25.0,
+   "height_m": 10.0,
+   "prior": {
+    "tracked": 1.0,
+    "horizontal_rmse_m": 2.07,
+    "height_rmse_m": 9.0
+   },
+   "elevation": {
+    "tracked": 1.0,
+    "horizontal_rmse_m": 1.88,
+    "height_rmse_m": 1.26
+   }
+  },
+  {
+   "array": "2x4 at half wavelength",
+   "distance_m": 25.0,
+   "height_m": 30.0,
+   "prior": {
+    "tracked": 0.0,
+    "horizontal_rmse_m": null,
+    "height_rmse_m": null
+   },
+   "elevation": {
+    "tracked": 0.867,
+    "horizontal_rmse_m": 2.24,
+    "height_rmse_m": 1.31
+   }
+  },
+  {
+   "array": "2x4 at half wavelength",
+   "distance_m": 25.0,
+   "height_m": 60.0,
+   "prior": {
+    "tracked": 0.0,
+    "horizontal_rmse_m": null,
+    "height_rmse_m": null
+   },
+   "elevation": {
+    "tracked": 0.533,
+    "horizontal_rmse_m": 9.22,
+    "height_rmse_m": 1.16
+   }
+  },
+  {
+   "array": "2x4 at half wavelength",
+   "distance_m": 50.0,
+   "height_m": 10.0,
+   "prior": {
+    "tracked": 1.0,
+    "horizontal_rmse_m": 1.27,
+    "height_rmse_m": 9.01
+   },
+   "elevation": {
+    "tracked": 1.0,
+    "horizontal_rmse_m": 2.16,
+    "height_rmse_m": 3.23
+   }
+  },
+  {
+   "array": "2x4 at half wavelength",
+   "distance_m": 50.0,
+   "height_m": 30.0,
+   "prior": {
+    "tracked": 0.0,
+    "horizontal_rmse_m": null,
+    "height_rmse_m": null
+   },
+   "elevation": {
+    "tracked": 0.933,
+    "horizontal_rmse_m": 2.08,
+    "height_rmse_m": 2.31
+   }
+  },
+  {
+   "array": "2x4 at half wavelength",
+   "distance_m": 50.0,
+   "height_m": 60.0,
+   "prior": {
+    "tracked": 0.0,
+    "horizontal_rmse_m": null,
+    "height_rmse_m": null
+   },
+   "elevation": {
+    "tracked": 0.867,
+    "horizontal_rmse_m": 3.72,
+    "height_rmse_m": 2.14
+   }
+  },
+  {
+   "array": "2x4 at 0.145 m",
+   "distance_m": 25.0,
+   "height_m": 10.0,
+   "prior": {
+    "tracked": 1.0,
+    "horizontal_rmse_m": 2.67,
+    "height_rmse_m": 9.01
+   },
+   "elevation": {
+    "tracked": 1.0,
+    "horizontal_rmse_m": 1.88,
+    "height_rmse_m": 0.23
+   }
+  },
+  {
+   "array": "2x4 at 0.145 m",
+   "distance_m": 25.0,
+   "height_m": 30.0,
+   "prior": {
+    "tracked": 0.0,
+    "horizontal_rmse_m": null,
+    "height_rmse_m": null
+   },
+   "elevation": {
+    "tracked": 1.0,
+    "horizontal_rmse_m": 1.78,
+    "height_rmse_m": 0.38
+   }
+  },
+  {
+   "array": "2x4 at 0.145 m",
+   "distance_m": 25.0,
+   "height_m": 60.0,
+   "prior": {
+    "tracked": 0.0,
+    "horizontal_rmse_m": null,
+    "height_rmse_m": null
+   },
+   "elevation": {
+    "tracked": 1.0,
+    "horizontal_rmse_m": 3.37,
+    "height_rmse_m": 0.59
+   }
+  },
+  {
+   "array": "2x4 at 0.145 m",
+   "distance_m": 50.0,
+   "height_m": 10.0,
+   "prior": {
+    "tracked": 1.0,
+    "horizontal_rmse_m": 1.64,
+    "height_rmse_m": 9.01
+   },
+   "elevation": {
+    "tracked": 1.0,
+    "horizontal_rmse_m": 1.15,
+    "height_rmse_m": 1.5
+   }
+  },
+  {
+   "array": "2x4 at 0.145 m",
+   "distance_m": 50.0,
+   "height_m": 30.0,
+   "prior": {
+    "tracked": 0.0,
+    "horizontal_rmse_m": null,
+    "height_rmse_m": null
+   },
+   "elevation": {
+    "tracked": 1.0,
+    "horizontal_rmse_m": 2.02,
+    "height_rmse_m": 1.01
+   }
+  },
+  {
+   "array": "2x4 at 0.145 m",
+   "distance_m": 50.0,
+   "height_m": 60.0,
+   "prior": {
+    "tracked": 0.0,
+    "horizontal_rmse_m": null,
+    "height_rmse_m": null
+   },
+   "elevation": {
+    "tracked": 1.0,
+    "horizontal_rmse_m": 1.31,
+    "height_rmse_m": 0.57
+   }
+  }
+ ],
+ "gate_A5_height_rmse_under_3m": false
+}

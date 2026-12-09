@@ -12,7 +12,8 @@ release commit; "Audit" is the result of `scripts/audit.py` recorded in [docs/AU
 
 | System version | Date | Commit | HLD issue | LLD issue | Audit | Tests | NVIDIA components tested against |
 |---|---|---|---|---|---|---|---|
-| **0.9.0** | 2026-12-09 | tag `v0.9.0` | 2.3 | 2.4 | 41 PASS, 0 WARN, 0 FAIL | 48 | as 0.8.0; camera fusion tested on a synthetic camera in the dataset's file layout |
+| **0.10.0** | 2026-12-09 | tag `v0.10.0` | 2.3 | 2.4 | 45 PASS, 1 WARN, 0 FAIL (C40) | 54 | as 0.9.0; E3 agent fronthaul `iq_samples` stream layout (offset test against a file laid out like the agent's shared memory) |
+| 0.9.0 | 2026-12-09 | tag `v0.9.0` | 2.3 | 2.4 | 41 PASS, 0 WARN, 0 FAIL | 48 | as 0.8.0; camera fusion tested on a synthetic camera in the dataset's file layout |
 | 0.8.0 | 2026-12-09 | tag `v0.8.0` | 2.3 | 2.4 | 37 PASS, 0 WARN, 0 FAIL | 40 | E3 agent standalone (unmodified `e3_agent.cpp`, E3AP 1.0.0), `isac-dapp-002` Triton contract, ISAC SDK 1.1, E3 trace v1.2.0 |
 | 0.7.0 | 2026-12-09 | `202f1a8` | 2.2 | 2.3 | 33 PASS, 0 WARN, 0 FAIL | 25 | ISAC SDK 1.1 (range-Doppler timing, NeuralMTI v0.1.0 architecture), E3 trace v1.2.0 |
 | 0.6.0 | 2026-12-09 | `0869dde` | 2.2 | 2.2 | 32 PASS, 0 WARN, 0 FAIL | 23 | ISAC SDK 1.1 (head-to-head, `score_tracks`, observations format), E3 trace v1.2.0 |
@@ -27,6 +28,7 @@ produced it:
 
 | System version | Three-site run: track coverage | Three-site run: false tracks per frame | Multi-UE uplink SRS (synthetic Scene B) |
 |---|---|---|---|
+| 0.9.0 to 0.10.0 | 97.5 % every target (unchanged, regression G4) | 0 | 100 % tracked, 0 false (unchanged, G6); drone height under 3 m with 0.145 m arrays in elevation mode |
 | 0.8.0 | 97.5 % every target (PLA quad 0.44 m RMSE) | 0 | 100 % tracked, 0 false; same through NVIDIA's E3 agent (bit exact) |
 | 0.7.0 | 85 to 97.5 % (PLA quad 85 %, 11.5 m RMSE) | 0.59 | 100 % tracked, 0 false |
 | 0.6.0 | 85 to 97.5 % | 0.59 | 100 % tracked, 0 false (first release) |
@@ -34,6 +36,39 @@ produced it:
 | 0.4.0 | 90 to 97.5 % | 0.56 | n/a |
 
 ---
+
+## [0.10.0] - 2026-12-09
+
+Tier 3, features 10 and 11 together. The plan had them as separate releases; they ship as one because the class
+features use the height from feature 11 and the micro-motion added for feature 11's synthetic data, so neither
+could be verified alone.
+
+### Added
+- **Target classes** (`droneisac/classify_tracks.py`, `droneisac/micro_motion.py`): drone, pedestrian, car, robot,
+  bird or `unknown` (calibrated probability under 0.5) from track kinematics, height and each UE map's Doppler
+  column at the track's range; synthetic captures carry moving parts per class (limbs, car body and wheels, robot
+  wheels, rotor blades, propeller, wings). `SrsDappCore(classifier=...)` adds `class` and `class_confidence` to
+  track records only when a classifier is given. `scripts/target_class_study.py`, `results/target_classes/`:
+  40 held-out synthetic captures with height solved: 89.6 % of drones recognised, 2.0 % false drone calls, ground macro-F1 0.845, calibration error 0.065; gates (90 %, 2 %, 0.85, 0.05) close but not all met. The 1 m height prior gives 87.9 %, 0.9 %, 0.82, 0.031. Audit C40, C41 (downlink classifier unchanged).
+- **Drone height from the array** (`height_mode="elevation"`): 2-D Bartlett elevation per detection
+  (`srs_sensing.bartlett_elevation`, also in the batched GPU path), 3-D candidates from every grating pair, height
+  solved with elevation residuals; array layouts `n_rows`, `n_cols`, `dh_m`, `dv_m` for synthetic captures.
+  `scripts/height_study.py`, `results/height/`: gate A5 (under 3 m) met by the dataset's 2x2 and a 2x4 at 0.145 m,
+  not by a half-wavelength 2x4 at 50 m distance and 10 m height (3.23 m). Audit C42, C43.
+- **Rotor micro-Doppler from per-symbol samples** (`droneisac/micro_doppler_raw.py`): samples in uplink slots,
+  body removal, rotor flag relative to body and floor, two-blade rate matched filter; `E3Client` can subscribe to
+  the fronthaul `iq_samples` stream (`FH_STREAMS`, `fh_slots`). `scripts/micro_doppler_study.py`: rotors flagged
+  for every drone and no other target at 40 dB per sample; rotor-rate gate **not met** (about 22 % within 10 %).
+  Audit C44.
+- `scripts/audit_record.py`: Tier 3 regression record for `docs/AUDIT.md`.
+
+### Fixed
+- Audit and study scripts left temporary captures on disk (one filled the disk); every script now removes them.
+
+### Changed
+- Default behaviour unchanged: `height_mode="prior"` is the default and the default capture trace is byte
+  identical (G7); regression G1 to G11 pass (record in `docs/AUDIT.md`).
+- The documents for all of Tier 3 (README, HLD, LLD, LIMITATIONS, ROADMAP, AUDIT) are updated in the next release.
 
 ## [0.9.0] - 2026-12-09
 

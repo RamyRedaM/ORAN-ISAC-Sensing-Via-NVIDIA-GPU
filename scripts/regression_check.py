@@ -28,6 +28,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -157,6 +158,7 @@ def g6():
     if r.returncode or not (d / "summary.json").exists():
         return False, f"run failed {r.stderr[-300:]}", s
     diff = compare_exact(_base("scene_b_summary.json"), json.loads((d / "summary.json").read_text()))
+    shutil.rmtree(d / "work", ignore_errors=True)                       # captures, about 0.5 GB each
     return not diff, "identical" if not diff else "; ".join(diff[:6]), s
 
 
@@ -168,10 +170,12 @@ def g7(agent=None):
     sha = hashlib.sha256((d / "srs_iq.trace").read_bytes()).hexdigest()
     same = sha == (BASE / "default_capture_trace.sha256").read_text().strip()
     if not agent:
+        shutil.rmtree(d, ignore_errors=True)
         return same, ("default capture byte-identical" if same else "default capture CHANGED") + "; E3 agent run SKIP (no --agent)", time.time() - t
     o = Path(tempfile.mkdtemp())
     r, _ = _run([sys.executable, "scripts/e3_replay_test.py", "--agent", agent, "--capture", str(d), "--out", str(o)])
     res = json.loads((o / "e3_replay_test.json").read_text()) if (o / "e3_replay_test.json").exists() else {}
+    shutil.rmtree(d, ignore_errors=True)
     ok = same and res.get("pass") is True and res.get("received_slots") == _base("e3_replay_test.json")["received_slots"]
     return ok, f"trace {'identical' if same else 'CHANGED'}; {res.get('received_slots')}/{res.get('trace_slots')} slots, gates {res.get('gates')}", time.time() - t
 

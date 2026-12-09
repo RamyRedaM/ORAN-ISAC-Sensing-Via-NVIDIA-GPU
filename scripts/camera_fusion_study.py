@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -109,6 +110,7 @@ def main(argv=None):
             rows[mode] = run_mode(meas, hop, truth, fusion, drop)
         res["scenarios"][sname] = rows
         print(sname, json.dumps({k: (v if k == "homography" else {kk: v[kk] for kk in ("tracked", "false_per_frame", "gospa_m", "track_ids_per_target", "identity_purity")}) for k, v in rows.items()}), flush=True)
+    shutil.rmtree(cap, ignore_errors=True)
     o = Path(a.out)
     o.mkdir(parents=True, exist_ok=True)
     (o / "camera_fusion_study.json").write_text(json.dumps(res, indent=1, default=lambda x: x if not isinstance(x, np.generic) else x.item()) + "\n")
