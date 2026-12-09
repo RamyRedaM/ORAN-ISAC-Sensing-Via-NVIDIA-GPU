@@ -108,6 +108,10 @@ is listed wherever it exists; RU and switch firmware comes from the hardware ven
 
 ## What's new
 
+**Current version: 0.8.0** (`droneisac.__version__`). Every release is a git tag (`v0.1.0` to `v0.8.0`);
+[CHANGELOG.md](CHANGELOG.md) lists the changes per version and a version matrix: the HLD and LLD issue, audit
+result, test count and the NVIDIA components each system version was tested against.
+
 Each release is checked by the functional audit (`scripts/audit.py`) against ground truth. Every figure below
 is from simulation on CPU.
 
@@ -695,6 +699,7 @@ scripts/         run_senf_demo, srs_trace_pipeline, fronthaul_study, band_study,
                  video/ (precompute.py + render.py for the demo video)
 dapp/            droneisac-srs: Triton model, Dockerfile and config for NVIDIA's isac-dapp-002
 media/           demo video (MP4), GIF preview and poster
+CHANGELOG.md     changes per release and the system version matrix
 docs/            HLD, LLD, REQUIREMENTS, ROADMAP, LIMITATIONS, GPU_SETUP, AUDIT; diagrams/ (PNG; sources in diagrams/src/diagrams.py)
 results/         sample outputs (plots, JSON, NDJSON result streams)
 tests/           unit tests

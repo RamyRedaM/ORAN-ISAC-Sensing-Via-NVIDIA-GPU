@@ -115,12 +115,13 @@ class SharedMemoryView:
 
 class E3Client:
     def __init__(self, host: str = "127.0.0.1", rep_port: int = 5555, pub_port: int = 5556,
-                 sub_port: int = 5557, *, name: str = "droneisac-srs", version: str = "0.8.0"):
+                 sub_port: int = 5557, *, name: str = "droneisac-srs", version: str | None = None):
         import zmq
         self.zmq = zmq
         self.ctx = zmq.Context.instance()
         self.addr = (host, rep_port, pub_port, sub_port)
-        self.name, self.version = name, version
+        from . import __version__
+        self.name, self.version = name, version or __version__
         self.dapp_id = None
         self.subscription_id = None
         self.shm = None

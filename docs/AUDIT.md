@@ -54,7 +54,7 @@ script was run end to end. PASS = works as specified, WARN = works but reaches a
 
 | Script | Result | Notes |
 |---|---|---|
-| `pytest` (39 tests) | pass | |
+| `pytest` (40 tests) | pass | |
 | `e3_replay_test.py` | pass | NVIDIA's E3 agent (native build of `e3agent-standalone`) replays the default synthetic capture into the dApp: 2400 of 2400 slots, bit exact, tracks identical (C35) |
 | `fronthaul_parser_benchmark.py` | pass | bit exact at 9, 12, 14 and 16 bits; NumPy 0.44 to 0.59 Gbit/s with BFP, 1.73 Gbit/s uncompressed on the 2-thread CPU; CuPy run pending |
 | `fuse_detect_study.py` | pass | detect-then-fuse vs fuse-then-detect at echo offsets 0 to -50 dB, 2 seeds, per CPI and after tracking |

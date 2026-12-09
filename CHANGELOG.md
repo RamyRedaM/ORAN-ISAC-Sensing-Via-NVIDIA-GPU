@@ -1,0 +1,119 @@
+# Changelog
+
+All notable changes to the system, one entry per release. Versions follow [Semantic Versioning](https://semver.org/)
+(0.x: research prototype, interfaces may still change). Each release is a git tag (`v0.8.0`, ...) on the commit
+named in the matrix. The version in `pyproject.toml`, `droneisac.__version__` and `CITATION.cff` is the same number and is
+checked by a unit test.
+
+## Version matrix
+
+What each system version was released and verified with. "Tests" counts the unit tests collected by `pytest` at the
+release commit; "Audit" is the result of `scripts/audit.py` recorded in [docs/AUDIT.md](docs/AUDIT.md) at that commit.
+
+| System version | Date | Commit | HLD issue | LLD issue | Audit | Tests | NVIDIA components tested against |
+|---|---|---|---|---|---|---|---|
+| **0.8.0** | 2026-12-09 | tag `v0.8.0` | 2.3 | 2.4 | 37 PASS, 0 WARN, 0 FAIL | 40 | E3 agent standalone (unmodified `e3_agent.cpp`, E3AP 1.0.0), `isac-dapp-002` Triton contract, ISAC SDK 1.1, E3 trace v1.2.0 |
+| 0.7.0 | 2026-12-09 | `202f1a8` | 2.2 | 2.3 | 33 PASS, 0 WARN, 0 FAIL | 25 | ISAC SDK 1.1 (range-Doppler timing, NeuralMTI v0.1.0 architecture), E3 trace v1.2.0 |
+| 0.6.0 | 2026-12-09 | `0869dde` | 2.2 | 2.2 | 32 PASS, 0 WARN, 0 FAIL | 23 | ISAC SDK 1.1 (head-to-head, `score_tracks`, observations format), E3 trace v1.2.0 |
+| 0.5.0 | 2026-12-06 | `5152b84` | 2.1 | 2.1 | 30 PASS, 0 WARN, 0 FAIL | 19 | E3 trace format, SDK KPI definitions |
+| 0.4.0 | 2026-12-06 | `ff1cc7c` | 2.0 | 2.0 | 28 PASS, 1 WARN, 0 FAIL | 16 | E3 trace format, SDK KPI definitions |
+| 0.3.0 | 2026-12-03 | `3b0a0f6` | 2.0 | 2.0 | 25 PASS, 3 WARN, 0 FAIL | 15 | E3 trace format (first reader and writer), SDK KPI definitions |
+| 0.2.1 | 2026-12-03 | `3f1293e` | 1.1 | 1.0 | 22 PASS, 3 WARN, 0 FAIL | 8 | none |
+| 0.1.0 | 2026-12-03 | `5656326` | 1.0 (added after the release, `9413c7b`) | 1.0 (same) | no audit yet | 3 | none |
+
+Headline system results per version (simulation, CPU), so a figure in the README can be traced to the release that
+produced it:
+
+| System version | Three-site run: track coverage | Three-site run: false tracks per frame | Multi-UE uplink SRS (synthetic Scene B) |
+|---|---|---|---|
+| 0.8.0 | 97.5 % every target (PLA quad 0.44 m RMSE) | 0 | 100 % tracked, 0 false; same through NVIDIA's E3 agent (bit exact) |
+| 0.7.0 | 85 to 97.5 % (PLA quad 85 %, 11.5 m RMSE) | 0.59 | 100 % tracked, 0 false |
+| 0.6.0 | 85 to 97.5 % | 0.59 | 100 % tracked, 0 false (first release) |
+| 0.5.0 | 85 to 97.5 % | 0.59 | n/a |
+| 0.4.0 | 90 to 97.5 % | 0.56 | n/a |
+
+---
+
+## [0.8.0] - 2026-12-09
+
+Tier 2: making the system deployable on O-RAN.
+
+### Added
+- **O-RAN dApp** (`droneisac/dapp_core.py`, `dapp/droneisac-srs/`): the uplink chain as a drop-in `isac_srs` Triton
+  model for NVIDIA's `isac-dapp-002`, with Dockerfile and config block.
+- **E3AP client** (`droneisac/e3_client.py`) and **end-to-end test against NVIDIA's own E3 agent**
+  (`scripts/e3_replay_test.py`): 2400 of 2400 slots at 400 slots/s, every IQ row bit exact, tracks identical to
+  the offline replay (audit C35).
+- **O-RAN 7.2x U-plane parser** (`droneisac/oran_fh.py`): packet generator, field-by-field reference parser, batched
+  parser that runs on CuPy, BFP 9/12/14 bits and 16-bit, SRS extraction, pcap and raw-socket CPU receive path, DOCA
+  GPUNetIO receive contract; bit exact at every width (audit C36); `scripts/fronthaul_parser_benchmark.py`.
+- **Fuse-then-detect** option (`droneisac/fuse_detect.py`) with successive cancellation and a velocity-consistency
+  ghost filter; `scripts/fuse_detect_study.py` compares it with detect-then-fuse as targets get weaker (audit C37).
+- Tracker option `rate_update="per_link"` / `"hybrid"`: each link's path rate as a gated scalar measurement.
+- `CHANGELOG.md`, `droneisac.__version__`, git tags for every release.
+
+### Fixed
+- **Wrong fused velocity from one link** (bug 12): a slow drone body inside the MTI notch on one link was replaced
+  by its rotor line; with three links the error went into the vertical speed and the track locked onto it.
+  `localize.velocity_from_rates` now rejects a fused velocity with |v_z| above 8 m/s (audit C34). Three-site run:
+  printed PLA quad 85 % to 97.5 % tracked, RMSE 11.5 m to 0.44 m; false tracks 0.59 to 0 per frame.
+
+### Changed
+- Results regenerated: three-site wide and sweep runs, link-level demo.
+- HLD issue 2.3, LLD issue 2.4; audit 33 to 37 checks; tests 25 to 40.
+
+## [0.7.0] - 2026-12-09
+
+### Added
+- NeuralMTI as an optional stage (`droneisac/neural_mti.py`), native and range-tiled past its 129 m span;
+  `scripts/neural_mti_study.py` (results wait for the trained weights).
+- Uplink SRS map on NumPy or CuPy (`droneisac/srs_gpu.py`), identical to the reference (audit C33).
+- Range-Doppler timing against the NVIDIA SDK on the same CSI and machine (`scripts/gpu_rd_benchmark.py`).
+
+## [0.6.0] - 2026-12-09
+
+### Added
+- Multi-UE uplink SRS multistatic sensing (`droneisac/srs_multistatic.py`), synthetic Scene B captures in the
+  dataset's layout, SDK observations exchange.
+- Head-to-head with the NVIDIA ISAC SDK 1.1 (`scripts/scene_b_benchmark.py`) and a runner for the measured
+  dataset (`scripts/dataset_benchmark.py`).
+- Multi-UE E3 traces with per-slot ToA and `ue_map.csv`.
+
+### Fixed
+- SRS CFAR extents read in the SDK's (m/s, m) order (bug 9); Hann-weighted clutter band (bug 10); sub-bin direct-path
+  delay (bug 11).
+
+## [0.5.0] - 2026-12-06
+
+### Added
+- Joint multistatic association (`localize.fuse`): three drones 17 m apart, false tracks 1.4 to 0 per frame (C24).
+- Stone Soup tracker benchmark (GNN, JPDA, GM-PHD) (`scripts/tracker_benchmark.py`, C30).
+
+## [0.4.0] - 2026-12-06
+
+### Added
+- Doppler unfolding from the range walk inside each CPI (C13, C29).
+- Full unambiguous range window: 2.5 km monostatic (C23).
+- Roadmap phase P1b.
+
+## [0.3.0] - 2026-12-03
+
+### Added
+- NVIDIA Aerial interoperability: E3 replay trace reader and writer, `network.json` / `targets.json` loaders.
+- Uplink SRS bistatic sensing (mode M3) and SDK-aligned KPIs.
+- HLD and LLD issue 2.0 with the interface catalogue.
+
+## [0.2.1] - 2026-12-03
+
+### Added
+- Functional audit of every module and script (`scripts/audit.py`).
+
+### Fixed
+- Empty-scene crash, DoA quantisation, bistatic sync window, clutter leaks, cross-link consistency gate (bugs 1 to 5).
+
+## [0.1.0] - 2026-12-03
+
+### Added
+- GPU-ready 5G NR ISAC drone detection simulator: monostatic and multistatic links, material-aware drone models,
+  Stage 1 and Stage 2 processing, fusion, tracking and micro-Doppler classification; 3GPP TS 23.137 roles, O-RAN
+  fronthaul tap, HLD, LLD and requirements followed in `9413c7b`.
