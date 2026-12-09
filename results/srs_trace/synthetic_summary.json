@@ -8,8 +8,8 @@
   "trace": {
     "records": 1280,
     "size_mb": 67.3,
-    "write_s": 0.14,
-    "read_s": 0.25,
+    "write_s": 0.26,
+    "read_s": 0.3,
     "fp16_roundtrip_rel_error": 0.00021196076704654843,
     "srs": {
       "comb_size": 2,
@@ -19,31 +19,31 @@
     }
   },
   "rx_chain_drift_hz": 0.1,
-  "generate_s": 0.39,
+  "generate_s": 0.79,
   "settings": {
     "A_no_suppression": {
       "cpis": 10,
-      "detection_probability": 0.7,
-      "false_alarms_per_cpi": 16.0,
-      "range_rmse_m": 0.37566958568572434,
-      "rate_rmse_mps": 0.16930144276763695,
-      "processing_s_per_cpi": 0.289
+      "detection_probability": 1.0,
+      "false_alarms_per_cpi": 6.0,
+      "range_rmse_m": 0.3878606077715816,
+      "rate_rmse_mps": 0.1573190386218643,
+      "processing_s_per_cpi": 0.303
     },
     "B_mean_removal": {
       "cpis": 10,
       "detection_probability": 1.0,
-      "false_alarms_per_cpi": 10.6,
+      "false_alarms_per_cpi": 3.2,
       "range_rmse_m": 0.3878606077715816,
       "rate_rmse_mps": 0.1573190386218643,
-      "processing_s_per_cpi": 0.302
+      "processing_s_per_cpi": 0.321
     },
     "C_band_0.78Hz_null_r1": {
       "cpis": 10,
       "detection_probability": 1.0,
-      "false_alarms_per_cpi": 10.3,
+      "false_alarms_per_cpi": 1.5,
       "range_rmse_m": 0.5064436560757032,
       "rate_rmse_mps": 0.20142082059515887,
-      "processing_s_per_cpi": 0.352
+      "processing_s_per_cpi": 0.374
     },
     "D_C_plus_per_chain_align": {
       "cpis": 10,
@@ -51,7 +51,7 @@
       "false_alarms_per_cpi": 0.0,
       "range_rmse_m": 0.3867533703557783,
       "rate_rmse_mps": 0.1699308976230387,
-      "processing_s_per_cpi": 0.361
+      "processing_s_per_cpi": 0.358
     }
   }
 }

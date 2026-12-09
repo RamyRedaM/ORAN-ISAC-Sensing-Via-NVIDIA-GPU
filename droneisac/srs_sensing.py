@@ -44,13 +44,16 @@ class SrsDetectionConfig:
     oversample_delay: int = 2
     oversample_doppler: int = 2
     pfa: float = 1e-10
-    guard_m_mps: tuple = (0.77, 0.0)     # CFAR guard extent (path m, rate m/s) like the SDK
-    train_m_mps: tuple = (3.1, 48.9)     # CFAR training extent
-    group_m_mps: tuple = (0.77, 6.1)     # peaks closer than this are one detection
+    # Extents are (rate m/s, path m), in the order of the SDK's --guard-extent MPS M flags and of
+    # its examples/ota/detection.json (fixed in v0.6.0: v0.3 to v0.5 read them as (m, m/s)).
+    guard_mps_m: tuple = (0.77, 0.0)     # CFAR guard extent
+    train_mps_m: tuple = (3.1, 48.9)     # CFAR training extent: +-3.1 m/s, +-48.9 m
+    group_mps_m: tuple = (0.77, 6.1)     # peaks closer than this in both are one detection
     min_excess_m: float = 1.0            # ignore the direct path's own cell
     max_excess_m: float = 300.0
     align: bool = True
     align_per_chain: bool = True         # reference each receive chain to its own direct path
+    align_smooth_slots: int = 0          # low-pass the direct-path reference (0: off); 16-32 for multi-target scenes
 
 
 @dataclass
@@ -64,8 +67,30 @@ class SrsDetection:
 
 
 # --------------------------------------------------------------------------- preprocessing
+def _smooth_reference(ref: np.ndarray, w: int) -> np.ndarray:
+    """Low-pass the direct-path reference ``ref [A, S]`` in slow time.
+
+    The reference is the delay-zero tap, so a target within one range resolution cell of the
+    direct path leaks into it and its Doppler would be imprinted on every static scatterer
+    (ghosts at the clutter's ranges with the target's mirrored rate). Oscillator and chain
+    drift are slow, a target's Doppler is not: the common carrier offset is taken out, the
+    phasors are averaged over ``w`` slots, and the offset is put back.
+    """
+    A, S = ref.shape
+    tot = ref.sum(axis=0)
+    dphi = np.angle(np.sum(tot[1:] * np.conj(tot[:-1])))          # mean phase step per slot (CFO)
+    rot = np.exp(1j * dphi * np.arange(S))
+    r = ref * np.conj(rot)[None, :]
+    k = np.ones(w) / w
+    sm = np.stack([np.convolve(r[a].real, k, mode="same") + 1j * np.convolve(r[a].imag, k, mode="same")
+                   for a in range(A)])
+    edge = w // 2                                                  # keep the raw reference at the ends
+    sm[:, :edge], sm[:, S - edge:] = r[:, :edge], r[:, S - edge:]
+    return sm * rot[None, :]
+
+
 def align_to_direct_path(H: np.ndarray, tone_spacing_hz: float, search_m: float = 60.0,
-                         per_chain: bool = True):
+                         per_chain: bool = True, smooth_slots: int = 0):
     """Reference every slot to its own direct path.
 
     A UE's uplink timing advance and the UE-gNB oscillator offset move the whole
@@ -78,7 +103,9 @@ def align_to_direct_path(H: np.ndarray, tone_spacing_hz: float, search_m: float 
     common to the array: each RF chain's own phase drift multiplies every path on that
     chain, so referencing each chain to its own direct path removes it, while the
     direct path's spatial signature (and so the angle of every echo relative to it)
-    is kept by re-applying the slow-time mean of the per-chain reference.
+    is kept by re-applying the slow-time mean of the per-chain reference. ``smooth_slots``
+    low-passes the reference first (:func:`_smooth_reference`), which keeps a target close to
+    the direct path from modulating the static clutter.
     Returns the aligned CSI and the per-slot delay that was removed (seconds).
     """
     A, S, K = H.shape
@@ -88,12 +115,25 @@ def align_to_direct_path(H: np.ndarray, tone_spacing_hz: float, search_m: float 
     span = int(search_m / (C / (nfft * tone_spacing_hz))) + 1
     win = np.concatenate([pw[:, :span], pw[:, -span:]], axis=1)
     idx = np.argmax(win, axis=1)
-    bins = np.where(idx < span, idx, idx - 2 * span)        # signed bin
+    # sub-bin peak (parabola through the peak and its neighbours, on amplitude): an integer bin
+    # toggles between two neighbours when the direct path sits between them, and that jitter,
+    # a linear phase over the tones that changes from slot to slot, modulates every echo
+    rows = np.arange(win.shape[0])
+    a = np.sqrt(win)
+    lo = a[rows, np.clip(idx - 1, 0, win.shape[1] - 1)]
+    mid = a[rows, idx]
+    hi = a[rows, np.clip(idx + 1, 0, win.shape[1] - 1)]
+    den = lo - 2 * mid + hi
+    frac = np.where(np.abs(den) > 1e-30, 0.5 * (lo - hi) / np.where(den == 0, 1, den), 0.0)
+    frac = np.clip(frac, -0.5, 0.5)
+    bins = np.where(idx < span, idx, idx - 2 * span) + frac  # signed, fractional bin
     tau = bins / (nfft * tone_spacing_hz)
     k = np.arange(K)
     ramp = np.exp(2j * np.pi * tone_spacing_hz * tau[:, None] * k[None, :])
     Ha = H * ramp[None, :, :]
     ref = Ha.sum(axis=-1)                                    # direct-path gain per antenna and slot
+    if smooth_slots and smooth_slots > 1 and S > smooth_slots:
+        ref = _smooth_reference(ref, int(smooth_slots))
     if per_chain:
         u = ref / np.maximum(np.abs(ref), 1e-30)             # (A,S) unit phasors
         keep = np.exp(1j * np.angle((u * np.conj(u[:1])).mean(axis=1)))   # mean array signature
@@ -122,10 +162,25 @@ def doppler_band_basis(n_slots: int, half_width: float) -> np.ndarray:
     return np.concatenate([ones, U[:, keep]], axis=1).astype(np.complex128)
 
 
-def doppler_band_stop(H: np.ndarray, slot_rate_hz: float, band_hz: float) -> np.ndarray:
-    """Remove the zero-Doppler band from every antenna and tone of ``H [A, S, K]``."""
-    Q = doppler_band_basis(H.shape[1], band_hz / slot_rate_hz)
-    return H - np.einsum("sq,aqk->ask", Q, np.einsum("sq,ask->aqk", Q.conj(), H))
+def doppler_band_stop(H: np.ndarray, slot_rate_hz: float, band_hz: float, tapered: bool = True) -> np.ndarray:
+    """Remove the zero-Doppler band from every antenna and tone of ``H [A, S, K]``.
+
+    With ``tapered`` (default) the band's coefficients are fitted by least squares weighted with
+    a Hann taper over slow time. An unweighted fit (a plain mean over the CPI) picks up a few
+    hundredths of every fast target that is not centred on a Doppler bin, because a finite
+    rectangular window does not average its tone to zero; subtracting that leaves a ghost at
+    the target's range next to zero Doppler, about 45 dB below the target, which a CFAR set
+    for a quiet notch detects. The taper's far sidelobes are lower by orders of magnitude.
+    """
+    S = H.shape[1]
+    Q = doppler_band_basis(S, band_hz / slot_rate_hz)
+    if not tapered:
+        return H - np.einsum("sq,aqk->ask", Q, np.einsum("sq,ask->aqk", Q.conj(), H))
+    w = np.hanning(S + 2)[1:-1]
+    G = Q.conj().T @ (w[:, None] * Q)                       # [q, q]
+    c = np.linalg.solve(G, np.einsum("sq,ask->aqk", Q.conj() * w[:, None], H).transpose(1, 0, 2).reshape(Q.shape[1], -1))
+    c = c.reshape(Q.shape[1], H.shape[0], H.shape[2]).transpose(1, 0, 2)
+    return H - np.einsum("sq,aqk->ask", Q, c)
 
 
 def spatial_null(H: np.ndarray, H_static: np.ndarray, rank: int) -> np.ndarray:
@@ -173,8 +228,13 @@ def range_doppler(H: np.ndarray, tone_spacing_hz: float, slot_rate_hz: float, wa
     return P, X, axes
 
 
-def cfar(P: np.ndarray, guard: tuple, train: tuple, pfa: float):
-    """2-D cell-averaging CFAR; ``guard``/``train`` are half-widths in (Doppler, range) bins."""
+def cfar(P: np.ndarray, guard: tuple, train: tuple, pfa: float, exclude_rows: np.ndarray | None = None):
+    """2-D cell-averaging CFAR; ``guard``/``train`` are half-widths in (Doppler, range) bins.
+
+    ``exclude_rows`` marks Doppler rows to leave out of every training average (the clutter
+    notch): emptied by the band stop, they would otherwise pull the noise estimate down next to
+    the notch and raise false alarms there. Excluded rows are never detections themselves.
+    """
     gd, gr = guard
     td, tr = max(train[0], gd + 1), max(train[1], gr + 1)
 
@@ -183,10 +243,17 @@ def cfar(P: np.ndarray, guard: tuple, train: tuple, pfa: float):
         return ndimage.uniform_filter1d(y, 2 * hr + 1, axis=1, mode="nearest") * (2 * hr + 1)
 
     Pd = P.astype(np.float64)
-    n_train = (2 * td + 1) * (2 * tr + 1) - (2 * gd + 1) * (2 * gr + 1)
-    noise = (box(Pd, td, tr) - box(Pd, gd, gr)) / n_train
-    alpha = n_train * (pfa ** (-1.0 / n_train) - 1.0)
-    return P > alpha * noise, noise
+    w = np.ones_like(Pd)
+    if exclude_rows is not None and np.any(exclude_rows):
+        w[np.asarray(exclude_rows, bool), :] = 0.0
+    n_full = (2 * td + 1) * (2 * tr + 1) - (2 * gd + 1) * (2 * gr + 1)
+    n_train = np.maximum(box(w, td, tr) - box(w, gd, gr), 1.0)
+    noise = (box(Pd * w, td, tr) - box(Pd * w, gd, gr)) / n_train
+    alpha = n_full * (pfa ** (-1.0 / n_full) - 1.0)
+    hit = P > alpha * noise
+    if exclude_rows is not None:
+        hit[np.asarray(exclude_rows, bool), :] = False
+    return hit, noise
 
 
 def bartlett_azimuth(x: np.ndarray, n_rows: int, n_cols: int, dh_m: float, wavelength_m: float,
@@ -221,7 +288,8 @@ def detect_cpis(H: np.ndarray, t_s: np.ndarray, *, tone_spacing_hz: float, slot_
     """
     cfg = cfg or SrsDetectionConfig()
     if cfg.align:
-        H, _ = align_to_direct_path(H, tone_spacing_hz, per_chain=cfg.align_per_chain)
+        H, _ = align_to_direct_path(H, tone_spacing_hz, per_chain=cfg.align_per_chain,
+                                    smooth_slots=cfg.align_smooth_slots)
     n_rows, n_cols, dh, yaw = array
     dets, maps, times = [], [], []
     S = H.shape[1]
@@ -235,10 +303,13 @@ def detect_cpis(H: np.ndarray, t_s: np.ndarray, *, tone_spacing_hz: float, slot_
         X = range_doppler(h, tone_spacing_hz, slot_rate_hz, wavelength_m, cfg)[1] if cfg.spatial_null_rank else _
         dm = ax.excess_m[1] - ax.excess_m[0]
         dv = abs(ax.rate_mps[1] - ax.rate_mps[0])
-        g = (int(np.ceil(cfg.guard_m_mps[1] / dv)), int(np.ceil(cfg.guard_m_mps[0] / dm)))
-        tr = (min(int(np.ceil(cfg.train_m_mps[1] / dv)), P.shape[0] // 2 - 1),
-              min(int(np.ceil(cfg.train_m_mps[0] / dm)), P.shape[1] // 2 - 1))
-        hit, noise = cfar(P, g, tr, cfg.pfa)
+        g = (int(np.ceil(cfg.guard_mps_m[0] / dv)), int(np.ceil(cfg.guard_mps_m[1] / dm)))
+        tr = (min(int(np.ceil(cfg.train_mps_m[0] / dv)), P.shape[0] // 2 - 1),
+              min(int(np.ceil(cfg.train_mps_m[1] / dm)), P.shape[1] // 2 - 1))
+        notch = None
+        if cfg.clutter_band_hz:
+            notch = np.abs(ax.rate_mps) <= cfg.clutter_band_hz * wavelength_m   # rows the band stop emptied
+        hit, noise = cfar(P, g, tr, cfg.pfa, exclude_rows=notch)
         hit[:, ax.excess_m < cfg.min_excess_m] = False
         # local maxima only, then merge peaks inside the grouping extent
         mx = ndimage.maximum_filter(P, size=(3, 3), mode="nearest")
@@ -246,8 +317,8 @@ def detect_cpis(H: np.ndarray, t_s: np.ndarray, *, tone_spacing_hz: float, slot_
         cand = sorted(cand, key=lambda ij: -P[ij[0], ij[1]])
         kept = []
         for i, j in cand:
-            if all(abs(ax.excess_m[j] - ax.excess_m[jj]) > cfg.group_m_mps[0]
-                   or abs(ax.rate_mps[i] - ax.rate_mps[ii]) > cfg.group_m_mps[1] for ii, jj in kept):
+            if all(abs(ax.excess_m[j] - ax.excess_m[jj]) > cfg.group_mps_m[1]
+                   or abs(ax.rate_mps[i] - ax.rate_mps[ii]) > cfg.group_mps_m[0] for ii, jj in kept):
                 kept.append((i, j))
         tc = float(t_s[s0:s0 + cfg.cpi_slots].mean())
         times.append(tc)

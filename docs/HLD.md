@@ -3,7 +3,7 @@
 <table>
 <tr><td><b>Document</b></td><td>DISAC-HLD-001, High-Level Design</td></tr>
 <tr><td><b>System</b></td><td>GPU-accelerated 5G NR Integrated Sensing and Communication (ISAC) for low-altitude drone detection</td></tr>
-<tr><td><b>Issue</b></td><td>2.1, 6 December 2026</td></tr>
+<tr><td><b>Issue</b></td><td>2.2, 9 December 2026</td></tr>
 <tr><td><b>Status</b></td><td>Research prototype. Validated in simulation; the measured-data path is implemented and unit tested</td></tr>
 <tr><td><b>Author</b></td><td>Ramy Reda (Master's research, Electrical Engineering, Electrical Communications)</td></tr>
 <tr><td><b>Companion documents</b></td><td><a href="LLD.md">LLD</a> · <a href="REQUIREMENTS.md">Requirements</a> · <a href="ROADMAP.md">Roadmap</a> · <a href="AUDIT.md">Audit</a> · <a href="LIMITATIONS.md">Limitations</a> · <a href="GPU_SETUP.md">GPU setup</a></td></tr>
@@ -17,6 +17,7 @@
 | 1.1 | Dec 2026 | Results refreshed after the functional audit |
 | 2.0 | Dec 2026 | Document control, requirement identifiers, interface catalogue. New uplink SRS sensing mode. Interoperability with NVIDIA Aerial (E3 replay traces, aerial-isac-sdk metrics). Restyled diagrams |
 | 2.1 | Dec 2026 | Doppler unfolding and full range window (v0.4.0). Joint multistatic association closes risk R4 (v0.5.0) |
+| 2.2 | Dec 2026 | Mode M3 extended to several UEs at once; head-to-head with the NVIDIA ISAC SDK 1.1 (v0.6.0) |
 
 ---
 
@@ -99,7 +100,7 @@ Every link is labelled with its LLD identifier (L1 to L12) and its interface or 
 |---|---|---|---|---|
 | M1 Monostatic | Site's own access RU (downlink) | Co-sited receive-only sensing RU | Range, Doppler, 2D angle | Implemented, simulated |
 | M2 Bistatic / multistatic downlink | Access RU of one site | Sensing RUs of neighbouring sites | Bistatic path, path rate, angle. 3D velocity when fused | Implemented, simulated |
-| M3 Uplink SRS bistatic **(new)** | A UE or fixed CPE transmitting periodic SRS | Ordinary gNB array (2x2 or 1x4) | Excess bistatic path, range rate, angle | Implemented. Runs on E3 replay traces (simulated or measured) |
+| M3 Uplink SRS bistatic / multistatic | One or several UEs or fixed CPEs transmitting periodic SRS | Ordinary gNB array (2x2 or 1x4) | Excess bistatic path, range rate, angle per UE link; position and velocity when several UEs are fused | Implemented. Runs on E3 replay traces (simulated or measured); several UEs fused jointly since v0.6.0 |
 
 M3 needs no new radio hardware. It uses the SRS that the gNB already receives for channel sounding. This is
 the sensing mode of the NVIDIA over-the-air dataset ([R7]). It complements M1 and M2: it is low cost and
@@ -160,7 +161,7 @@ not a dependency.
 
 ## 10. Performance summary
 
-Simulation results after the functional audit (30 PASS, 0 WARN, 0 FAIL). Details are in [AUDIT.md](AUDIT.md).
+Simulation results after the functional audit (32 PASS, 0 WARN, 0 FAIL). Details are in [AUDIT.md](AUDIT.md).
 
 | Scenario | Coverage / Pd | Accuracy | False rate |
 |---|---|---|---|

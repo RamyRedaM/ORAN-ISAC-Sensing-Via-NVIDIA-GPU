@@ -1,14 +1,14 @@
 # Functional Audit
 
-**Date:** 6 December 2026 · **Backend:** CPU (NumPy); no NVIDIA GPU in the audit environment
-**Reproduce:** `python scripts/audit.py` (30 checks, exit code 1 on any failure) and the script runs below.
+**Date:** 9 December 2026 · **Backend:** CPU (NumPy); no NVIDIA GPU in the audit environment
+**Reproduce:** `python scripts/audit.py` (32 checks, exit code 1 on any failure) and the script runs below.
 
 Every module was checked against ground truth (known target position, speed, angle, timing offset) and every
 script was run end to end. PASS = works as specified, WARN = works but reaches a documented limit, FAIL = bug.
 
 ## 1. Result after fixes
 
-**30 PASS · 0 WARN · 0 FAIL** (checks C01 to C25 before fixes: 17 PASS · 1 WARN · 5 FAIL; C26 to C28 added in v0.3.0; C13 and C23 fixed and C29 added in v0.4.0; C24 fixed and C30 added in v0.5.0)
+**32 PASS · 0 WARN · 0 FAIL** (checks C01 to C25 before fixes: 17 PASS · 1 WARN · 5 FAIL; C26 to C28 added in v0.3.0; C13 and C23 fixed and C29 added in v0.4.0; C24 fixed and C30 added in v0.5.0; C31 and C32 added in v0.6.0)
 
 | # | Check | Result | Measured |
 |---|---|---|---|
@@ -38,16 +38,19 @@ script was run end to end. PASS = works as specified, WARN = works but reaches a
 | C24 | Three drones 17 m apart | PASS | coverage 0.87 per drone (the first 2 of 15 frames are the confirmation delay), 0.00 false tracks per frame; was 1.4 before v0.5.0 |
 | C25 | Hovering plastic quad, multistatic end to end | PASS | coverage 0.87, RMSE 2.0 m |
 | C29 | Doppler unfolding from -80 to +80 m/s radial | PASS | 10/10 detected, max speed error 1.13 m/s, no slow target unfolded by mistake |
+| C31 | Multi-UE E3 trace: four UEs on SRS symbols 8 to 11, UE map, read back by this reader and by the SDK's `SrsTrace` | PASS | fp16 round trip max error 6.2e-4 in both readers |
+| C32 | Multi-UE SRS multistatic tracking on a synthetic Scene B capture with impairments (pedestrian and car, 3.2 s) | PASS | tracked 0.95, 0.10 false tracks per frame, horizontal RMSE 1.16 m over 10 frames; gate: tracked ≥ 0.85, false ≤ 0.2, RMSE < 1.5 m (the SDK's measured Scene B results: 0.85 to 1.37 m) |
 | C30 | Association ablation on the C24 frames: greedy vs joint association, each with GNN, Stone Soup JPDA and GM-PHD | PASS | greedy: 0.18 tracked, 2.1 to 2.5 false tracks per frame at the 3 m SDK gate; joint: 0.87 to 0.93 tracked, 0.00 false tracks for all three trackers |
 | C26 | E3 replay trace round trip (NVIDIA Aerial format) | PASS | IQ blob 314,496 B as in the dataset, fp16 error 2e-4 |
-| C27 | Uplink SRS bistatic detection with receive-chain phase drift | PASS | common-phase alignment 6.2 false alarms per CPI; per-chain alignment Pd 1.00, 0 false, range RMSE 0.44 m |
+| C27 | Uplink SRS bistatic detection with receive-chain phase drift | PASS | common-phase alignment 1.0 false alarm per CPI; per-chain alignment Pd 1.00, 0 false, range RMSE 0.44 m (after fixes 9 to 11; 6.2 before) |
 | C28 | SDK-aligned track metrics | PASS | 3 m gate, false per frame and GOSPA match hand-computed values |
 
 ## 2. Scripts run end to end
 
 | Script | Result | Notes |
 |---|---|---|
-| `pytest` (19 tests) | pass | |
+| `pytest` (23 tests) | pass | |
+| `scene_b_benchmark.py` | pass | multi-UE head-to-head with the NVIDIA SDK 1.1 (SDK installed); 13 min on 2 CPU cores |
 | `run_senf_demo.py --beam-mode wide` | pass | |
 | `run_senf_demo.py --beam-mode sweep` | pass | |
 | `run_senf_demo.py --iq-width 0` (no fronthaul model) | pass | |
@@ -73,6 +76,9 @@ script was run end to end. PASS = works as specified, WARN = works but reaches a
 | 6 | Doppler aliasing above 42.8 m/s radial (C13, v0.4.0) | fast targets reported with a wrong speed | `processing.unfold_doppler`: the target is beamformed, Doppler-compensated and range-refined in each half of the CPI; the range walk gives a coarse unambiguous rate that selects the fold number. Applied only above 15 dB SNR and when the coarse rate clearly disagrees, so slow targets are untouched (C29) |
 | 7 | Range window fixed at 2 km monostatic (C23, v0.4.0) | targets from 2 to 2.5 km never processed | `NRConfig.max_path_m` defaults to the full unambiguous path (c / delta_f, 5 km bistatic). Link-level results unchanged: same RMSE and false-track rates as before |
 | 8 | Ghost positions between closely spaced drones (C24, v0.5.0) | 1.4 false tracks per frame with three drones 17 m apart; at the 3 m SDK gate only 36 % of target-frames tracked | Cause: greedy multistatic grouping took the first detection of each link inside 45 m, often from a neighbouring drone. The path-sum gate (fix 5) could not catch it: with three links the three path sums can always be fitted, so the ghost looked precise. `localize.fuse` now scores every pairing of at most one detection per link on path-sum and angle residuals and keeps the best disjoint set (exact per connected component). Point groups with no Doppler on any link are dropped as clutter, like lone ones (fix 4). The link-level demo's multistatic false tracks fall from 0.15 to 0.04 per frame with unchanged RMSE. In the three-site architecture run the fast printed PLA quad loses 4 of 80 frames (coverage 0.90 to 0.85); the other seven targets are unchanged and false tracks are 0.59 vs 0.56 per frame |
+| 9 | SRS CFAR extents read in the wrong order (v0.3.0 to v0.5.0) | The SDK writes extents as (m/s, m): training ±3.1 m/s and ±48.9 m, grouping 0.77 m/s and 6.1 m. `SrsDetectionConfig` read them as (m, m/s), so a target's range sidelobes were each called a detection: up to 4.5 false alarms per CPI per link on a clean multi-UE capture | Fields renamed `guard_mps_m`, `train_mps_m`, `group_mps_m` and read in the SDK's order (`test_cfar_extents_are_rate_then_path`). Single-link synthetic false alarms: A 16.0 to 6.0, B 10.6 to 3.2, C 10.3 to 1.5 per CPI |
+| 10 | Zero-Doppler ghost at a fast target's range (found with fix 9) | The band stop subtracted the plain slow-time mean per tone. A finite window does not average a fast target's tone to zero, so about 1/N of it was removed as "clutter" and came back as a ghost next to zero Doppler, 45 dB under the target: about 1 false alarm per CPI | The band is fitted by Hann-weighted least squares (`doppler_band_stop(tapered=True)`); CFAR training also leaves out the emptied notch rows. Setting D back to 0 false alarms per CPI |
+| 11 | Direct-path delay toggling between two bins | With the direct path between two delay bins, a target near it moved the integer peak from slot to slot. That jitter, a linear phase over the tones, modulated every echo | Sub-bin (parabolic) direct-path delay in `align_to_direct_path`; optional slow-time smoothing of the reference (`align_smooth_slots`) |
 
 ## 4. Open issues (not yet fixed)
 

@@ -29,6 +29,7 @@ File layout (little-endian, packed)::
 """
 from __future__ import annotations
 
+import csv
 import json
 import mmap
 import struct
@@ -170,11 +171,85 @@ def _parse_srs(buf, off: int, end: int) -> SrsRecord:
     return SrsRecord(slot, ues, off, iq_len, buf)
 
 
-class E3Trace:
-    """Memory-mapped reader of the SRS records of an E3 replay trace (v1.2.0)."""
+# --------------------------------------------------------------------------- UE map
+UE_MAP_NAME = "ue_map.csv"
+UE_MAP_COLUMNS = ("rnti", "imsi", "t_start", "t_end")
 
-    def __init__(self, path: str | Path):
+
+@dataclass(frozen=True)
+class Attach:
+    """One row of a UE map: an RNTI one UE (IMSI) held from ``t_start_ns`` to ``t_end_ns`` (TAI)."""
+
+    rnti: int
+    imsi: str | None
+    t_start_ns: int
+    t_end_ns: int | None
+
+    def covers(self, tai_ns: int) -> bool:
+        return self.t_start_ns <= tai_ns and (self.t_end_ns is None or tai_ns <= self.t_end_ns)
+
+
+def _sec_to_ns(x: str) -> int:
+    whole, _, frac = x.strip().partition(".")
+    return int(whole) * 1_000_000_000 + int((frac + "000000000")[:9])
+
+
+def _ns_to_sec(ns: int, up: bool = False) -> str:
+    us = -(-ns // 1000) if up else ns // 1000
+    return f"{us // 1_000_000}.{us % 1_000_000:06d}"
+
+
+@dataclass
+class UeMap:
+    """Which UE held which RNTI when: the dataset's ``ue_map.csv`` beside each trace.
+
+    A UE that re-attaches gets a new RNTI, so a trace names the same phone by several RNTIs
+    over a run; the map ties them back to one IMSI (columns ``rnti`` in hex, ``imsi``,
+    ``t_start``, ``t_end`` in TAI seconds, ``t_end`` empty while attached). Same format as the
+    NVIDIA SDK's ``UeMap``.
+    """
+
+    attaches: list
+
+    @classmethod
+    def read(cls, path: str | Path) -> "UeMap":
+        text = Path(path).read_text()
+        rows = list(csv.DictReader(text[: text.rfind("\n") + 1].splitlines()))
+        out = []
+        for r in rows:
+            out.append(Attach(int(r["rnti"], 16), r.get("imsi") or None, _sec_to_ns(r["t_start"]),
+                              _sec_to_ns(r["t_end"]) if r.get("t_end") else None))
+        return cls(out)
+
+    def write(self, path: str | Path) -> None:
+        with open(path, "w", newline="") as f:
+            w = csv.writer(f, lineterminator="\n")
+            w.writerow(UE_MAP_COLUMNS)
+            for a in self.attaches:
+                w.writerow([f"{a.rnti:x}", a.imsi or "", _ns_to_sec(a.t_start_ns),
+                            "" if a.t_end_ns is None else _ns_to_sec(a.t_end_ns, up=True)])
+
+    def imsi_at(self, rnti: int, tai_ns: int) -> str | None:
+        best = None
+        for a in self.attaches:
+            if a.rnti == rnti and a.covers(tai_ns) and (best is None or a.t_start_ns > best.t_start_ns):
+                best = a
+        return None if best is None else best.imsi
+
+
+class E3Trace:
+    """Memory-mapped reader of the SRS records of an E3 replay trace (v1.2.0).
+
+    ``ue_map``: path of a ``ue_map.csv``, or ``"auto"`` (default) to load the one beside the trace
+    if present. With a map, :meth:`read_csi` and :meth:`ues` can name a UE by IMSI.
+    """
+
+    def __init__(self, path: str | Path, ue_map: str | Path | None = "auto"):
         self.path = Path(path)
+        if ue_map == "auto":
+            cand = self.path.parent / UE_MAP_NAME
+            ue_map = cand if cand.exists() else None
+        self.ue_map = UeMap.read(ue_map) if ue_map else None
         self._fh = open(self.path, "rb")
         self._mm = mmap.mmap(self._fh.fileno(), 0, access=mmap.ACCESS_READ)
         magic, self.version, self.shm_layout, _ = FILE_HDR.unpack_from(self._mm, 0)
@@ -213,10 +288,32 @@ class E3Trace:
                     seen.append(u["rnti"])
         return seen
 
+    def _imsi(self, rnti: int, tai_ns: int) -> str | None:
+        return self.ue_map.imsi_at(rnti, tai_ns) if self.ue_map else None
+
+    def ues(self) -> list[dict]:
+        """One entry per UE (by IMSI when a UE map is loaded, else by RNTI): its identity, RNTIs,
+        record count, time span and SRS symbol / comb offset."""
+        out = {}
+        for r in self:
+            tai = r.slot["timestamp_tai_ns"]
+            for u in r.ues:
+                imsi = self._imsi(u["rnti"], tai)
+                key = imsi or f"rnti:{u['rnti']:x}"
+                e = out.setdefault(key, {"id": key, "imsi": imsi, "rntis": [], "n_records": 0,
+                                         "t0_s": r.time_s, "t1_s": r.time_s,
+                                         "start_sym": u["start_sym"], "comb_offset": u["comb_offset"]})
+                if u["rnti"] not in e["rntis"]:
+                    e["rntis"].append(u["rnti"])
+                e["n_records"] += 1
+                e["t1_s"] = r.time_s
+        return list(out.values())
+
     def read_csi(self, rnti: int | None = None, start: int = 0, stop: int | None = None,
-                 band_start_sc: int = 0):
+                 band_start_sc: int = 0, imsi: str | None = None):
         """Least-squares comb CSI of one UE.
 
+        Select the UE by ``rnti`` or, with a UE map, by ``imsi`` (follows the UE across re-attaches).
         Returns ``(H, t_s, toa_us, ue_cfg)`` with ``H`` complex64 ``[n_rx, n_slots, n_tones]``
         (antenna, slot, tone, the same axis order as the SDK's ``read_csi``), slot times from
         the TAI clock, the receiver's time-of-arrival per slot and the UE's SRS configuration.
@@ -224,7 +321,11 @@ class E3Trace:
         rows, times, toas, cfg, pilot = [], [], [], None, None
         k = 0
         for rec in self:
-            ue = next((u for u in rec.ues if rnti is None or u["rnti"] == rnti), None)
+            if imsi is not None:
+                tai = rec.slot["timestamp_tai_ns"]
+                ue = next((u for u in rec.ues if self._imsi(u["rnti"], tai) == imsi), None)
+            else:
+                ue = next((u for u in rec.ues if rnti is None or u["rnti"] == rnti), None)
             if ue is None:
                 continue
             if k < start:
@@ -282,31 +383,64 @@ def write_trace(path: str | Path, H: np.ndarray, slot_rate_hz: float = 400.0, *,
     agent replaying into a dApp) recovers it. Returns the number of records written.
     """
     ue = ue_defaults(**(ue or {}))
-    x, tones = srs_pilot(ue["config_idx"], ue["sequence_id"], ue["comb_size"], ue["comb_offset"],
-                         ue["cyclic_shift"])
-    n_rx, n_slots, n_tones = H.shape
-    if n_tones != tones.size:
-        raise ValueError(f"H has {n_tones} tones, the SRS configuration has {tones.size}")
+    ue["start_sym"] = min(int(ue["start_sym"]), n_sym_buf - 1)
+    return write_trace_multi(path, [H], [ue], slot_rate_hz, scs_hz=scs_hz, t0_ns=t0_ns,
+                             toa_us=None if toa_us is None else [toa_us], cell_start_sym=0, n_sym_buf=n_sym_buf)
+
+
+def write_trace_multi(path: str | Path, H_list: list, ues: list, slot_rate_hz: float = 400.0, *,
+                      scs_hz: float = 30e3, t0_ns: int = 1_000_000_000, toa_us: list | None = None,
+                      cell_start_sym: int | None = None, n_sym_buf: int | None = None,
+                      n_slots_hint: int | None = None) -> int:
+    """Write several UEs' comb CSI as one cell's E3 replay trace, every UE in every record.
+
+    ``H_list[k]`` is UE k's CSI ``[n_rx, n_slots, n_tones]``; ``ues[k]`` its SrsUeMetrics
+    overrides (``rnti``, ``start_sym``, ``comb_offset``, ``cyclic_shift`` ...). UEs on different
+    SRS symbols, comb offsets or cyclic shifts are superimposed on one cell grid
+    ``[n_rx, n_sym, 3276]`` spanning ``cell_start_sym`` onwards, as the gNB's front-haul carries
+    them and as the dataset's Scene B runs (four UEs) are recorded. ``H_list`` may also be a
+    callable ``f(slot) -> [csi [n_rx, n_tones] per UE]`` with ``n_slots_hint`` slots, so a long
+    capture is generated and written slot by slot without holding it in memory.
+    """
+    ues = [ue_defaults(**u) for u in ues]
+    if callable(H_list):                       # streaming: H_list(s) -> [ [n_rx, n_tones] per UE ]
+        slot_csi, n_rx, n_slots = H_list, None, int(n_slots_hint)
+    else:
+        n_rx, n_slots, _ = H_list[0].shape
+        slot_csi = lambda s: [H[:, s, :] for H in H_list]
+    syms = [int(u["start_sym"]) for u in ues]
+    c0 = min(syms) if cell_start_sym is None else int(cell_start_sym)
+    nsym = (max(syms) - c0 + 1) if n_sym_buf is None else int(n_sym_buf)
+    pilots = [srs_pilot(u["config_idx"], u["sequence_id"], u["comb_size"], u["comb_offset"], u["cyclic_shift"])
+              for u in ues]
+    if not callable(H_list):
+        for H, (x, tones) in zip(H_list, pilots):
+            if H.shape != (n_rx, n_slots, tones.size):
+                raise ValueError(f"CSI shape {H.shape} does not match the SRS configuration ({tones.size} tones)")
     slots_per_frame = int(round(10 * scs_hz / 15e3))        # 20 slots per 10 ms frame at 30 kHz
     stride = max(1, int(round(slots_per_frame * 100 / slot_rate_hz)))
     dt_ns = int(round(1e9 / slot_rate_hz))
-    sym = min(int(ue["start_sym"]), n_sym_buf - 1)
     with open(path, "wb") as f:
         f.write(FILE_HDR.pack(MAGIC, VERSION_1_2, SHM_LAYOUT_VERSION, 0))
         for s in range(n_slots):
-            grid = np.zeros((n_rx, n_sym_buf, GRID_SC), np.complex64)
-            grid[:, sym, tones] = H[:, s, :] * x[None, :]
+            hs = slot_csi(s)
+            n_rx = hs[0].shape[0]
+            grid = np.zeros((n_rx, nsym, GRID_SC), np.complex64)
+            for h, u, (x, tones) in zip(hs, ues, pilots):
+                grid[:, int(u["start_sym"]) - c0, tones] += h * x[None, :]
             iq = pack_iq(grid)
             abs_slot = s * stride
             ts = t0_ns + s * dt_ns
             slot = dict(timestamp_ns=ts, timestamp_tai_ns=ts, sfn=(abs_slot // slots_per_frame) % 1024,
                         slot=abs_slot % slots_per_frame, cell_id=0, n_cells=1, n_rx_ant_srs=n_rx,
-                        srs_cell_start_sym=0, srs_cell_n_srs_sym=n_sym_buf, n_srs_ue=1, n_prb_ul_bwp=GRID_PRB)
-            u = dict(ue, start_sym=sym, srs_hest_size=0, srs_rb_snr_size=0)
-            if toa_us is not None:
-                u["toa_us"] = float(toa_us[s])
-            body = (SLOT_FMT.pack(*(slot[k] for k in SLOT_FIELDS)) + UE_FMT.pack(*(u[k] for k in UE_FIELDS))
-                    + BLOB_HDR.pack(len(iq)) + iq + BLOB_HDR.pack(0) + BLOB_HDR.pack(0))
+                        srs_cell_start_sym=c0, srs_cell_n_srs_sym=nsym, n_srs_ue=len(ues), n_prb_ul_bwp=GRID_PRB)
+            body = SLOT_FMT.pack(*(slot[k] for k in SLOT_FIELDS))
+            for k, u in enumerate(ues):
+                uu = dict(u, srs_hest_size=0, srs_rb_snr_size=0)
+                if toa_us is not None:
+                    uu["toa_us"] = float(toa_us[k][s])
+                body += UE_FMT.pack(*(uu[f] for f in UE_FIELDS))
+            body += BLOB_HDR.pack(len(iq)) + iq + b"".join(BLOB_HDR.pack(0) * 2 for _ in ues)
             f.write(REC_HDR.pack(TAG_SRS, 0, len(body)))
             f.write(body)
     return n_slots
@@ -328,6 +462,8 @@ class SrsLinkGeometry:
     dv_m: float
     yaw_deg: float
     n_slots: int
+    imsi: str | None = None          # the UE's IMSI, which ties a capture's UE to this link
+    srs_sym: int | None = None
 
     @property
     def baseline_m(self) -> float:
@@ -353,7 +489,8 @@ def load_network(path: str | Path) -> tuple[list[SrsLinkGeometry], dict]:
             ln["tx"], ln["rx"], np.asarray(tx["pose"]["position"], float), np.asarray(rx["pose"]["position"], float),
             float(fc), int(arr.get("n_rows", 1)), int(arr.get("n_cols", 1)),
             float(arr.get("horizontal_spacing_m", 0.5 * 3e8 / fc)), float(arr.get("vertical_spacing_m", 0.5 * 3e8 / fc)),
-            float(ypr[0]), int(ln.get("n_slots", 256))))
+            float(ypr[0]), int(ln.get("n_slots", 256)),
+            tx.get("imsi") or rx.get("imsi"), (ln.get("srs") or {}).get("sym_idx")))
     return links, nr
 
 

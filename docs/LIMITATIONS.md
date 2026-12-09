@@ -91,3 +91,17 @@ hardware.
 | Bistatic in TDD | Sensing-slot scheduling or UE illuminators on a testbed | P2 / WP2 |
 | Classifier on simulated data | Flight campaign and retraining | P4 / WP4 |
 | Bands beyond n78 | Band-specific RUs or channel sounders | B1 to B3 / WP5 |
+
+## Multi-UE uplink sensing (v0.6.0)
+
+* **Measured data not yet run here.** The multi-UE chain and the dataset runner are tested on synthetic captures in
+  the dataset's exact file layout. The build environment cannot reach Hugging Face, so the measured Scene B runs
+  (`scripts/dataset_benchmark.py`) still have to be run on a machine that can.
+* **Synthetic impairments are a model.** The per-chain phase drift that separates this chain from the SDK chain in
+  the head-to-head is an assumption; chains that share one local oscillator drift together, and then both chains
+  cope.
+* **Ground targets only.** The fusion places targets at a height prior, like the SDK tracker. Drones at unknown
+  height need a vertical aperture (roadmap item A5).
+* **2x2 panel ambiguity.** The 0.145 m spacing is 1.75 wavelengths, so azimuth has grating-lobe candidates; the
+  fusion carries all of them and lets the path sums decide, but two targets on the same ellipses can still swap.
+

@@ -89,6 +89,7 @@ is listed wherever it exists; RU and switch firmware comes from the hardware ven
 4. [Key results](#key-results)
 5. [System architecture](#system-architecture)
 6. [Measured-data path: NVIDIA Aerial E3 traces and uplink SRS sensing](#measured-data-path-nvidia-aerial-e3-traces-and-uplink-srs-sensing)
+   · [Multi-UE uplink sensing, head to head with the NVIDIA SDK](#multi-ue-uplink-sensing-head-to-head-with-the-nvidia-sdk)
 7. [Running on NVIDIA GPUs](#running-on-nvidia-gpus)
 8. [Hardware, software and standards](#hardware-software-and-standards)
 9. [Band roadmap: n41, n77, n78, FR3 cmWave, FR2 mmWave](#band-roadmap)
@@ -109,6 +110,10 @@ is from simulation on CPU.
 
 | Release | Improvement | Effect |
 |---|---|---|
+| **v0.6.0** (Dec 2026) | **Multi-UE uplink SRS multistatic sensing** (`srs_multistatic.py`): every phone is an illuminator; the four UE-to-gNB links are associated jointly with the v0.5 exact-cover method, using path sums, a height prior, the grating-ambiguous azimuth and rate consistency | Synthetic Scene B (4 UEs, pedestrian and car): **100 % tracked, 0 false tracks**, 0.22 m RMSE, with or without radio impairments |
+| | **Head to head with the NVIDIA Aerial ISAC SDK 1.1** on the same capture, detectors and trackers crossed through the SDK's own observations format, all scored by the SDK's `score_tracks` (`scripts/scene_b_benchmark.py`) | Clean capture: this chain 1.00 tracked, GOSPA 0.29 m; SDK chain 0.94, GOSPA 0.57 m. With a phase drift per receive chain the SDK chain tracks 44 % ([details](#multi-ue-uplink-sensing-head-to-head-with-the-nvidia-sdk)) |
+| | **Dataset runner** for the measured Scene B runs, with NVIDIA's published results side by side (`scripts/dataset_benchmark.py`); multi-UE trace writer, `ue_map.csv` (UE by IMSI across re-attach) | Ready for the 130 GB dataset on a machine that can reach Hugging Face |
+| | **Three SRS detector fixes**: CFAR extents read in the SDK's (m/s, m) order; Hann-weighted clutter-band fit; sub-bin direct-path delay | Single-link false alarms per CPI with the SDK setting: 10.3 to 1.5, per-chain alignment still 0 |
 | **v0.5.0** (Dec 2026) | **Joint multistatic association.** Every pairing of detections across links is scored on path length and angle; the best set that uses each detection once is kept (`localize.fuse`) | Three drones 17 m apart: false tracks **1.4 to 0** per frame (audit C24). Link-level demo, multistatic: **0.15 to 0.04** false tracks per frame |
 | | **Tracker benchmark** with the open-source Stone Soup framework: built-in GNN vs JPDA vs GM-PHD, each with old and new association (`scripts/tracker_benchmark.py`, [figure](#key-results)) | Shows the association, not the tracker, was the limit: with the new association all three trackers reach 0 false tracks and 93 to 97 % tracked at the 3 m SDK gate |
 | | Doppler-free point groups on all links dropped as clutter (swaying trees) | Removes a persistent static ghost in dense scenes |
@@ -116,10 +121,10 @@ is from simulation on CPU.
 | | **Full unambiguous range window** processed by default | Monostatic coverage **2.0 to 2.5 km** (5 km bistatic path); a 2.2 km target is now detected (C23) |
 | | **Roadmap phase P1b**: eight standards and ecosystem items with measurable exit gates ([ROADMAP.md](docs/ROADMAP.md)) | 3GPP Rel-19 channel model, open baselines, NeuralMTI comparison, O-RAN dApp, height from uplink, tracker upgrade (done in v0.5.0), digital twin, public micro-Doppler data |
 | **v0.3.0** (Dec 2026) | **NVIDIA Aerial interoperability**: reader and writer for the E3 replay trace format of the `aerial-isac-srs-iq` OTA dataset, `network.json` / `targets.json` loaders | The system can run on NVIDIA's measured data with the same input format |
-| | **Uplink SRS bistatic sensing** (mode M3): Doppler band stop, static spatial null, per-receive-chain direct-path alignment | Synthetic trace with receive-chain phase drift: false alarms **6.2 to 0** per CPI, Pd 1.00 (C27) |
+| | **Uplink SRS bistatic sensing** (mode M3): Doppler band stop, static spatial null, per-receive-chain direct-path alignment | Synthetic trace with receive-chain phase drift: false alarms **1.5 to 0** per CPI, Pd 1.00 (C27; figures after the v0.6.0 detector fixes) |
 | | **KPIs aligned with the aerial-isac-sdk** (3 m gate, false tracks per frame, GOSPA) | Results here and NVIDIA's can be compared directly |
 | | HLD / LLD issue 2.0 and redrawn schematics: every link with its ID, interface and protocol, automatic light and dark versions | Interface catalogue L1 to L12 |
-| **v0.2.x** (Dec 2026) | **Functional audit** of every module and script, 5 fixes (empty-scene crash, DoA quantisation, bistatic sync window, clutter leaks, cross-link consistency gate) | Audit before fixes: 17 pass, 5 fail. Now **30 pass, 0 warnings, 0 failures** |
+| **v0.2.x** (Dec 2026) | **Functional audit** of every module and script, 5 fixes (empty-scene crash, DoA quantisation, bistatic sync window, clutter leaks, cross-link consistency gate) | Audit before fixes: 17 pass, 5 fail. Now **32 pass, 0 warnings, 0 failures** |
 
 **Open items:** in the full three-site run the fast printed PLA quad is tracked 85 % of the time (90 % before
 v0.5.0), and the GPU path has not yet run on NVIDIA hardware. Details are in [AUDIT.md](docs/AUDIT.md) and
@@ -171,8 +176,9 @@ All figures are from simulation on CPU (see [limitations](#validation-status-and
 | Fronthaul bits needed | **12-bit BFP**: 9-bit gives 441 false detections per CPI on a bistatic link with a steered beam, 12-bit gives 4 |
 | Steered sensing beams + track dwells vs one wide beam | similar after the audit fixes (**0.60 vs 0.59** false tracks per frame); kept as an option |
 | Uplink SRS bistatic, synthetic E3 trace with receive-chain phase drift | **Pd 1.00, 0 false alarms per CPI**, excess-path RMSE 0.39 m |
+| Multi-UE uplink SRS, synthetic Scene B, 4 phones (audit C32) | **100 % tracked, 0 false tracks**, 0.22 m RMSE; NVIDIA SDK chain on the same clean capture 94 %, 0.27 m |
 | Three drones 17 m apart, multistatic (audit C24) | **0 false tracks per frame** with joint association (1.4 with the earlier greedy grouping) |
-| Functional audit (`scripts/audit.py`, 30 checks) | **30 pass, 0 warnings, 0 failures** after fixing 8 issues ([AUDIT.md](docs/AUDIT.md)) |
+| Functional audit (`scripts/audit.py`, 32 checks) | **32 pass, 0 warnings, 0 failures** after fixing 11 issues ([AUDIT.md](docs/AUDIT.md)) |
 
 **Closely spaced drones (roadmap item A6).** Three drones 17 m apart are seen by one monostatic and two
 bistatic links. When detections are grouped first-come across links, a drone's detection on one link is
@@ -240,7 +246,7 @@ Full documents:
 * **[ROADMAP.md](docs/ROADMAP.md)**: phases, multi-band plan, engineering backlog
 * **[LIMITATIONS.md](docs/LIMITATIONS.md)**: what is not yet proven, and why results are from the CPU
 * **[GPU_SETUP.md](docs/GPU_SETUP.md)**: driver, CUDA and CuPy requirements, install and verification on NVIDIA GPUs
-* **[AUDIT.md](docs/AUDIT.md)**: functional audit of every module (30 checks), bugs found and fixed, open issues
+* **[AUDIT.md](docs/AUDIT.md)**: functional audit of every module (32 checks), bugs found and fixed, open issues
 
 ## Measured-data path: NVIDIA Aerial E3 traces and uplink SRS sensing
 
@@ -269,15 +275,71 @@ python scripts/srs_trace_pipeline.py --trace run-002/srs_iq.trace \
 
 | Synthetic UE-to-gNB SRS link (2x2 array, receive-chain phase drift) | Pd | False alarms per CPI |
 |---|---|---|
-| Slow-time mean removal | 1.00 | 10.6 |
-| Band ±0.78 Hz + spatial null rank 1 | 1.00 | 10.3 |
+| Slow-time mean removal | 1.00 | 3.2 |
+| Band ±0.78 Hz + spatial null rank 1 | 1.00 | 1.5 |
 | Same + per-chain direct-path alignment | **1.00** | **0.0** |
 
 <p align="center"><img src="results/srs_trace/srs_rd_maps.png" alt="SRS range-Doppler maps" width="100%"/></p>
 
 The code is independent, needs NumPy only, and the SDK is not a dependency. Design details are in
 [HLD section 7](docs/HLD.md#7-nvidia-aerial-interoperability) and [LLD sections 5 and 6](docs/LLD.md#5-uplink-srs-pipeline-m3).
-The dataset (about 141 GB) has not been run here yet; that is the next step of roadmap phase P1 ([ROADMAP.md](docs/ROADMAP.md)).
+Several UEs at once are covered in the next section.
+
+## Multi-UE uplink sensing, head to head with the NVIDIA SDK
+
+NVIDIA's second sample dApp in ISAC SDK 1.1 (`isac-dapp-002`) does multistatic tracking from every UE in a cell. This
+release adds the same capability here, built on the system's own detector and joint association, and compares the
+two on identical input.
+
+**How it works** (`droneisac/srs_multistatic.py`). Each phone's SRS reaches the gNB panel as one bistatic link, so
+four phones give four ellipses through every target. Per CPI, every combination of at most one detection per link
+is solved for a position at a height prior and scored on the path-sum residuals, the 2x2 panel's azimuth (with all
+its grating-lobe candidates), and how well the path rates fit one velocity. The best set of combinations that uses
+each detection once is kept (the same exact cover as the downlink fusion), and a track is confirmed at once when three
+or more links agree.
+
+**The comparison** (`scripts/scene_b_benchmark.py`). A synthetic capture is written in the dataset's exact layout
+(`srs_iq.trace`, `ue_map.csv`, `network.json`, `world.json`) with Scene B's geometry: four UEs, a gNB with a 2x2 panel,
+a walking pedestrian and a car. Both detectors and both trackers are crossed. Detections move between them through
+the SDK's own observations format, and every row is scored by the SDK's `score_tracks` (3 m gate). The SDK runs with
+the settings NVIDIA publishes for Scene B (`examples/ota`).
+
+| Capture | Detector + tracker | Tracked | False tracks per frame | Horizontal RMSE | GOSPA |
+|---|---|---|---|---|---|
+| Clean | **this system + this system** | **1.000** | **0.000** | **0.22 m** | **0.29 m** |
+| Clean | SDK + SDK | 0.944 | 0.000 | 0.27 m | 0.57 m |
+| Clean | this detector + SDK tracker | 0.639 | 0.000 | 0.21 m | 1.55 m |
+| Clean | SDK detector + this tracker | 0.750 | 0.444 | 0.77 m | 1.83 m |
+| Impaired | **this system + this system** | **1.000** | **0.000** | **0.22 m** | **0.29 m** |
+| Impaired | SDK + SDK | 0.444 | 0.222 | 2.00 m | 3.07 m |
+
+<p align="center"><img src="results/scene_b/scene_b_benchmark.png" alt="Multi-UE SRS head to head with the NVIDIA SDK" width="100%"/></p>
+
+How to read it:
+
+* **On clean data the SDK's detector is the more sensitive one** (Pd 0.92 against 0.86 per link, by the SDK's
+  `score`). The fused result is better here because the joint association also uses the panel's azimuth and the rate
+  consistency, which the SDK tracker does not use, and confirms a track as soon as three links agree.
+* **The impaired capture is this project's own impairment model**: carrier offsets up to 44 Hz, oscillator phase
+  drift, 15 ns timing-advance jitter (reported per slot in `toa_us`, as a gNB does) and a phase drift of 0.1 Hz/√s
+  per receive chain. With all of them, the SDK detector's Pd per link falls from 0.92 to 0.71 and its false alarms
+  rise from 0.5 to 10.2 per snapshot. Tried one at a time, the SDK chain absorbs the carrier offset, the phase drift
+  and the timing jitter; the per-chain drift alone accounts for the loss, and the per-chain alignment of this chain
+  removes it. NVIDIA's own results on the measured runs (below) show
+  that the real Scene B radios do not break its chain, so this row measures robustness to that one effect, not the
+  SDK on real data.
+* Each half of a chain is tuned for its own other half: mixing detector and tracker costs both.
+
+**Measured data next.** `scripts/dataset_benchmark.py` runs the same chain on the measured Scene B runs (002 to 006)
+and prints NVIDIA's published numbers beside it (tracked 0.67 to 1.00, false tracks 0.003 to 0.72 per frame,
+RMSE 0.85 to 1.37 m, depending on run and estimator). The dataset sits on Hugging Face, which this build environment
+cannot reach, so that run is the next step:
+
+```bash
+pip install huggingface_hub
+python scripts/dataset_benchmark.py --download --root ~/aerial-isac-srs-iq --runs 004   # one run, about 15 GB
+python scripts/dataset_benchmark.py --root ~/aerial-isac-srs-iq                         # runs 002 to 006
+```
 
 ## Running on NVIDIA GPUs
 
@@ -410,7 +472,8 @@ python scripts/benchmark.py                                    # per-CPI timing 
 python scripts/srs_trace_pipeline.py                           # uplink SRS sensing on an E3 replay trace
 pip install stonesoup                                          # optional: JPDA and GM-PHD trackers
 python scripts/tracker_benchmark.py                            # closely spaced drones: association and tracker comparison
-python scripts/audit.py                                        # 30 ground-truth checks: PASS / WARN / FAIL
+python scripts/scene_b_benchmark.py                           # multi-UE SRS vs the NVIDIA SDK (SDK optional)
+python scripts/audit.py                                        # 32 ground-truth checks: PASS / WARN / FAIL
 pytest -q
 ```
 
@@ -429,6 +492,7 @@ droneisac/
   fronthaul.py   O-RAN 7.2x IQ tap: AGC, 16-bit, block floating point, data volume
   processing.py  Stage 1 periodogram and Stage 2 detection, DoA, range-azimuth map
   srs_sensing.py uplink SRS bistatic chain (band stop, spatial null, CFAR, DoA) and synthetic SRS scene
+  srs_multistatic.py  multi-UE SRS: synthetic Scene B captures, joint association across UE links, SDK observations exchange
   e3trace.py     NVIDIA Aerial E3 replay trace reader / writer, SRS pilot, network.json / targets.json
   metrics.py     KPIs aligned with aerial-isac-sdk (3 m gate, false per frame, GOSPA)
   localize.py    monostatic / bistatic geometry, joint multistatic association, Gauss-Newton fusion, 3D velocity
@@ -439,7 +503,7 @@ droneisac/
   scenario.py    demo network and targets
   pipeline.py    link-level end-to-end loop
 scripts/         run_senf_demo, srs_trace_pipeline, fronthaul_study, band_study, rcs_and_range, run_demo,
-                 tracker_benchmark, benchmark, gpu_check, audit;
+                 tracker_benchmark, scene_b_benchmark, dataset_benchmark, benchmark, gpu_check, audit;
                  video/ (precompute.py + render.py for the demo video)
 media/           demo video (MP4), GIF preview and poster
 docs/            HLD, LLD, REQUIREMENTS, ROADMAP, LIMITATIONS, GPU_SETUP, AUDIT; diagrams/ (PNG; sources in diagrams/src/diagrams.py)

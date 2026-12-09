@@ -26,7 +26,7 @@ each has a measurable exit gate so results stay comparable with other groups.
 |---|---|---|---|
 | A1 | 3GPP Release 19 ISAC channel model (TR 38.901 target channel + background channel, UAV RCS, UMa-AV) as a channel option | Results comparable with 3GPP calibration and with published simulators | Single-link statistics match the TR 38.901 ISAC calibration within tolerance |
 | A2 | Benchmark against open baselines: NIST 5GNRad (gNB monostatic UAV sensing) and OpenISAC (real-time OFDM-ISAC on SDR) | Independent reference for missed detection and position error | Same scenario, same KPIs, differences explained |
-| A3 | Run the uplink SRS chain on the `nvidia/aerial-isac-srs-iq` OTA runs and compare with the SDK, including NeuralMTI from ISAC SDK 1.1 | First measured-data result; classical vs learned clutter suppression | KPIs reported with the SDK definitions (3 m gate) |
+| A3 | Run the uplink SRS chain on the `nvidia/aerial-isac-srs-iq` OTA runs and compare with the SDK, including NeuralMTI from ISAC SDK 1.1 | First measured-data result; classical vs learned clutter suppression | KPIs reported with the SDK definitions (3 m gate). **v0.6.0:** multi-UE chain, SDK head-to-head on synthetic Scene B and the dataset runner are done; the measured run itself is pending (needs Hugging Face access) |
 | A4 | Package Stage 1 + Stage 2 as an O-RAN dApp on the E3 interface (NVIDIA dApp framework or the OAI dApp framework) | Native Open RAN deployment path, next to the fronthaul tap | Detections delivered through E3 from a replayed trace |
 | A5 | Several SRS illuminators (multi-UE) and a 2 x 4 planar gNB array in uplink mode | One bistatic pair cannot observe elevation | Height error under 3 m on synthetic and measured traces |
 | A6 | Multi-target tracker upgrade: JPDA and GM-PHD through the open-source Stone Soup framework, GOSPA scoring | Closes audit warning C24 (drones 17 m apart) | **Done in v0.5.0:** 0.00 false tracks per frame in C24 (was 1.4) |
@@ -35,6 +35,12 @@ each has a measurable exit gate so results stay comparable with other groups.
 
 **Done in v0.4.0:** Doppler ambiguity resolution from the intra-CPI range walk (audit C13, C29) and processing of
 the full comb-2 unambiguous range, 2.5 km monostatic (audit C23).
+
+**Done in v0.6.0 (A3, first part):** multi-UE uplink SRS multistatic sensing (`srs_multistatic.py`), a synthetic
+Scene B capture in the dataset's file layout, a crossed head-to-head with the NVIDIA ISAC SDK 1.1 scored by the SDK's
+own `score_tracks` (`scripts/scene_b_benchmark.py`), and a runner for the measured runs with NVIDIA's published
+numbers alongside (`scripts/dataset_benchmark.py`). Three SRS detector bugs found on the way are fixed (AUDIT.md 9 to
+11). Next: the measured runs, then NeuralMTI as an optional stage between the clutter band and the CFAR.
 
 **Done in v0.5.0 (A6):** the C24 false tracks came from the multistatic association, not the tracker. Greedy
 grouping paired detections of different drones across links, and with three links the three path sums can

@@ -2,7 +2,7 @@
 
 <table>
 <tr><td><b>Document</b></td><td>DISAC-LLD-001, Low-Level Design</td></tr>
-<tr><td><b>Issue</b></td><td>2.1, 6 December 2026</td></tr>
+<tr><td><b>Issue</b></td><td>2.2, 9 December 2026</td></tr>
 <tr><td><b>Status</b></td><td>Research prototype</td></tr>
 <tr><td><b>Author</b></td><td>Ramy Reda (Master's research, Electrical Engineering, Electrical Communications)</td></tr>
 <tr><td><b>Parent</b></td><td><a href="HLD.md">DISAC-HLD-001</a>. Link identifiers L1 to L12 are also used in <a href="REQUIREMENTS.md">REQUIREMENTS.md</a></td></tr>
@@ -13,6 +13,7 @@
 | 1.0 | Nov 2026 | Site hardware, waveform, GPU pipeline, message schemas |
 | 2.0 | Dec 2026 | Interface catalogue with L12 (E3). Uplink SRS pipeline. E3 replay trace format. SDK-aligned KPIs. Module map and verification matrix |
 | 2.1 | Dec 2026 | Joint multistatic association in `localize.py`; optional Stone Soup trackers; tracker benchmark (v0.5.0) |
+| 2.2 | Dec 2026 | Multi-UE SRS multistatic sensing (section 5.1), UE map, SDK observations exchange; three SRS detector fixes (v0.6.0) |
 
 ---
 
@@ -106,11 +107,11 @@ The GPU target is under 20 ms per link, so one edge GPU serves three links with 
 |---|---|---|---|
 | 1 | Read the slot record and slice the UE's SRS symbol from the `[A, n_sym, 3276]` fp16 grid | | `e3trace.E3Trace` |
 | 2 | Despread: `H = Y[tones] * conj(x)`, with x the TS 38.211 Zadoff-Chu pilot | comb 2, C_SRS 61, n_ID 40 | `e3trace.srs_pilot`, `E3Trace.read_csi` |
-| 3 | Find the direct path in each slot's delay profile (8x oversampled). Remove its delay (UE timing advance) and phase | phase per receive chain | `srs_sensing.align_to_direct_path` |
-| 4 | Project out all slow-time components inside ±band around zero Doppler (orthonormal band basis) | 0.78 Hz | `srs_sensing.doppler_band_stop` |
+| 3 | Find the direct path in each slot's delay profile (8x oversampled, sub-bin parabolic peak). Remove its delay (UE timing advance) and phase | phase per receive chain | `srs_sensing.align_to_direct_path` |
+| 4 | Remove all slow-time components inside ±band around zero Doppler (band basis fitted by Hann-weighted least squares) | 0.78 Hz | `srs_sensing.doppler_band_stop` |
 | 5 | Project out the strongest spatial signatures of the slow-time mean channel | rank 1 | `srs_sensing.spatial_null` |
 | 6 | Delay IFFT (Hann, 2x oversampled), Doppler FFT (Hann, 2x), power summed over antennas | | `srs_sensing.range_doppler` |
-| 7 | 2D CA-CFAR, local maxima, grouping within 0.77 m and 6.1 m/s | Pfa 1e-10 | `srs_sensing.cfar`, `detect_cpis` |
+| 7 | 2D CA-CFAR (training ±3.1 m/s and ±48.9 m, notch rows excluded), local maxima, grouping within 0.77 m/s and 6.1 m | Pfa 1e-10 | `srs_sensing.cfar`, `detect_cpis` |
 | 8 | Bartlett DoA on the unprojected cube. Flagged as ambiguous when spacing exceeds λ/2 | | `srs_sensing.bartlett_azimuth` |
 
 **Why per-chain alignment (decision D8).** Each receive chain's phase drift multiplies every path on that chain.
@@ -125,10 +126,13 @@ chain drift 0.1 Hz/√s, 1280 slots. Run `python scripts/srs_trace_pipeline.py`;
 
 | Setting | Pd | False alarms per CPI | Excess-path RMSE |
 |---|---|---|---|
-| A. No clutter suppression | 0.70 | 16.0 | 0.38 m |
-| B. Slow-time mean removal | 1.00 | 10.6 | 0.39 m |
-| C. Band ±0.78 Hz + spatial null rank 1 (SDK measured-data setting) | 1.00 | 10.3 | 0.51 m |
+| A. No clutter suppression | 1.00 | 6.0 | 0.39 m |
+| B. Slow-time mean removal | 1.00 | 3.2 | 0.39 m |
+| C. Band ±0.78 Hz + spatial null rank 1 (SDK measured-data setting) | 1.00 | 1.5 | 0.51 m |
 | D. C + per-chain direct-path alignment | **1.00** | **0.0** | **0.39 m** |
+
+Numbers since v0.6.0, after three detector fixes (AUDIT.md bugs 9 to 11). Until v0.5.0 the CFAR extents
+were read in the wrong order, which inflated false alarms in A to C (16.0, 10.6, 10.3).
 
 <p align="center"><img src="../results/srs_trace/srs_rd_maps.png" alt="SRS range-Doppler maps" width="100%"/></p>
 <p align="center"><sub><b>Figure 5.</b> Range-Doppler maps for settings A to D. The drone is at 48 m excess path and +12 m/s.</sub></p>
@@ -137,6 +141,27 @@ chain drift 0.1 Hz/√s, 1280 slots. Run `python scripts/srs_trace_pipeline.py`;
 common-phase alignment is enough. Over long records, drift biases the angle by a few degrees, because the kept
 array signature is a mean over the record. The cure is a short reference window, or the direct-path signature
 predicted from the known UE position in `network.json`.
+
+### 5.1 Multi-UE multistatic SRS (v0.6.0)
+
+Several UEs transmit SRS to one gNB panel on their own symbols (Scene B: four phones on symbols 8 to 11). Each
+UE-to-gNB pair is a bistatic link; `droneisac/srs_multistatic.py` fuses them.
+
+| Step | Operation | Default | Function |
+|---|---|---|---|
+| 1 | Name each UE by IMSI through `ue_map.csv` (RNTIs change when a phone re-attaches) and tie it to its `network.json` node | | `e3trace.UeMap`, `E3Trace.read_csi(imsi=)` |
+| 2 | Per link: steps 1 to 8 above, read in chunks of 8192 slots so a long run fits in memory; CPIs of all links put on one frame grid | 128-slot CPI every 0.32 s | `MultiUeSrsSensor.detect` |
+| 3 | Per detection: points on its path ellipse at the height prior, along every grating-lobe candidate of its azimuth | height 1.0 m (0.75 m for cars) | `_ellipse_points`, `_az_candidates` |
+| 4 | Hypotheses: every set of at most one detection per link whose candidates lie within 6 m of each other | | `fuse_frame` |
+| 5 | Each hypothesis solved by Gauss-Newton on the path sums and the height prior; scored on path residuals (σ 1 m), the nearest azimuth candidate (σ 6°, capped at 3σ) and the fit of the path rates to one 2-D velocity (σ 0.35 m/s) | gain 11.34 per member | `_solve`, `_member_cost`, `_velocity` |
+| 6 | Best set of disjoint hypotheses by exact weighted cover, as in the downlink fusion; groups of at least 2 links kept; positions closer than 2 m merged | | `localize._best_partition`, `_merge` |
+| 7 | Kalman tracker: birth only from 3 or more links, immediately confirmed when 3 or more links agree | accel 2 m/s², vertical 0.3 m/s² | `tracker.Tracker(confirm_links=3, birth_min_links=3)` |
+
+**Exchange with the NVIDIA SDK.** `export_observations` writes this chain's per-link detections as an
+`aerial-isac-detection-results/4` file, so the SDK's `score` and `track` read them as their own, and
+`import_observations` reads the SDK's detections into this fusion. `scripts/scene_b_benchmark.py` crosses the two
+detectors and the two trackers on synthetic Scene B captures, scored by the SDK's `score_tracks`;
+`scripts/dataset_benchmark.py` runs the chain on the measured runs.
 
 ## 6. E3 replay trace format
 
@@ -244,6 +269,7 @@ continuity. The 3 m SDK metric is stricter, and it is the one to quote when comp
 | `srs_sensing.py` | **New.** Uplink SRS chain and synthetic SRS scene |
 | `e3trace.py` | **New.** E3 replay trace reader/writer, SRS pilot, `network.json` and `targets.json` loaders |
 | `metrics.py` | **New.** SDK-aligned detection and track KPIs |
+| `srs_multistatic.py` | **v0.6.0:** multi-UE uplink SRS: synthetic Scene B captures, joint association across UE links, SDK observations exchange |
 | `localize.py` | Multistatic fusion. **v0.5.0:** joint association: every pairing of at most one detection per link is refined and scored on path-sum and angle residuals; the highest-scoring disjoint set is solved exactly per connected component |
 | `tracker.py`, `stonesoup_trackers.py` | Built-in GNN Kalman tracker; optional Stone Soup JPDA and GM-PHD on the same measurements |
 | `classify.py` | Micro-Doppler classification |
@@ -262,3 +288,5 @@ continuity. The 3 m SDK metric is stricter, and it is the one to quote when comp
 | Downlink chain, fusion, tracking, classifier | Audit C01 to C25 ([AUDIT.md](AUDIT.md)) |
 | Doppler unfolding and full range window | Audit C13, C23, C29, `test_range_window_covers_unambiguous_path` |
 | Multistatic association: no ghosts between closely spaced drones | Audit C24, C30, `tests/test_association.py` |
+| Multi-UE trace, UE map, SDK reader interop | Audit C31, `test_multi_ue_roundtrip`, `test_ue_map_follows_reattach` |
+| Multi-UE SRS multistatic tracking | Audit C32, `test_scene_b_tracking_and_sdk_exchange`, `scripts/scene_b_benchmark.py` |

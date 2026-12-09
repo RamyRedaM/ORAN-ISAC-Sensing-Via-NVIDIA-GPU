@@ -40,7 +40,13 @@ class Track:
 
 class Tracker:
     def __init__(self, dt: float, accel_std: float = 4.0, confirm=(3, 5), max_miss=5,
-                 accel_std_z: float | None = None):
+                 accel_std_z: float | None = None, confirm_links: int | None = None,
+                 birth_min_links: int = 1):
+        """``confirm_links``: a track born from (or updated by) a measurement that this many links
+        agree on is confirmed at once, like the SDK's multistatic birth rule. None: M-of-N only.
+        ``birth_min_links``: measurements fused from fewer links may update a track but not start one."""
+        self.confirm_links = confirm_links
+        self.birth_min_links = birth_min_links
         self.dt = dt
         self.q = accel_std
         self.confirm = confirm
@@ -82,7 +88,7 @@ class Tracker:
             if i not in assigned_t:
                 tr.misses += 1
         for j, z in enumerate(meas):
-            if j not in assigned_m:
+            if j not in assigned_m and z.get("n_links", 1) >= self.birth_min_links:
                 self._new(z)
         keep = []
         for tr in self.tracks:
@@ -92,7 +98,9 @@ class Tracker:
                 if tr.confirmed:
                     self.archive.append(tr)
                 continue
-            if not tr.confirmed and tr.hits >= self.confirm[0]:
+            if not tr.confirmed and (tr.hits >= self.confirm[0] or
+                                     (self.confirm_links and tr.last is not None
+                                      and tr.last.get("n_links", 1) >= self.confirm_links)):
                 tr.confirmed = True
             tr.history.append((t, tr.pos.copy(), tr.vel.copy()))
             keep.append(tr)

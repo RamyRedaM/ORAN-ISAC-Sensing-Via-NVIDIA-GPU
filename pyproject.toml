@@ -1,6 +1,6 @@
 [project]
 name = "droneisac"
-version = "0.5.0"
+version = "0.6.0"
 description = "GPU-ready 5G NR ISAC drone detection: monostatic + multistatic, material-aware drone models, micro-Doppler classification"
 requires-python = ">=3.10,<3.15"
 dependencies = ["numpy>=2.0,<2.5", "scipy>=1.14", "scikit-learn>=1.4", "matplotlib>=3.8"]
@@ -9,6 +9,7 @@ dependencies = ["numpy>=2.0,<2.5", "scipy>=1.14", "scikit-learn>=1.4", "matplotl
 gpu = ["cupy-cuda13x[ctk]"]
 gpu-cuda12 = ["cupy-cuda12x[ctk]"]
 tracking = ["stonesoup>=1.9"]
+dataset = ["huggingface_hub>=0.24"]
 
 [tool.setuptools]
 packages = ["droneisac"]

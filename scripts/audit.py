@@ -513,6 +513,52 @@ def _():
     return ("PASS" if ok and worse else "WARN"), txt + " (3 m SDK gate)"
 
 
+@check("C31 multi-UE E3 trace: writer, UE map (UE by IMSI), SDK reader interop")
+def _():
+    import tempfile
+    from droneisac import e3trace as E
+    rng = np.random.default_rng(3)
+    x, tones = E.srs_pilot()
+    H = [(rng.standard_normal((4, 12, tones.size)) + 1j * rng.standard_normal((4, 12, tones.size))).astype(np.complex64) * 0.4
+         for _ in range(4)]
+    with tempfile.TemporaryDirectory() as d:
+        E.write_trace_multi(f"{d}/srs_iq.trace", H, [dict(rnti=0x4601 + k, start_sym=8 + k) for k in range(4)])
+        E.UeMap([E.Attach(0x4601 + k, f"0010100000000{k}", 0, None) for k in range(4)]).write(f"{d}/ue_map.csv")
+        tr = E.E3Trace(f"{d}/srs_iq.trace")
+        err = max(float(np.abs(tr.read_csi(imsi=f"0010100000000{k}")[0] - H[k]).max()) for k in range(4))
+        n_ues = len(tr.ues())
+        tr.close()
+        sdk = "SDK not installed"
+        if E.sdk_available():
+            from aerial_isac.pipeline.e3_trace import SrsTrace
+            st = SrsTrace(f"{d}/srs_iq.trace", ue_map=f"{d}/ue_map.csv")
+            e2 = max(float(np.abs(st.read_csi(u)[0] - H[k]).max()) for k, u in enumerate(st.ues()))
+            sdk = f"SDK SrsTrace reads the same CSI (max error {e2:.1e})"
+            if e2 > 5e-3:
+                return "FAIL", sdk
+    ok = err < 5e-3 and n_ues == 4
+    return ("PASS" if ok else "FAIL"), f"4 UEs on symbols 8 to 11, fp16 round trip max error {err:.1e}; {sdk}"
+
+
+@check("C32 multi-UE SRS multistatic tracking, synthetic Scene B (4 UEs, impairments)")
+def _():
+    import tempfile
+    from droneisac import e3trace as E
+    from droneisac.metrics import score_tracks
+    from droneisac.srs_multistatic import MultiUeConfig, MultiUeSrsSensor, SyntheticCapture
+    from droneisac.srs_sensing import SrsDetectionConfig
+    with tempfile.TemporaryDirectory() as d:
+        SyntheticCapture(duration_s=3.2).write(d)
+        sen = MultiUeSrsSensor(f"{d}/network.json", MultiUeConfig(detection=SrsDetectionConfig(cpi_slots=128, hop_slots=128)))
+        times, est, meas, per = sen.run(f"{d}/srs_iq.trace")
+        tg = E.load_targets(f"{d}/world.json")
+        r = score_tracks(est, [np.concatenate([f(t) for _, f in tg]) for t in times])
+    ok = r["target_tracked"] >= 0.85 and r["false_per_frame"] <= 0.2 and (r["horizontal_rmse_m"] or 9) < 1.5
+    return ("PASS" if ok else "FAIL"), (f"pedestrian and car, {len(times)} frames: tracked {r['target_tracked']:.2f}, "
+                                        f"false/frame {r['false_per_frame']:.2f}, horizontal RMSE {r['horizontal_rmse_m']:.2f} m "
+                                        "(3 m SDK gate)")
+
+
 def main():
     print(f"backend: {B.device_name()}\n")
     for fn in RESULTS_FN:
