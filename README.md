@@ -175,10 +175,11 @@ exposed to applications through standard interfaces.
 | **Hovering targets** | Rotor-line detection, rotor "stripe" CFAR and a learned clutter-map change detector |
 | **Real RAN effects** | Tx-to-Rx isolation, bistatic timing offset and CFO (estimated and removed on the direct path), O-RAN block floating point quantization |
 | **3GPP architecture** | SenE, SenF-C, SenF-P, NEF and AF roles of TS 23.137, with a JSON wire format and measured message sizes |
-| **GPU** | All heavy maths through CuPy (cuFFT, cupyx.ndimage) on any NVIDIA GPU; NumPy fallback on CPU |
+| **GPU** | All heavy maths through CuPy (cuFFT, cupyx.ndimage) on any NVIDIA GPU; NumPy fallback on CPU. The uplink SRS map (alignment, clutter band, spatial null, map, CFAR) also runs on CuPy, batched over UEs (`srs_gpu.py`) |
 | **Multi-band** | n41, n77, n78, FR3 cmWave and FR2 mmWave parameter sets |
 | **Measured data** | Reads and writes NVIDIA Aerial E3 replay traces (`srs_iq.trace`), the format of the `aerial-isac-srs-iq` OTA dataset, for one or several UEs; loads its `network.json`, `targets.json` and `ue_map.csv`; runs the labelled Scene B runs with NVIDIA's published results alongside |
 | **Clutter suppression** | Slow-time mean (MTI), zero-Doppler band stop (Hann-weighted fit), static spatial null, per-receive-chain direct-path alignment with a sub-bin delay |
+| **Learned clutter suppression (optional)** | NVIDIA NeuralMTI v0.1.0 as a stage of the SRS chain, as NVIDIA runs it (0 to 129 m) or tiled along range to reach drones further out (`neural_mti.py`) |
 | **Multistatic association** | Exact weighted cover over all pairings of detections across links, for the downlink sites and for several uplink UEs; Stone Soup JPDA and GM-PHD for comparison |
 | **Comparable KPIs** | Track and detection metrics with the same definitions as the aerial-isac-sdk (3 m gate, false per frame, GOSPA); detections exchanged in the SDK's observations format and scored by its own `score_tracks` when it is installed |
 
@@ -199,6 +200,7 @@ All figures are from simulation on CPU (see [limitations](#validation-status-and
 | Steered sensing beams + track dwells vs one wide beam | similar after the audit fixes (**0.60 vs 0.59** false tracks per frame); kept as an option |
 | Uplink SRS bistatic, synthetic E3 trace with receive-chain phase drift | **Pd 1.00, 0 false alarms per CPI**, excess-path RMSE 0.39 m |
 | Multi-UE uplink SRS, synthetic Scene B, 4 phones (audit C32) | **100 % tracked, 0 false tracks**, 0.22 m RMSE; NVIDIA SDK chain on the same clean capture 94 %, 0.27 m |
+| Range-Doppler map time, same CSI and same 2-thread CPU as the NVIDIA SDK | 51 ms vs 33 ms (SDK Scene B setting); 22 ms vs 29 ms (NeuralMTI grid); GPU run pending |
 | Three drones 17 m apart, multistatic (audit C24) | **0 false tracks per frame** with joint association (1.4 with the earlier greedy grouping) |
 | Functional audit (`scripts/audit.py`, 33 checks) | **33 pass, 0 warnings, 0 failures** after fixing 11 issues ([AUDIT.md](docs/AUDIT.md)) |
 
@@ -597,7 +599,8 @@ The full list is in **[LIMITATIONS.md](docs/LIMITATIONS.md)**. The main points:
 | Area | Status |
 |---|---|
 | **GPU execution** | **Not yet run on a GPU.** The development environment had no NVIDIA GPU or CUDA driver, so CuPy could not run and every result used the NumPy (CPU) fallback. The GPU code path is written but untested; `scripts/gpu_check.py` verifies it against the CPU on first run ([GPU_SETUP.md](docs/GPU_SETUP.md)) |
-| Processing speed | CPU: 0.6 to 0.9 s per link per 64 ms CPI. Real time needs about 10 to 15 times more speed; the GPU target is under 20 ms per link |
+| Processing speed | CPU: 0.6 to 0.9 s per link per 64 ms CPI. Real time needs about 10 to 15 times more speed; the GPU target is under 20 ms per link. Uplink SRS map: 22 to 51 ms on a 2-thread CPU, comparable with the NVIDIA SDK's own kernel on the same machine |
+| NeuralMTI | Stage and range tiling verified with an untrained network only; the study with NVIDIA's trained weights is pending |
 | Data | Simulation only. Synthetic captures are written in the measured dataset's exact layout and accepted by the SDK's tools; the measured Scene B runs are the next step (`scripts/dataset_benchmark.py`), then own recordings |
 | Multi-UE uplink sensing | Ground targets at a height prior, like the SDK tracker; drones at unknown height need a vertical aperture (roadmap A5). The impairment that separates the two chains, a phase drift per receive chain, is a model assumption |
 | Target and clutter models | Engineering assumptions; to be calibrated against measured data and TR 38.901 Rel-19 |
