@@ -17,67 +17,67 @@
  "beam_mode": "wide",
  "fronthaul_iq_width": 12,
  "isolation_db": 95.0,
- "wall_s": 659.786358833313,
+ "wall_s": 622.1459200382233,
  "frames": 80,
  "targets": {
   "mini_quad_plastic": {
    "coverage": 0.975,
-   "rmse_m": 1.778710083491549,
+   "rmse_m": 2.891022869603989,
    "class": "multirotor",
    "truth_class": "multirotor"
   },
   "printed_pla_quad": {
-   "coverage": 0.85,
-   "rmse_m": 11.540389576727426,
+   "coverage": 0.975,
+   "rmse_m": 0.44307521468509786,
    "class": "fixed_wing",
    "truth_class": "multirotor"
   },
   "fpv_carbon": {
    "coverage": 0.975,
-   "rmse_m": 0.774691450651039,
+   "rmse_m": 0.6208406656569185,
    "class": "multirotor",
    "truth_class": "multirotor"
   },
   "fixed_wing_foam": {
    "coverage": 0.975,
-   "rmse_m": 2.3881864238438917,
+   "rmse_m": 0.7346115408636255,
    "class": "fixed_wing",
    "truth_class": "fixed_wing"
   },
   "hexa_carbon_heavy": {
-   "coverage": 0.95,
-   "rmse_m": 0.4216669793190864,
+   "coverage": 0.975,
+   "rmse_m": 0.4237893561311955,
    "class": "multirotor",
    "truth_class": "multirotor"
   },
   "vtol_fiberglass": {
    "coverage": 0.975,
-   "rmse_m": 0.4153480867152071,
+   "rmse_m": 0.39173079751303413,
    "class": "fixed_wing",
    "truth_class": "fixed_wing"
   },
   "bird": {
    "coverage": 0.975,
-   "rmse_m": 0.831339414870984,
+   "rmse_m": 0.8201852997275904,
    "class": "bird",
    "truth_class": "bird"
   },
   "car": {
    "coverage": 0.975,
-   "rmse_m": 0.5958721870713375,
+   "rmse_m": 0.5935083736735934,
    "class": "vehicle",
    "truth_class": "vehicle"
   }
  },
- "false_tracks_per_frame": 0.5875,
+ "false_tracks_per_frame": 0.0,
  "transport": {
   "reports_kbit_per_s": {
    "SensingServiceRequest": 0.212,
    "SensingOperationConfig": 0.283,
-   "SensingDataReport": 619.745,
-   "SensingResult": 146.134,
-   "DwellRequest": 20.681,
-   "DwellReport": 38.706
+   "SensingDataReport": 618.559,
+   "SensingResult": 138.579,
+   "DwellRequest": 19.32,
+   "DwellReport": 36.212
   },
   "raw_iq_if_centralized_Gbit_per_s": 7.757568,
   "message_counts": {
@@ -85,8 +85,8 @@
    "SensingOperationConfig": 1,
    "SensingDataReport": 240,
    "SensingResult": 80,
-   "DwellRequest": 128,
-   "DwellReport": 128
+   "DwellRequest": 120,
+   "DwellReport": 120
   }
  }
 }

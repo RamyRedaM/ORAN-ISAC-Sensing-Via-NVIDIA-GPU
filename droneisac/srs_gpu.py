@@ -89,7 +89,8 @@ def align_xp(H, tone_spacing_hz: float, search_m: float = 60.0):
 
 
 def rd_map_xp(H, *, tone_spacing_hz: float, slot_rate_hz: float, wavelength_m: float,
-              cfg: SrsDetectionConfig | None = None, align: bool = True, detect: bool = True):
+              cfg: SrsDetectionConfig | None = None, align: bool = True, detect: bool = True,
+              extras: dict | None = None):
     """One map per CPI of ``H [B, A, S, K]``: returns ``(P [B, n_doppler, n_range], hits or None)``.
 
     Steps: per-chain alignment, Hann-weighted clutter band, rank-1 static spatial null, range FFT
@@ -106,6 +107,7 @@ def rd_map_xp(H, *, tone_spacing_hz: float, slot_rate_hz: float, wavelength_m: f
     if cfg.clutter_band_hz:
         M = xp.asarray(_band_operator(S, cfg.clutter_band_hz / slot_rate_hz))
         H = M @ H                                                    # [S, S] @ [B, A, S, K]
+    H_pre_null = H
     if cfg.spatial_null_rank:
         R = static @ xp.conj(static.transpose(0, 2, 1))              # [B, A, A]
         _, V = xp.linalg.eigh(R)
@@ -122,6 +124,14 @@ def rd_map_xp(H, *, tone_spacing_hz: float, slot_rate_hz: float, wavelength_m: f
     X = F.ifft(H * wk, n=nd, axis=-1)[..., :Rn]
     X = F.fftshift(F.fft(X * ws[:, None], n=nf, axis=2), axes=2)
     P = (xp.abs(X) ** 2).sum(axis=1)                                 # [B, nf, Rn]
+    if extras is not None:                                           # cube before the null, for DoA
+        if cfg.spatial_null_rank:
+            Xd = F.ifft(H_pre_null * wk, n=nd, axis=-1)[..., :Rn]
+            extras["cube"] = F.fftshift(F.fft(Xd * ws[:, None], n=nf, axis=2), axes=2)
+        else:
+            extras["cube"] = X
+        extras["bin_m"] = bin_m
+        extras["rate_mps"] = -((np.arange(nf) - nf // 2) * slot_rate_hz / nf) * wavelength_m
     if not detect:
         return P, None
     fd = (np.arange(nf) - nf // 2) * slot_rate_hz / nf
@@ -148,4 +158,51 @@ def rd_map_xp(H, *, tone_spacing_hz: float, slot_rate_hz: float, wavelength_m: f
     hits = Pf > alpha * noise
     if cfg.clutter_band_hz and notch.any():
         hits[:, xp.asarray(notch), :] = False
+    if extras is not None:
+        extras["noise"] = noise
     return P, hits
+
+
+def detect_batch(H, t_center, *, tone_spacing_hz: float, slot_rate_hz: float, wavelength_m: float,
+                 cfg: SrsDetectionConfig | None = None, arrays: list | None = None):
+    """One CPI each of ``B`` links, ``H [B, A, S, K]`` (NumPy or CuPy): the map and CFAR on the
+    device in one batch, then peaks, grouping and DoA on the host from a few kB per link.
+
+    Returns ``(detections per link, power maps on the host, axes)``, the same detections
+    :func:`droneisac.srs_sensing.detect_cpis` gives for each link's CPI.
+    """
+    from scipy import ndimage as ndi_cpu
+    from .srs_sensing import RdAxes, SrsDetection, azimuth_ambiguous, bartlett_azimuth
+    cfg = cfg or SrsDetectionConfig()
+    xp = _xp_of(H)
+    ex: dict = {}
+    P, hits = rd_map_xp(H, tone_spacing_hz=tone_spacing_hz, slot_rate_hz=slot_rate_hz, wavelength_m=wavelength_m,
+                        cfg=cfg, extras=ex)
+    to_host = (lambda a: a.get()) if xp is not np else (lambda a: a)
+    P_h, hit_h, noise_h = to_host(P), to_host(hits), to_host(ex["noise"])
+    rate = ex["rate_mps"]
+    excess = np.arange(P_h.shape[-1]) * ex["bin_m"]
+    hit_h[:, :, excess < cfg.min_excess_m] = False
+    out = []
+    for b in range(P_h.shape[0]):
+        Pb = P_h[b]
+        mx = ndi_cpu.maximum_filter(Pb, size=(3, 3), mode="nearest")
+        cand = sorted(np.argwhere(hit_h[b] & (Pb >= mx)), key=lambda ij: -Pb[ij[0], ij[1]])
+        kept = []
+        for i, j in cand:
+            if all(abs(excess[j] - excess[jj]) > cfg.group_mps_m[1] or abs(rate[i] - rate[ii]) > cfg.group_mps_m[0]
+                   for ii, jj in kept):
+                kept.append((i, j))
+        n_rows, n_cols, dh, yaw = (arrays[b] if arrays else (2, 2, 0.145, 0.0))
+        dets = []
+        if kept:
+            idx_i = np.array([k[0] for k in kept])
+            idx_j = np.array([k[1] for k in kept])
+            snaps = to_host(ex["cube"][b][:, xp.asarray(idx_i), xp.asarray(idx_j)])     # [A, n]
+            for n, (i, j) in enumerate(kept):
+                az = bartlett_azimuth(snaps[:, n], n_rows, n_cols, dh, wavelength_m, yaw) if n_cols > 1 else float("nan")
+                dets.append(SrsDetection(float(t_center), float(excess[j]), float(rate[i]),
+                                         float(10 * np.log10(Pb[i, j] / max(noise_h[b][i, j], 1e-30))), az,
+                                         azimuth_ambiguous(dh, wavelength_m)))
+        out.append(dets)
+    return out, P_h, RdAxes(excess_m=excess, rate_mps=rate)

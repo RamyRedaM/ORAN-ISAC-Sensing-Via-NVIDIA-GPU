@@ -288,9 +288,10 @@ class SenFC:
 # SenF-P: processing and result generation
 # --------------------------------------------------------------------------
 class SenFP:
-    def __init__(self, links: dict, frame_dt: float, classifier: DroneClassifier | None):
+    def __init__(self, links: dict, frame_dt: float, classifier: DroneClassifier | None,
+                 rate_update: str = "fused"):
         self.links = links
-        self.tracker = Tracker(frame_dt)
+        self.tracker = Tracker(frame_dt, rate_update=rate_update)
         self.clf = classifier
 
     def ingest(self, reports: list[dict], t: float):

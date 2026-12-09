@@ -1,0 +1,210 @@
+"""Minimal E3AP client for an Aerial E3 agent (live cuBB L1 or the standalone replay harness).
+
+It does what a dApp framework does before inference: E3 Setup over ZMQ REQ/REP, a subscription
+over PUB/SUB, then for every SRS indication it copies the cell's IQ row out of the agent's POSIX
+shared memory (``/e3_ran_buffers``) together with the per-UE SRS parameters. The output of
+:meth:`E3Client.srs_slots` feeds :meth:`droneisac.dapp_core.SrsDappCore.ingest` unchanged.
+
+Protocol facts used here (E3AP v1.0.0, NVIDIA KPM ran function 2) are taken from the agent's
+public source, ``cuPHY-CP/data_lake/e3_agent.{hpp,cpp}``:
+
+* telemetry identifier = bit index of ``e3::StreamType`` + 1;
+* the SHM file starts with ``SharedMemoryHeader`` (50 x uint32, 200 bytes), then ping-pong halves of the
+  FH, PUSCH, H-est, SRS-IQ, SRS-RbSNR and SRS-Hest buffers, in that order;
+* an SRS IQ row lives at ``srs_iq_base + half * srs_iq_buffer_size + srs_iq_row_byte_offset`` and
+  holds ``n_rx_ant_srs * srs_cell_n_srs_sym * 3276`` fp16 complex pairs.
+
+Only :mod:`zmq` (pyzmq) is needed. The client copies each row as soon as its indication arrives:
+the agent's ring holds 40 rows, about 100 ms at 400 slots/s.
+"""
+
+from __future__ import annotations
+
+import json
+import mmap
+import os
+import struct
+import time
+from dataclasses import dataclass, field
+from typing import Iterator
+
+import numpy as np
+
+GRID_SC = 3276
+SHM_NAME = "/e3_ran_buffers"
+SHM_HEADER = struct.Struct("<18I32I")          # SharedMemoryHeader: 18 fields + reserved[32] = 200 B
+E3AP_VERSION = "1.0.0"
+RAN_FUNCTION_NVIDIA_KPM = 2
+
+# e3::StreamType bit index -> telemetry identifier (bit + 1)
+STREAM_BIT = {
+    "sfn": 4, "slot": 5, "cell_id": 6, "n_rx_ant_srs": 8, "n_cells": 9, "rnti": 32,
+    "srs_iq_samples": 43, "srs_cell_start_sym": 51, "srs_cell_n_srs_sym": 52, "n_srs_ue": 53,
+    "srs_wideband_snr": 54, "srs_toa": 57, "srs_ant_ports": 61, "srs_n_syms": 62,
+    "srs_comb_size": 64, "srs_comb_offset": 65, "srs_start_sym": 66, "srs_cyclic_shift": 67,
+    "srs_freq_shift": 69, "srs_freq_hopping": 70, "timestamp_tai": 77, "n_prb_ul_bwp": 79,
+    "srs_sequence_id": 80, "srs_config_idx": 81, "srs_bandwidth_idx": 82,
+    "srs_group_seq_hopping": 83,
+}
+SRS_STREAMS = tuple(STREAM_BIT)
+
+
+def telemetry_ids(names=SRS_STREAMS) -> list[int]:
+    return sorted(STREAM_BIT[n] + 1 for n in names)
+
+
+@dataclass
+class SrsSlot:
+    """One cell-slot as a dApp sees it: raw IQ row (int16 view of fp16 I/Q) plus metadata."""
+
+    tai_ns: int
+    sfn: int
+    slot: int
+    cell: dict
+    ues: list
+    iq: np.ndarray = field(repr=False)
+
+    def ue_rows(self):
+        """UE table in the SrsDappCore / isac-dapp-002 column order."""
+        from .dapp_core import UE_COLUMNS
+        out = []
+        for u in self.ues:
+            d = {
+                "cell_id": self.cell.get("cell_id", 0), "rnti": u.get("rnti", 0),
+                "srs_sym": u.get("srs_start_sym", 0) - self.cell.get("srs_cell_start_sym", 0),
+                "comb_size": u.get("srs_comb_size", 2), "comb_offset": u.get("srs_comb_offset", 0),
+                "cyclic_shift": u.get("srs_cyclic_shift", 0), "sequence_id": u.get("srs_sequence_id", 0),
+                "config_idx": u.get("srs_config_idx", 0), "bandwidth_idx": u.get("srs_bandwidth_idx", 0),
+                "group_seq_hopping": u.get("srs_group_seq_hopping", 0),
+                "freq_shift": u.get("srs_freq_shift", 0), "n_ports": u.get("srs_ant_ports", 1),
+            }
+            out.append([d[c] for c in UE_COLUMNS])
+        return np.asarray(out, np.int32).reshape(len(out), len(UE_COLUMNS))
+
+    def toa_us(self):
+        return np.asarray([u.get("srs_toa") or 0.0 for u in self.ues], np.float32)
+
+
+class SharedMemoryView:
+    """Read-only mapping of the agent's E3 shared memory."""
+
+    def __init__(self, name: str = SHM_NAME, wait_s: float = 10.0):
+        path = "/dev/shm/" + name.lstrip("/")
+        t_end = time.monotonic() + wait_s
+        while not os.path.exists(path):
+            if time.monotonic() > t_end:
+                raise FileNotFoundError(path)
+            time.sleep(0.05)
+        self._fd = os.open(path, os.O_RDONLY)
+        self.mm = mmap.mmap(self._fd, 0, prot=mmap.PROT_READ)
+        h = SHM_HEADER.unpack_from(self.mm, 0)
+        (self.version, fh, pusch, hest, *_rest) = h[:4]
+        self.srs_iq_buffer_size = h[9]
+        self.srs_iq_base = SHM_HEADER.size + 2 * (fh + pusch + hest)
+
+    def srs_iq_row(self, half: int, byte_offset: int, n_bytes: int) -> np.ndarray:
+        a = self.srs_iq_base + half * self.srs_iq_buffer_size + byte_offset
+        if a + n_bytes > len(self.mm):
+            raise ValueError("SRS IQ row outside the shared memory")
+        return np.frombuffer(self.mm, np.int16, n_bytes // 2, a).copy()
+
+    def close(self):
+        self.mm.close()
+        os.close(self._fd)
+
+
+class E3Client:
+    def __init__(self, host: str = "127.0.0.1", rep_port: int = 5555, pub_port: int = 5556,
+                 sub_port: int = 5557, *, name: str = "droneisac-srs", version: str = "0.8.0"):
+        import zmq
+        self.zmq = zmq
+        self.ctx = zmq.Context.instance()
+        self.addr = (host, rep_port, pub_port, sub_port)
+        self.name, self.version = name, version
+        self.dapp_id = None
+        self.subscription_id = None
+        self.shm = None
+        self._msg_id = 0
+        self.copy_us: list[float] = []      # time to parse an indication's SHM ref and copy the row
+
+    def _id(self):
+        self._msg_id += 1
+        return self._msg_id
+
+    def setup(self, timeout_ms: int = 5000) -> int:
+        host, rep, pub, sub = self.addr
+        req = self.ctx.socket(self.zmq.REQ)
+        req.setsockopt(self.zmq.RCVTIMEO, timeout_ms)
+        req.setsockopt(self.zmq.LINGER, 0)
+        req.connect(f"tcp://{host}:{rep}")
+        req.send_string(json.dumps({"type": "setupRequest", "id": self._id(),
+                                    "e3apProtocolVersion": E3AP_VERSION, "dAppName": self.name,
+                                    "dAppVersion": self.version, "vendor": "open-source"}))
+        resp = json.loads(req.recv())
+        req.close()
+        if resp.get("responseCode") != "positive":
+            raise RuntimeError(f"E3 setup refused: {resp}")
+        self.dapp_id = int(resp["dAppIdentifier"])
+        self.sub = self.ctx.socket(self.zmq.SUB)
+        self.sub.setsockopt(self.zmq.SUBSCRIBE, b"")
+        self.sub.setsockopt(self.zmq.RCVHWM, 100000)
+        self.sub.connect(f"tcp://{host}:{pub}")
+        self.pub = self.ctx.socket(self.zmq.PUB)
+        self.pub.connect(f"tcp://{host}:{sub}")
+        time.sleep(0.3)                                   # PUB/SUB slow-joiner guard
+        return self.dapp_id
+
+    def subscribe(self, names=SRS_STREAMS, periodicity_us: int = 0, timeout_s: float = 5.0) -> int:
+        msg = {"type": "subscriptionRequest", "id": self._id(), "dAppIdentifier": self.dapp_id,
+               "ranFunctionIdentifier": RAN_FUNCTION_NVIDIA_KPM, "telemetryIdentifierList": telemetry_ids(names),
+               "controlIdentifierList": [], "periodicity": periodicity_us, "subscriptionTime": 0}
+        t_end = time.monotonic() + timeout_s
+        self.pub.send_string(json.dumps(msg))
+        while time.monotonic() < t_end:
+            if self.sub.poll(200):
+                r = json.loads(self.sub.recv())
+                if r.get("type") == "subscriptionResponse" and r.get("dAppIdentifier") == self.dapp_id:
+                    if r.get("responseCode") != "positive":
+                        raise RuntimeError(f"subscription refused: {r}")
+                    self.subscription_id = int(r["subscriptionId"])
+                    self.shm = SharedMemoryView()
+                    return self.subscription_id
+            else:
+                self.pub.send_string(json.dumps(msg))         # resend if the first was lost to slow join
+        raise TimeoutError("no subscription response")
+
+    def srs_slots(self, idle_timeout_s: float = 3.0, max_slots: int | None = None) -> Iterator[SrsSlot]:
+        """Yield every SRS cell-slot until the stream is idle for ``idle_timeout_s``."""
+        n = 0
+        while max_slots is None or n < max_slots:
+            if not self.sub.poll(int(idle_timeout_s * 1000)):
+                return
+            m = json.loads(self.sub.recv())
+            if m.get("type") != "indicationMessage" or m.get("subscriptionId") != self.subscription_id:
+                continue
+            pd = m.get("protocolData", {})
+            for cell in pd.get("cells", []):
+                ref = cell.get("srs_iq_samples")
+                if ref is None:
+                    continue
+                n_bytes = 4 * cell["n_rx_ant_srs"] * cell["srs_cell_n_srs_sym"] * GRID_SC
+                t_copy = time.perf_counter()
+                iq = self.shm.srs_iq_row(ref["srs_iq_buffer_index"], ref["srs_iq_row_byte_offset"], n_bytes)
+                self.copy_us.append((time.perf_counter() - t_copy) * 1e6)
+                yield SrsSlot(int(pd.get("timestamp_tai", 0)), int(pd.get("sfn", 0)), int(pd.get("slot", 0)),
+                              cell, cell.get("ues", []), iq)
+                n += 1
+
+    def release(self):
+        if self.dapp_id is not None:
+            try:
+                self.pub.send_string(json.dumps({"type": "releaseMessage", "id": self._id(),
+                                                 "dAppIdentifier": self.dapp_id}))
+                time.sleep(0.1)
+            except Exception:
+                pass
+        for s in ("sub", "pub"):
+            if hasattr(self, s):
+                getattr(self, s).close(0)
+        if self.shm is not None:
+            self.shm.close()

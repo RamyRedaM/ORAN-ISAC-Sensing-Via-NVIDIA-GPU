@@ -15,6 +15,7 @@
 | 2.1 | Dec 2026 | Joint multistatic association in `localize.py`; optional Stone Soup trackers; tracker benchmark (v0.5.0) |
 | 2.2 | Dec 2026 | Multi-UE SRS multistatic sensing (section 5.1), UE map, SDK observations exchange; three SRS detector fixes (v0.6.0) |
 | 2.3 | Dec 2026 | Uplink SRS map on CuPy (`srs_gpu.py`); NeuralMTI optional stage, native and range-tiled (`neural_mti.py`) (v0.7.0) |
+| 2.4 | Dec 2026 | dApp core and E3AP client (`dapp_core.py`, `e3_client.py`); O-RAN 7.2x U-plane parser (`oran_fh.py`); fuse-then-detect (`fuse_detect.py`); vertical-speed check in `localize.velocity_from_rates`; per-link rate updates in `tracker.py` (v0.8.0) |
 
 ---
 
@@ -271,10 +272,14 @@ continuity. The 3 m SDK metric is stricter, and it is the one to quote when comp
 | `e3trace.py` | **New.** E3 replay trace reader/writer, SRS pilot, `network.json` and `targets.json` loaders |
 | `metrics.py` | **New.** SDK-aligned detection and track KPIs |
 | `srs_gpu.py` | **v0.7.0:** uplink SRS map (alignment, band, null, map, CFAR) on NumPy or CuPy, batched over UEs or CPIs |
+| `dapp_core.py` | **v0.8.0:** `SrsDappCore`: slot-by-slot ingest of the E3 SRS row (fp16 IQ, UE table, ToA), per-UE despreading, CPI clock, batched maps and detections, UE-link fusion and tracking; `replay_trace` emulates the E3 replay |
+| `e3_client.py` | **v0.8.0:** E3AP client for NVIDIA's E3 agent: setup (REQ/REP 5555), subscription (PUB/SUB 5557/5556, NVIDIA KPM ran function 2, telemetry ID = stream bit + 1), SRS IQ rows copied from `/e3_ran_buffers` (200-byte header, then FH, PUSCH, H-est, SRS-IQ halves) |
+| `oran_fh.py` | **v0.8.0:** O-RAN 7.2x U-plane: packet generator, field-by-field reference parser, batched parser (NumPy or CuPy, three-byte window bit unpack), BFP per PRB, grid assembly, SRS extraction, pcap I/O, CPU receive path, DOCA GPUNetIO contract |
+| `fuse_detect.py` | **v0.8.0:** fuse-then-detect on a position grid: robust z-score per link along range, trimmed-mean fusion, k_min links, successive cancellation, path-sum refinement, velocity-consistency ghost filter |
 | `neural_mti.py` | **v0.7.0:** NVIDIA NeuralMTI v0.1.0 as an optional stage on 40-slot CPIs (128 x 4096 FFT): `native` (0 to 129 m) or `tiled` (overlapping 107-bin tiles, own history per tile) |
 | `srs_multistatic.py` | **v0.6.0:** multi-UE uplink SRS: synthetic Scene B captures, joint association across UE links, SDK observations exchange |
-| `localize.py` | Multistatic fusion. **v0.5.0:** joint association: every pairing of at most one detection per link is refined and scored on path-sum and angle residuals; the highest-scoring disjoint set is solved exactly per connected component |
-| `tracker.py`, `stonesoup_trackers.py` | Built-in GNN Kalman tracker; optional Stone Soup JPDA and GM-PHD on the same measurements |
+| `localize.py` | Multistatic fusion. **v0.8.0:** a fused velocity whose vertical speed exceeds 8 m/s is rejected (one wrong link rate, typically a rotor line while the body sits in the MTI notch, lands mostly in v_z). **v0.5.0:** joint association: every pairing of at most one detection per link is refined and scored on path-sum and angle residuals; the highest-scoring disjoint set is solved exactly per connected component |
+| `tracker.py`, `stonesoup_trackers.py` | Built-in GNN Kalman tracker (**v0.8.0:** optional `rate_update="per_link"` or `"hybrid"`: each link's path rate as a gated scalar measurement); optional Stone Soup JPDA and GM-PHD on the same measurements |
 | `classify.py` | Micro-Doppler classification |
 | `senf.py` | TS 23.137 functions and message bus |
 

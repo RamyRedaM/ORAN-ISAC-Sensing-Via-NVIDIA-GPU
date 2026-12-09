@@ -597,6 +597,99 @@ def _():
     return ("PASS" if ok else "FAIL"), f"map error {err:.1e}, detections equal: {same}; CPU {ms:.0f} ms per CPI (align+map+CFAR); {gpu}"
 
 
+@check("C34 velocity consistency: one wrong path rate (rotor line in the MTI notch) is not fused")
+def _():
+    rx = [np.array([0.0, 0, 22.5]), np.array([600.0, 0, 22.5]), np.array([300.0, 520, 22.5])]
+    tx = np.array([300.0, 520, 25])
+    x = np.array([200.0, 140, 80])
+    v = np.array([12.0, 6.0, 0.0])
+
+    class _N:
+        def __init__(self, p):
+            self.pos = p
+
+    class _L:
+        def __init__(self, t, r):
+            self.tx, self.rx = _N(t), _N(r)
+    links = {f"l{i}": _L(tx, r) for i, r in enumerate(rx)}
+    g = {k: (x - lk.tx.pos) / np.linalg.norm(x - lk.tx.pos) + (x - lk.rx.pos) / np.linalg.norm(x - lk.rx.pos)
+         for k, lk in links.items()}
+    good = [{"link": k, "path_rate": float(g[k] @ v)} for k in links]
+    v_ok = velocity_from_rates(x, good, links)
+    bad = [dict(m) for m in good]
+    bad[0]["path_rate"] -= 22.0                                 # rotor line on one link
+    v_bad = velocity_from_rates(x, bad, links)
+    v_legacy = velocity_from_rates(x, bad, links, vz_max=None)
+    ok = v_ok is not None and np.allclose(v_ok, v, atol=1e-6) and v_bad is None and v_legacy is not None
+    return ("PASS" if ok else "FAIL"), (f"clean rates -> v error {np.linalg.norm(v_ok - v):.1e} m/s; one rate off by 22 m/s -> "
+                                        f"{'rejected' if v_bad is None else 'fused'} (without the check: v_z = {v_legacy[2]:.1f} m/s)")
+
+
+@check("C35 dApp over NVIDIA's E3 agent: replay result file (no dropped slots, bit exact, same tracks)")
+def _():
+    import json as _js
+    f = Path(__file__).resolve().parents[1] / "results" / "e3_replay" / "e3_replay_test.json"
+    if not f.exists():
+        return "SKIP", "results/e3_replay/e3_replay_test.json not present (needs the native e3agent-standalone build)"
+    r = _js.loads(f.read_text())
+    return ("PASS" if r.get("pass") else "FAIL"), (f"{r['received_slots']}/{r['trace_slots']} slots at {r['slot_rate_hz']} Hz, "
+                                                   f"IQ exact {r['iq_bit_exact']}, tracks identical {r['tracks_identical']}")
+
+
+@check("C36 O-RAN 7.2x U-plane: batched parser equals the field-by-field reference, BFP 9/12/14 and 16-bit")
+def _():
+    from droneisac import oran_fh as F
+    rng = np.random.default_rng(5)
+    g = (rng.normal(size=(2, 14, 3276)) + 1j * rng.normal(size=(2, 14, 3276))) * 0.05
+    g[:, :, :120] *= 25
+    ok_all, notes = True, []
+    for w in (9, 12, 14, 16):
+        cfg = F.UPlaneCfg(iq_width=w, comp_meth=F.COMP_BFP if w < 16 else F.COMP_NONE)
+        iq16 = F.grid_to_int16(g, 1.0)
+        pk = F.make_packets(iq16, 1, 2, 0, cfg, symbols=range(8, 12))
+        ref = [s for p in pk for s in F.parse_packet_reference(p)]
+        dec = F.parse_packets(pk)
+        got = sorted(((i, r, j) for r in dec for j, i in enumerate(r["index"])), key=lambda t: t[0])
+        same = all(np.array_equal(s.iq, r["iq"][j]) and s.start_prb == int(r["start_prb"][j]) for s, (_, r, j) in zip(ref, got))
+        grid, filled = F.assemble_grid(dec, 2)
+        e, m = F.bfp_compress(iq16[:, 8:12].reshape(2, 4, 273, 24).astype(np.int32), min(w, 16))
+        model = np.array_equal(grid[:, 8:12], F.bfp_decompress(e, m).reshape(2, 4, 3276, 2))
+        ok_all &= same and model and bool(filled[:, 8:12].all())
+        notes.append(f"{w}b {'ok' if same and model else 'MISMATCH'}")
+    return ("PASS" if ok_all else "FAIL"), ", ".join(notes) + f" ({len(pk)} packets per 4 symbols x 2 antennas)"
+
+
+@check("C37 fuse-then-detect: two targets 6 m apart both found on a clean CPI (successive cancellation)")
+def _():
+    from droneisac import e3trace as E
+    from droneisac.dapp_core import SrsDappCore, replay_trace
+    from droneisac.fuse_detect import FtdConfig, FuseThenDetect
+    from droneisac.srs_multistatic import SyntheticCapture
+    import tempfile as _tf
+    with _tf.TemporaryDirectory() as td:
+        d = Path(td)
+        SyntheticCapture(duration_s=1.6, seed=11).write(d)
+        core = SrsDappCore(d / "network.json", ue_map=d / "ue_map.csv", device="cpu")
+        maps, frames, _ = replay_trace(core, d / "srs_iq.trace")
+        links = list(core.links_by_id.values())
+        truth = E.load_targets(d / "world.json")
+    by = {lk.imsi: i for i, lk in enumerate(links)}
+    cp = {}
+    for m, P in maps:
+        cp.setdefault(m["record"], []).append((m, P))
+    f = FuseThenDetect(links, FtdConfig())
+    errs = []
+    for k, rec in enumerate(sorted(cp)):
+        mp = {by[m["imsi"]]: (np.asarray(P), tuple(m["range_m"]), m["velocity_mps"][0] + m["velocity_mps"][1] * np.arange(P.shape[0]))
+              for m, P in cp[rec]}
+        out = f.detect(mp)
+        t = frames[k]["time_s"]
+        errs += [min((np.linalg.norm((o["pos"] - gf(t)[0])[:2]) for o in out), default=np.inf) for _, gf in truth]
+    e = np.asarray(errs)
+    ok = np.mean(e <= 3) >= 0.75
+    return ("PASS" if ok else "FAIL"), f"{len(cp)} CPIs, both targets within 3 m in {np.mean(e <= 3):.0%} of target-CPIs, median {np.median(e):.2f} m"
+
+
 def main():
     print(f"backend: {B.device_name()}\n")
     for fn in RESULTS_FN:

@@ -2,9 +2,9 @@
  "frames": 80,
  "device": "CPU (NumPy)",
  "timing_s": {
-  "simulate": 139.70359524899936,
-  "process": 349.60012389899634,
-  "fuse_track_classify": 34.50096672100267
+  "simulate": 157.36564190100262,
+  "process": 383.30668943700266,
+  "fuse_track_classify": 40.71320295800024
  },
  "targets": {
   "1": {
@@ -190,7 +190,7 @@
    "rmse_m_mono": 0.22439746544246406,
    "class_mono": "vehicle",
    "track_coverage_multi": 0.975,
-   "rmse_m_multi": 9.534001435223349,
+   "rmse_m_multi": 7.851486785535014,
    "class_multi": "vehicle"
   }
  },
@@ -203,7 +203,7 @@
   "mono": 0.675,
   "multi": 0.0375
  },
- "wall_time_s": 523.8692781925201,
+ "wall_time_s": 581.4268527030945,
  "config": {
   "carrier_GHz": 3.5,
   "bandwidth_MHz": 98.28,

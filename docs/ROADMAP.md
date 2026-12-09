@@ -36,6 +36,15 @@ each has a measurable exit gate so results stay comparable with other groups.
 **Done in v0.4.0:** Doppler ambiguity resolution from the intra-CPI range walk (audit C13, C29) and processing of
 the full comb-2 unambiguous range, 2.5 km monostatic (audit C23).
 
+**Done in v0.8.0 (A4 and Tier 2 deployability):** the dApp (`droneisac/dapp_core.py`, `dapp/droneisac-srs/`) as a
+drop-in Triton model for NVIDIA's `isac-dapp-002`, tested end to end against NVIDIA's own E3 agent replaying a trace
+(`scripts/e3_replay_test.py`: 2400 of 2400 slots at 400 slots/s, bit exact, tracks identical to offline); an O-RAN
+7.2x U-plane parser with BFP on NumPy and CuPy and SRS extraction (`droneisac/oran_fh.py`), with a DOCA GPUNetIO
+contract and a CPU fallback; the velocity-consistency fix that closes the printed PLA quad open item (85 % to
+97.5 % tracked, RMSE 11.5 m to 0.44 m, false tracks 0.59 to 0 per frame); fuse-then-detect as an option
+(`droneisac/fuse_detect.py`). A4's exit gate (detections through E3 from a replayed trace) is met. Pending: a live
+cuBB L1, the GPU timing, adapters for OAI and OCUDU, and the DOCA receive path.
+
 **Done in v0.7.0 (A3, NeuralMTI part; WP1 groundwork):** NeuralMTI as an optional stage, native and tiled past its
 129 m span (`neural_mti.py`, `scripts/neural_mti_study.py`); the uplink SRS map on CuPy (`srs_gpu.py`) and a
 same-machine timing comparison with the SDK's range-Doppler kernel (`scripts/gpu_rd_benchmark.py`). Pending:

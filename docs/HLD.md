@@ -3,7 +3,7 @@
 <table>
 <tr><td><b>Document</b></td><td>DISAC-HLD-001, High-Level Design</td></tr>
 <tr><td><b>System</b></td><td>GPU-accelerated 5G NR Integrated Sensing and Communication (ISAC) for low-altitude drone detection</td></tr>
-<tr><td><b>Issue</b></td><td>2.2, 9 December 2026</td></tr>
+<tr><td><b>Issue</b></td><td>2.3, 9 December 2026</td></tr>
 <tr><td><b>Status</b></td><td>Research prototype. Validated in simulation; the measured-data path is implemented and unit tested</td></tr>
 <tr><td><b>Author</b></td><td>Ramy Reda (Master's research, Electrical Engineering, Electrical Communications)</td></tr>
 <tr><td><b>Companion documents</b></td><td><a href="LLD.md">LLD</a> · <a href="REQUIREMENTS.md">Requirements</a> · <a href="ROADMAP.md">Roadmap</a> · <a href="AUDIT.md">Audit</a> · <a href="LIMITATIONS.md">Limitations</a> · <a href="GPU_SETUP.md">GPU setup</a></td></tr>
@@ -18,6 +18,7 @@
 | 2.0 | Dec 2026 | Document control, requirement identifiers, interface catalogue. New uplink SRS sensing mode. Interoperability with NVIDIA Aerial (E3 replay traces, aerial-isac-sdk metrics). Restyled diagrams |
 | 2.1 | Dec 2026 | Doppler unfolding and full range window (v0.4.0). Joint multistatic association closes risk R4 (v0.5.0) |
 | 2.2 | Dec 2026 | Mode M3 extended to several UEs at once; head-to-head with the NVIDIA ISAC SDK 1.1 (v0.6.0) |
+| 2.3 | Dec 2026 | Deployment on O-RAN (v0.8.0): the uplink chain as an E3 dApp in NVIDIA's isac-dapp-002, tested against NVIDIA's E3 agent; fronthaul into the GPU through an O-RAN 7.2x U-plane parser; velocity consistency in the multistatic fusion; fuse-then-detect option |
 
 ---
 
@@ -128,7 +129,8 @@ available today, but its resolution and coverage are lower.
 | Aerial CUDA-Accelerated RAN, E3 agent (standalone) and E3 replay trace format | Apache-2.0 | Byte-exact reader and writer of SRS records (`E3RT`, v1.2.0). Simulated channels can be replayed into a dApp | `droneisac/e3trace.py` |
 | `nvidia/aerial-isac-srs-iq` dataset | CC BY 4.0 | Measured SRS IQ (n48, 100 MHz, 400 SRS/s, 2x2 and 1x4 arrays) as validation input, with `network.json` and `targets.json` | `scripts/srs_trace_pipeline.py --trace` |
 | aerial-isac-sdk | Apache-2.0 | Clutter-suppression settings for measured data (zero-Doppler band 0.78 Hz, static spatial null rank 1, CFAR Pfa 1e-10). KPI definitions (3 m gate, `target_tracked`, `false_per_frame`, GOSPA) | `droneisac/srs_sensing.py`, `droneisac/metrics.py` |
-| dApp framework and Aerial Data Lake ([R9]) | Apache-2.0 | Target path for live SRS and channel estimates from a GPU-based DU (link L12, optional) | Roadmap WP2 |
+| dApp framework (`isac-dapp-002`) and Aerial Data Lake ([R9]) | Apache-2.0 | **v0.8.0:** the uplink chain as a drop-in `isac_srs` Triton model; E3AP setup and subscription to NVIDIA's E3 agent, SRS IQ rows read from its shared memory (link L12) | `dapp/droneisac-srs/`, `droneisac/dapp_core.py`, `droneisac/e3_client.py` |
+| E3 agent standalone harness (unmodified `e3_agent.cpp`) | Apache-2.0 | **v0.8.0:** built natively and used to replay a trace into the dApp: 2400 of 2400 slots at 400 slots/s, bit exact, tracks identical to offline | `scripts/e3_replay_test.py` |
 
 All interoperability code is independent and needs NumPy only. The SDK is an optional comparison baseline,
 not a dependency.
@@ -161,11 +163,11 @@ not a dependency.
 
 ## 10. Performance summary
 
-Simulation results after the functional audit (32 PASS, 0 WARN, 0 FAIL). Details are in [AUDIT.md](AUDIT.md).
+Simulation results after the functional audit (37 PASS, 0 WARN, 0 FAIL). Details are in [AUDIT.md](AUDIT.md).
 
 | Scenario | Coverage / Pd | Accuracy | False rate |
 |---|---|---|---|
-| Three-site architecture run, 8 targets | 85 to 98 % track coverage | median RMSE 0.8 m (0.4 to 11.5 m) | 0.59 tracks per frame |
+| Three-site architecture run, 8 targets (v0.8.0) | 97.5 % track coverage, every target | RMSE 0.4 to 2.9 m (PLA quad 11.5 m to 0.44 m) | 0 tracks per frame (was 0.59) |
 | Link-level, monostatic | n/a | RMSE 0.2 to 5.4 m | 0.68 tracks per frame |
 | Link-level, multistatic | n/a | RMSE 0.5 to 9.5 m | 0.04 tracks per frame |
 | Uplink SRS bistatic (synthetic E3 trace, 2x2, chain drift 0.1 Hz) | Pd 1.00 | excess path RMSE 0.39 m, rate RMSE 0.17 m/s | 0 per CPI |
@@ -184,6 +186,8 @@ captures is the next step of roadmap phase P1.
 | R3 | Doppler aliasing above 42.8 m/s radial | Fast fixed-wing targets | Mitigated in v0.4.0: unfolding from the intra-CPI range walk (audit C13, C29) |
 | R4 | Closely spaced drones | Ghost positions between drones 17 m apart (1.4 false tracks per frame) | Mitigated in v0.5.0: joint multistatic association, 0 false tracks (audit C24, C30); below 10 m spacing still open |
 | R5 | The dataset's 0.145 m panel spacing is 1.75 wavelengths | Ambiguous SRS angles | Flag the ambiguity. Resolve it with multistatic geometry or the known UE position |
+| R6 | The dApp and the fronthaul parser have run on replayed and synthetic data only | Live integration effort unknown | E3 tested against NVIDIA's own agent (v0.8.0); next: a cuBB L1, a real RU capture, and the GPU path |
+| R7 | A slow drone body inside the MTI notch: its rotor line is read as the body's Doppler on one link | Wrong fused velocity, a track that coasts away (the printed PLA quad, 11.5 m RMSE before v0.8.0) | Mitigated in v0.8.0: vertical-speed plausibility of the fused velocity (audit C34); optional per-link rate gating in the tracker |
 
 ## 12. Terms and abbreviations
 

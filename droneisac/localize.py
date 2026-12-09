@@ -72,9 +72,17 @@ def refine(x0, meas, links, iters=8):
     return x, cov
 
 
-def velocity_from_rates(x, meas, links, max_res=2.5):
+VZ_MAX = 8.0   # m/s: above small-UAS climb and sink rates
+
+
+def velocity_from_rates(x, meas, links, max_res=2.5, vz_max=VZ_MAX):
     """Least-squares 3D velocity from per-link path rates, with outlier removal
-    (a rotor line can be stronger than a slow body line)."""
+    (a rotor line can be stronger than a slow body line).
+
+    With three links the fit is exact, so the residual test cannot see one wrong rate. The
+    vertical speed can: ground-based links observe it weakly, so a wrong rate (typically a
+    rotor line picked while the slow body sits inside the MTI notch) lands mostly in v_z. A
+    solution climbing or sinking faster than ``vz_max`` is returned as None."""
     rows, b = [], []
     for m in meas:
         if not np.isfinite(m.get("path_rate", np.nan)):
@@ -89,7 +97,9 @@ def velocity_from_rates(x, meas, links, max_res=2.5):
         v, *_ = np.linalg.lstsq(A, b, rcond=None)
         res = np.abs(A @ v - b)
         if res.max() <= max_res:
-            return v if np.linalg.norm(v) < 60 else None
+            if np.linalg.norm(v) >= 60 or (vz_max is not None and abs(v[2]) > vz_max):
+                return None
+            return v
         k = int(np.argmax(res))
         A, b = np.delete(A, k, 0), np.delete(b, k)
     return None
@@ -304,7 +314,12 @@ def fuse(link_outputs: list[dict], links: dict, gate_m: float = 45.0, multistati
         elif np.linalg.norm(xr - x) > 3 * gate_m:
             xr, cov = x, _single_cov(m, links[m["link"]], x)
         v = velocity_from_rates(xr, group, links) if multistatic else None
-        fused.append({"pos": xr, "cov": cov, "vel": v, "n_links": len(group),
+        rates = []
+        for g in group:
+            if np.isfinite(g.get("path_rate", np.nan)):
+                lk = links[g["link"]]
+                rates.append((g["link"], _unit(xr - lk.tx.pos) + _unit(xr - lk.rx.pos), float(g["path_rate"])))
+        fused.append({"pos": xr, "cov": cov, "vel": v, "rates": rates, "n_links": len(group),
                       "links": sorted({g["link"] for g in group}), "meas": group,
                       "kinds": sorted({g["kind"] for g in group}),
                       "snr_db": max(g["snr_db"] for g in group)})

@@ -117,3 +117,29 @@ hardware.
   published 2.4 ms (DGX Spark) and 1.6 ms (GH200) per map do not state their workload, so only runs of
   `scripts/gpu_rd_benchmark.py` on the same GPU compare like with like.
 
+## Deployability on O-RAN (v0.8.0)
+
+* **E3 tested against NVIDIA's agent in replay, not a live L1.** The dApp was fed by NVIDIA's unmodified
+  `e3_agent.cpp` (standalone harness, native build) replaying a synthetic trace: no dropped slots, bit-exact IQ,
+  identical tracks. A cuBB L1 with real radios has not been used. The E3AP client was written from the agent's
+  source; other agents (OAI, OCUDU) need their own adapter, and none is written.
+* **Not real time on a CPU.** Receiving and copying a slot takes about 1 ms, but processing a 4-UE CPI takes about
+  1.1 s on the 2-core CPU used here against a 0.32 s hop; the GPU path (`srs_gpu.py`) is needed and has not run on
+  a GPU.
+* **Fronthaul parser on synthetic packets only.** The O-RAN 7.2x U-plane parser is bit exact against its own
+  reference and generator; it has not read packets from a real RU or a capture from a third-party DU. It covers
+  eCPRI IQ data messages, one section per message, BFP (`udCompMeth` 1) and uncompressed 16-bit with a dynamic
+  compression header; static compression headers, section extensions, beamforming weights and C-plane messages are
+  not parsed. On the 2-thread CPU it parses BFP at about 0.4 to 0.6 Gbit/s, enough for SRS-only forwarding of one
+  100 MHz 4-antenna cell but not for every uplink symbol; the CuPy run is pending.
+* **DOCA GPUNetIO is a stated contract, not code.** `DocaGpuNetIoSource` documents the intended receive path (NIC
+  queues in GPU memory, persistent kernel, `parse_batch` on CuPy) and raises `NotImplementedError`; it needs the
+  DOCA SDK, a ConnectX or BlueField NIC and a GPU.
+* **Fuse-then-detect is an option, not the default.** On synthetic Scene B it finds more weak targets per CPI, and at
+  the weakest echo tested it is the only chain that keeps tracks; at stronger echoes, persistent ghosts where two
+  targets' ellipses cross make it worse than detect-then-fuse after tracking. The velocity-consistency filter
+  removes most but not all of them.
+* **Fast quad classification.** The printed PLA quad is now tracked in 97.5 % of frames, but it flies at about
+  16 m/s and the classifier still labels it fixed wing; this is a classifier limit (speed is a strong feature), not
+  a tracking one.
+

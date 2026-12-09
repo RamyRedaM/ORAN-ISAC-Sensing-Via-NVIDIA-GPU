@@ -1,0 +1,17 @@
+{
+  "_note": "Replace the application.isac_srs block of NVIDIA's isac-dapp-002 app_config.json with this one.",
+  "isac_srs": {
+    "n_ant": 4,
+    "srs_n_sym_buf": 6,
+    "cpi_slots": 128,
+    "snapshot_interval_s": 0.32,
+    "slot_rate_hz": 400.0,
+    "carrier_hz": 3624990000.0,
+    "scs_hz": 30000.0,
+    "max_maps_per_response": 4,
+    "device": "auto",
+    "threaded": true,
+    "site_file": "network.json",
+    "ue_map_file": "ue_map.csv"
+  }
+}

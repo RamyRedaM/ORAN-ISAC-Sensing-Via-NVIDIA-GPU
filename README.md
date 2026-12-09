@@ -91,6 +91,7 @@ is listed wherever it exists; RU and switch firmware comes from the hardware ven
 6. [Measured-data path: NVIDIA Aerial E3 traces and uplink SRS sensing](#measured-data-path-nvidia-aerial-e3-traces-and-uplink-srs-sensing)
    · [Multi-UE uplink sensing, head to head with the NVIDIA SDK](#multi-ue-uplink-sensing-head-to-head-with-the-nvidia-sdk)
    · [NeuralMTI as an optional stage, beyond its 129 m span](#neuralmti-as-an-optional-stage-beyond-its-129-m-span)
+   · [Deploying on O-RAN: dApp, E3 and fronthaul into the GPU](#deploying-on-o-ran-dapp-e3-and-fronthaul-into-the-gpu-v080)
 7. [Running on NVIDIA GPUs](#running-on-nvidia-gpus)
 8. [Hardware, software and standards](#hardware-software-and-standards)
 9. [Band roadmap: n41, n77, n78, FR3 cmWave, FR2 mmWave](#band-roadmap)
@@ -111,6 +112,10 @@ is from simulation on CPU.
 
 | Release | Improvement | Effect |
 |---|---|---|
+| **v0.8.0** (Dec 2026) | **O-RAN dApp, tested against NVIDIA's own E3 agent** (`droneisac/dapp_core.py`, `droneisac/e3_client.py`, `dapp/droneisac-srs/`): a drop-in `isac_srs` Triton model for NVIDIA's `isac-dapp-002`. NVIDIA's unmodified `e3_agent.cpp` (standalone harness, built natively) replays a trace; the dApp sets up and subscribes over E3AP and reads the SRS IQ rows from the agent's shared memory (`scripts/e3_replay_test.py`) | **2400 of 2400 slots at 400 slots/s, every IQ row bit exact, tracks identical to offline**; real time needs the GPU ([details](#deploying-on-o-ran-dapp-e3-and-fronthaul-into-the-gpu-v080)) |
+| | **Fronthaul straight into the GPU** (`droneisac/oran_fh.py`): O-RAN 7.2x U-plane generator, a field-by-field reference parser and a batched parser that runs unchanged on CuPy, BFP 9/12/14 bits and 16-bit, SRS extraction into the dApp's input, pcap and raw-socket CPU fallback, DOCA GPUNetIO receive contract | Batched parser **bit exact** with the reference at every width (C36); NumPy 0.44 to 0.59 Gbit/s with BFP, about 1x one cell's SRS-only load; a trace sent through 9-bit fronthaul still tracks every target |
+| | **Velocity consistency in the multistatic fusion** (`localize.velocity_from_rates`): a fused velocity climbing or sinking faster than 8 m/s is rejected. Found by diagnosing the printed PLA quad: inside the MTI notch on one link, its rotor line was read as the body's Doppler | Three-site run: **PLA quad 85 % to 97.5 % tracked, RMSE 11.5 m to 0.44 m; false tracks 0.59 to 0 per frame**; every target now 97.5 % (bug 12 in [AUDIT.md](docs/AUDIT.md), C34) |
+| | **Fuse-then-detect** as an option (`droneisac/fuse_detect.py`): per-link robust z-score, trimmed-mean fusion on a position grid, minimum-link rule, successive cancellation and a velocity-consistency ghost filter; compared with detect-then-fuse as targets get weaker (`scripts/fuse_detect_study.py`) | At the weakest echo tested (-50 dB) the only chain that keeps tracks (32 % vs 0 %, no false tracks); at stronger echoes its ghosts make it worse after tracking, so detect-then-fuse stays the default |
 | **v0.7.0** (Dec 2026) | **NeuralMTI as an optional stage** (`neural_mti.py`): the SDK stage as NVIDIA runs it, and a range-tiled form that takes the network past its 0 to 129 m training span; study of drones at 60 to 400 m against SVD and this system's chain (`scripts/neural_mti_study.py`) | Integration verified with an untrained network of the same architecture; results wait for the trained weights ([details](#neuralmti-as-an-optional-stage-beyond-its-129-m-span)) |
 | | **Uplink SRS chain on the GPU** (`srs_gpu.py`): alignment, clutter band, spatial null, map and CFAR on NumPy or CuPy, batched over UEs; identical to the reference cell for cell (C33) | The whole SRS map stays on the device |
 | | **Range-Doppler timing against the NVIDIA SDK** on identical CSI and the same machine, for two stated workloads (`scripts/gpu_rd_benchmark.py`) | 2-thread CPU: map 51 ms vs SDK 33 ms (Scene B setting), 22 ms vs 29 ms (NeuralMTI grid); GPU run pending ([details](#range-doppler-timing-against-the-nvidia-sdk-v070)) |
@@ -132,8 +137,7 @@ is from simulation on CPU.
 | | HLD / LLD issue 2.0 and redrawn schematics: every link with its ID, interface and protocol, automatic light and dark versions | Interface catalogue L1 to L12 |
 | **v0.2.x** (Dec 2026) | **Functional audit** of every module and script, 5 fixes (empty-scene crash, DoA quantisation, bistatic sync window, clutter leaks, cross-link consistency gate) | Audit before fixes: 17 pass, 5 fail. Now **33 pass, 0 warnings, 0 failures** |
 
-**Open items:** the measured dataset, the trained NeuralMTI weights and the GPU timings all need a machine with Hugging Face access or an NVIDIA GPU; the measured dataset has not been run yet (this build environment cannot reach Hugging Face); in the full three-site run the fast printed PLA quad is tracked 85 % of the time (90 % before
-v0.5.0), and the GPU path has not yet run on NVIDIA hardware. Details are in [AUDIT.md](docs/AUDIT.md) and
+**Open items:** the measured dataset, the trained NeuralMTI weights and the GPU timings all need a machine with Hugging Face access or an NVIDIA GPU; the measured dataset has not been run yet (this build environment cannot reach Hugging Face); the dApp has run against NVIDIA's E3 agent in replay but not yet on a live cuBB L1, and the GPU path has not yet run on NVIDIA hardware. The printed PLA quad open item is closed in v0.8.0. Details are in [AUDIT.md](docs/AUDIT.md) and
 [LIMITATIONS.md](docs/LIMITATIONS.md).
 
 ### Corrections in v0.6.0
@@ -189,20 +193,22 @@ All figures are from simulation on CPU (see [limitations](#validation-status-and
 
 | Result | Value |
 |---|---|
-| Track coverage, 8 mixed targets incl. plastic and foam, full architecture run | **85 to 98 %** |
-| Position RMSE, full architecture run | **0.4 to 11.5 m** (median 0.8 m) |
-| False tracks, full architecture run | **0.59 per frame** (8 targets) |
+| Track coverage, 8 mixed targets incl. plastic and foam, full architecture run | **97.5 %** every target (v0.8.0; was 85 to 98 %) |
+| Position RMSE, full architecture run | **0.4 to 2.9 m** (median 0.6 m; was 0.4 to 11.5 m) |
+| False tracks, full architecture run | **0 per frame** (8 targets; was 0.59) |
 | Classification, held-out simulated bursts | **95 %** 4-class, **97 %** drone vs non-drone |
 | Noise-limited monostatic range, plastic mini quad at n78 (Pd 0.9) | **about 1.95 km** (Monte Carlo Pd 1.0 at 1.5 km) |
 | Share of a plastic drone's echo from battery, motors and electronics | **90 to 100 %** (airframe alone is 20 to 30 dB weaker) |
 | Transport saved by edge processing | **about 15,000x** (7.8 Gbit/s raw IQ vs 0.53 Mbit/s of reports, 3 links) |
 | Fronthaul bits needed | **12-bit BFP**: 9-bit gives 441 false detections per CPI on a bistatic link with a steered beam, 12-bit gives 4 |
-| Steered sensing beams + track dwells vs one wide beam | similar after the audit fixes (**0.60 vs 0.59** false tracks per frame); kept as an option |
+| Steered sensing beams + track dwells vs one wide beam | similar (**0.04 vs 0** false tracks per frame, v0.8.0); kept as an option |
 | Uplink SRS bistatic, synthetic E3 trace with receive-chain phase drift | **Pd 1.00, 0 false alarms per CPI**, excess-path RMSE 0.39 m |
 | Multi-UE uplink SRS, synthetic Scene B, 4 phones (audit C32) | **100 % tracked, 0 false tracks**, 0.22 m RMSE; NVIDIA SDK chain on the same clean capture 94 %, 0.27 m |
 | Range-Doppler map time, same CSI and same 2-thread CPU as the NVIDIA SDK | 51 ms vs 33 ms (SDK Scene B setting); 22 ms vs 29 ms (NeuralMTI grid); GPU run pending |
 | Three drones 17 m apart, multistatic (audit C24) | **0 false tracks per frame** with joint association (1.4 with the earlier greedy grouping) |
-| Functional audit (`scripts/audit.py`, 33 checks) | **33 pass, 0 warnings, 0 failures** after fixing 11 issues ([AUDIT.md](docs/AUDIT.md)) |
+| dApp fed by NVIDIA's E3 agent replaying a trace (audit C35) | **2400 of 2400 slots** at 400 slots/s, bit exact, tracks identical to offline |
+| O-RAN 7.2x U-plane parser, batched vs reference (audit C36) | **bit exact** at 9, 12, 14 and 16 bits; 0.44 to 0.59 Gbit/s with BFP on 2 CPU threads; GPU pending |
+| Functional audit (`scripts/audit.py`, 37 checks) | **37 pass, 0 warnings, 0 failures** after fixing 12 issues ([AUDIT.md](docs/AUDIT.md)) |
 
 **Closely spaced drones (roadmap item A6).** Three drones 17 m apart are seen by one monostatic and two
 bistatic links. When detections are grouped first-come across links, a drone's detection on one link is
@@ -270,7 +276,7 @@ Full documents:
 * **[ROADMAP.md](docs/ROADMAP.md)**: phases, multi-band plan, engineering backlog
 * **[LIMITATIONS.md](docs/LIMITATIONS.md)**: what is not yet proven, and why results are from the CPU
 * **[GPU_SETUP.md](docs/GPU_SETUP.md)**: driver, CUDA and CuPy requirements, install and verification on NVIDIA GPUs
-* **[AUDIT.md](docs/AUDIT.md)**: functional audit of every module (33 checks), bugs found and fixed, open issues
+* **[AUDIT.md](docs/AUDIT.md)**: functional audit of every module (37 checks), bugs found and fixed, open issues
 
 ## Measured-data path: NVIDIA Aerial E3 traces and uplink SRS sensing
 
@@ -394,6 +400,75 @@ python scripts/neural_mti_study.py --checkpoint checkpoints/neural_mti_v0.1.0.pt
 architecture, `--placeholder`, and `tests/test_neural_mti.py`). The trained weights sit on Hugging Face, which this
 build environment cannot reach, so **no NeuralMTI result is published yet**; the study's figures will be added
 from the first run with the weights.
+
+## Deploying on O-RAN: dApp, E3 and fronthaul into the GPU (v0.8.0)
+
+Two ways into a live network, both now implemented and tested on replayed or generated data.
+
+**1. As an E3 dApp next to the DU.** `dapp/droneisac-srs/` replaces the `isac_srs` Triton model of NVIDIA's
+`isac-dapp-002` with this system's chain (`droneisac/dapp_core.py`); the dApp framework and the Triton contract
+stay as NVIDIA ships them. The E3 side was tested with NVIDIA's own agent: the standalone harness compiles the
+unmodified `e3_agent.cpp` (built natively here, no CUDA or Docker needed) and replays a trace into the same shared
+memory and E3AP ports a live cuBB L1 serves. `droneisac/e3_client.py` sets up, subscribes (NVIDIA KPM ran
+function 2) and copies each SRS IQ row out of `/e3_ran_buffers` as its indication arrives
+(`scripts/e3_replay_test.py`, steps in [dapp/droneisac-srs/README.md](dapp/droneisac-srs/README.md)):
+
+| Gate | Result |
+|---|---|
+| No dropped slots at the trace's pace | 2400 of 2400 slots at 400 slots/s, no gaps in TAI time |
+| Bit exact | every IQ row and every UE parameter equal to the trace |
+| Same tracks as the offline replay | 72 maps and 18 track frames identical (tracked 1.00, 0 false, RMSE 0.60 m) |
+| Shared-memory row copy (210 kB) | 0.8 ms median, 1.8 ms 99th percentile, inside the 2.5 ms slot |
+
+Inference ran after the pass: on the 2-core CPU here a 4-UE CPI takes about 1.1 s against a 0.32 s hop, so real
+time needs the GPU path. A live cuBB L1 has not been used yet.
+
+**2. From the fronthaul, straight into the GPU.** `droneisac/oran_fh.py` decodes O-RAN 7.2x U-plane packets
+(eCPRI IQ data, one section per message, dynamic compression header, block floating point per PRB). The batched
+parser uses array operations only (a three-byte window per value instead of per-bit work), so it runs unchanged on
+CuPy over a NIC ring that already sits in GPU memory; a field-by-field parser is the reference.
+One 100 MHz, 4-antenna cell at 30 kHz (`scripts/fronthaul_parser_benchmark.py`, 2-thread CPU):
+
+| IQ width | Packet | Batched = reference | NumPy parse rate | Needed: SRS symbols only / every UL symbol |
+|---|---|---|---|---|
+| 9 bit BFP | 3844 B | yes | 0.44 Gbit/s | 0.40 / 1.39 Gbit/s |
+| 12 bit BFP | 5068 B | yes | 0.52 Gbit/s | 0.52 / 1.83 Gbit/s |
+| 14 bit BFP | 5884 B | yes | 0.59 Gbit/s | 0.61 / 2.12 Gbit/s |
+| 16 bit, uncompressed | 6564 B | yes | 1.73 Gbit/s | 0.68 / 2.37 Gbit/s |
+
+At 9 and 12 bits the CPU just keeps up with SRS-only forwarding (14 bits falls slightly short); every uplink
+symbol, or several cells, needs the CuPy run (pending). The receive path itself is a CPU fallback (pcap or raw socket); the DOCA GPUNetIO path is written down as
+a contract (`DocaGpuNetIoSource`) and needs the DOCA SDK and a ConnectX or BlueField NIC. Sending every slot of a
+trace through 9-bit fronthaul and this parser into the dApp still tracks every target with no false tracks.
+
+**The printed PLA quad, diagnosed and fixed.** This quad was tracked 85 % of the time with an 11.5 m RMSE and was
+expected to need fuse-then-detect. Logging every link showed otherwise: links B and C saw it in every frame at
+31 to 34 dB. On link A its path rate is about 2 m/s, inside the MTI notch, so the detection there came from a rotor
+line 22 m/s off. With three links the 3D velocity fits any three rates exactly, so the error could not be seen in
+the residuals; it went into the vertical speed (about 50 m/s), the track was born with it, and the tracker's gate then
+rejected the correct velocities. A fused velocity climbing or sinking faster than 8 m/s is now rejected
+(`localize.velocity_from_rates`, audit C34). Three-site run: PLA quad 97.5 % tracked, RMSE 0.44 m; foam fixed wing
+2.39 m to 0.73 m; false tracks 0.59 to 0 per frame. Its class is still fixed wing: it flies at about 16 m/s, a
+classifier limit.
+
+**Fuse-then-detect for weak targets** (`droneisac/fuse_detect.py`, after arXiv 2607.11955). Each link's map becomes a
+robust z-score along range; every grid position reads its own bistatic path on every link; the trimmed mean over
+links must exceed a threshold with at least 3 links in support. Targets are taken one at a time with successive
+cancellation, refined on the path sums, and dropped if the links' Doppler does not fit one velocity (a ghost where
+two targets' ellipses cross). Synthetic Scene B, pedestrian and car with echoes weakened step by step, two seeds,
+detect-then-fuse / fuse-then-detect (`scripts/fuse_detect_study.py`; tracks with 3-of-5 confirmation, 3 m gate):
+
+| Echo offset | Found within 10 m per CPI | False per CPI | Tracked | False tracks per frame | GOSPA |
+|---|---|---|---|---|---|
+| 0 dB | 0.95 / 1.00 | 0.23 / 0.13 | 0.87 / 0.87 | 0.00 / 0.67 | 0.63 / 2.38 |
+| -30 dB | 0.93 / 0.98 | 0.13 / 0.20 | 0.77 / 0.57 | 0.00 / 0.90 | 1.00 / 2.79 |
+| -38 dB | 0.90 / 0.97 | 0.20 / 0.13 | 0.43 / 0.45 | 0.00 / 0.97 | 2.25 / 3.05 |
+| -44 dB | 0.85 / 0.93 | 0.10 / 0.17 | 0.32 / 0.43 | 0.00 / 0.23 | 2.46 / 2.50 |
+| -50 dB | 0.65 / 0.67 | 0.13 / 0.10 | 0.00 / 0.32 | 0.00 / 0.00 | 3.00 / 2.51 |
+
+Per CPI, fuse-then-detect finds as many or more targets at similar false-alarm rates. After tracking it only helps
+at the weakest echo, where it is the only chain that keeps tracks; at stronger echoes, ghosts that pass the velocity
+filter persist and become tracks. It is therefore an option, not the default.
 
 ## Running on NVIDIA GPUs
 
@@ -551,7 +626,10 @@ pip install huggingface_hub                                    # optional: measu
 python scripts/dataset_benchmark.py --download --root ~/aerial-isac-srs-iq --runs 004   # a measured Scene B run
 python scripts/gpu_rd_benchmark.py                            # range-Doppler timing vs the NVIDIA SDK, same CSI
 python scripts/neural_mti_study.py --checkpoint checkpoints/neural_mti_v0.1.0.pt   # NeuralMTI beyond 129 m (SDK + weights)
-python scripts/audit.py                                        # 33 ground-truth checks: PASS / WARN / FAIL
+python scripts/e3_replay_test.py --agent build/e3agent_standalone --capture cap   # dApp vs NVIDIA's E3 agent (see dapp/droneisac-srs)
+python scripts/fronthaul_parser_benchmark.py                   # O-RAN 7.2x U-plane parser: bit exactness and Gbit/s
+python scripts/fuse_detect_study.py                            # detect-then-fuse vs fuse-then-detect, weak targets
+python scripts/audit.py                                        # 37 ground-truth checks: PASS / WARN / FAIL
 pytest -q
 ```
 
@@ -574,6 +652,10 @@ droneisac/
   srs_gpu.py     uplink SRS map on NumPy or CuPy (batched), identical to the reference
   neural_mti.py  NVIDIA NeuralMTI as an optional stage, native or tiled over range
   e3trace.py     NVIDIA Aerial E3 replay trace reader / writer, SRS pilot, network.json / targets.json
+  dapp_core.py   the uplink chain as a dApp: slot ingest, CPI clock, batched maps, UE-link fusion, tracks
+  e3_client.py   E3AP client for NVIDIA's E3 agent (setup, subscription, SRS IQ from shared memory)
+  oran_fh.py     O-RAN 7.2x U-plane: generator, reference and batched (CuPy-ready) parsers, BFP, SRS extraction
+  fuse_detect.py fuse-then-detect on a position grid (optional detector)
   metrics.py     KPIs aligned with aerial-isac-sdk (3 m gate, false per frame, GOSPA)
   localize.py    monostatic / bistatic geometry, joint multistatic association, Gauss-Newton fusion, 3D velocity
   tracker.py     3D constant-velocity Kalman filter with GNN association
@@ -584,8 +666,10 @@ droneisac/
   pipeline.py    link-level end-to-end loop
 scripts/         run_senf_demo, srs_trace_pipeline, fronthaul_study, band_study, rcs_and_range, run_demo,
                  tracker_benchmark, scene_b_benchmark, dataset_benchmark, neural_mti_study, gpu_rd_benchmark,
+                 e3_replay_test, fronthaul_parser_benchmark, fuse_detect_study,
                  benchmark, gpu_check, audit;
                  video/ (precompute.py + render.py for the demo video)
+dapp/            droneisac-srs: Triton model, Dockerfile and config for NVIDIA's isac-dapp-002
 media/           demo video (MP4), GIF preview and poster
 docs/            HLD, LLD, REQUIREMENTS, ROADMAP, LIMITATIONS, GPU_SETUP, AUDIT; diagrams/ (PNG; sources in diagrams/src/diagrams.py)
 results/         sample outputs (plots, JSON, NDJSON result streams)
@@ -608,6 +692,7 @@ The full list is in **[LIMITATIONS.md](docs/LIMITATIONS.md)**. The main points:
 | Bistatic in TDD | Assumes the receiving site can listen while the network transmits; needs sensing slots or UE illuminators in practice |
 | Classifier | Trained and tested on simulated data; needs flight data |
 | Doppler ambiguity | Resolved from the range walk inside each CPI (up to at least 80 m/s radial); needs about 15 dB SNR |
+| O-RAN deployment | dApp tested against NVIDIA's E3 agent in replay (bit exact, no dropped slots); not yet on a live cuBB L1. U-plane parser bit exact on generated packets; not yet on a real RU capture. DOCA GPUNetIO receive is a documented contract only |
 | Closely spaced targets | Three drones 17 m apart: no false tracks with joint multistatic association (audit C24, C30); not yet tested below 10 m spacing or with more targets than links can separate |
 
 Treat every number in this repository as a design target until it is confirmed in hardware.
