@@ -12,7 +12,8 @@ release commit; "Audit" is the result of `scripts/audit.py` recorded in [docs/AU
 
 | System version | Date | Commit | HLD issue | LLD issue | Audit | Tests | NVIDIA components tested against |
 |---|---|---|---|---|---|---|---|
-| **0.8.0** | 2026-12-09 | tag `v0.8.0` | 2.3 | 2.4 | 37 PASS, 0 WARN, 0 FAIL | 40 | E3 agent standalone (unmodified `e3_agent.cpp`, E3AP 1.0.0), `isac-dapp-002` Triton contract, ISAC SDK 1.1, E3 trace v1.2.0 |
+| **0.9.0** | 2026-12-09 | tag `v0.9.0` | 2.3 | 2.4 | 41 PASS, 0 WARN, 0 FAIL | 48 | as 0.8.0; camera fusion tested on a synthetic camera in the dataset's file layout |
+| 0.8.0 | 2026-12-09 | tag `v0.8.0` | 2.3 | 2.4 | 37 PASS, 0 WARN, 0 FAIL | 40 | E3 agent standalone (unmodified `e3_agent.cpp`, E3AP 1.0.0), `isac-dapp-002` Triton contract, ISAC SDK 1.1, E3 trace v1.2.0 |
 | 0.7.0 | 2026-12-09 | `202f1a8` | 2.2 | 2.3 | 33 PASS, 0 WARN, 0 FAIL | 25 | ISAC SDK 1.1 (range-Doppler timing, NeuralMTI v0.1.0 architecture), E3 trace v1.2.0 |
 | 0.6.0 | 2026-12-09 | `0869dde` | 2.2 | 2.2 | 32 PASS, 0 WARN, 0 FAIL | 23 | ISAC SDK 1.1 (head-to-head, `score_tracks`, observations format), E3 trace v1.2.0 |
 | 0.5.0 | 2026-12-06 | `5152b84` | 2.1 | 2.1 | 30 PASS, 0 WARN, 0 FAIL | 19 | E3 trace format, SDK KPI definitions |
@@ -33,6 +34,29 @@ produced it:
 | 0.4.0 | 90 to 97.5 % | 0.56 | n/a |
 
 ---
+
+## [0.9.0] - 2026-12-09
+
+Tier 3, feature 8 (camera fusion), with the regression harness built first (work package R0).
+
+### Added
+- **Regression harness** (`scripts/regression_check.py`, `droneisac/regression.py`, `results/baseline/v0.8.0/`):
+  golden checks G1 to G11 against the frozen v0.8.0 results, including a deterministic replay of the recorded
+  three-site detections (G3), frozen-interface checks (G10, audit C46) and imports without the Tier 3 extras
+  (G11, audit C47). `scripts/audit.py` gains `--only` and `--json`.
+- **Camera fusion** (`droneisac/camera.py`, `droneisac/camera_fusion.py`): loaders for the dataset's
+  `image_labels_pov*.json`, `video_sync_pov*.json` and `targets.json`; time lookup that never freezes on the
+  first or last frame; ground homography fitted from labels (DLT and RANSAC) with a pixel-noise covariance;
+  Hungarian association with a chi-square gate; modes `off` (default), `label`, `fused`. A synthetic pinhole
+  camera writes the dataset's file layout. `Tracker.update_only` adds camera positions to existing tracks
+  without births. `SrsDappCore(camera=...)` adds a `camera` field to track frames only when fusion is on.
+- `scripts/camera_fusion_study.py`, `results/camera_fusion/`: synthetic Scene B, 2.5 s radio dropout of the
+  pedestrian: radio only breaks the track (2 track ids, 92 % tracked), fused keeps one track (100 %); no
+  identity swaps in any run. Audit C38, C39.
+
+### Changed
+- Nothing in the v0.8.0 results (G3, G7, G10, G11 identical; C39 shows `off` and `label` leave dApp tracks
+  unchanged).
 
 ## [0.8.0] - 2026-12-09
 

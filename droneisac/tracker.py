@@ -23,6 +23,7 @@ class Track:
     votes: Counter = field(default_factory=Counter)
     last: dict | None = None
     kinds: Counter = field(default_factory=Counter)
+    camera: dict | None = None        # last camera match (camera fusion), None without a camera
 
     @property
     def pos(self):
@@ -123,6 +124,36 @@ class Tracker:
             keep.append(tr)
         self.tracks = keep
         return [tr for tr in self.tracks if tr.confirmed]
+
+    def update_only(self, meas: list[dict], gate_chi2: float = GATE_CHI2) -> list[tuple]:
+        """Update existing tracks with extra measurements of the same instant (no prediction, no
+        births, no misses), e.g. camera positions after the radio step. Global nearest neighbour on
+        position; returns ``[(track, measurement)]`` for the pairs used."""
+        n, m = len(self.tracks), len(meas)
+        if not n or not m:
+            return []
+        cost = np.full((n, m), 1e6)
+        for i, tr in enumerate(self.tracks):
+            for j, z in enumerate(meas):
+                S = self.H @ tr.P @ self.H.T + z["cov"]
+                y = z["pos"] - tr.pos
+                d2 = float(y @ np.linalg.solve(S, y))
+                if d2 < gate_chi2:
+                    cost[i, j] = d2
+        ri, ci = linear_sum_assignment(cost)
+        used = []
+        for i, j in zip(ri, ci):
+            if cost[i, j] < 1e6:
+                tr, z = self.tracks[i], meas[j]
+                S = self.H @ tr.P @ self.H.T + z["cov"]
+                Kg = tr.P @ self.H.T @ np.linalg.inv(S)
+                tr.x = tr.x + Kg @ (z["pos"] - tr.pos)
+                tr.P = (np.eye(6) - Kg @ self.H) @ tr.P
+                tr.misses = 0
+                for k in z.get("kinds", []):
+                    tr.kinds[k] += 1
+                used.append((tr, z))
+        return used
 
     def _update(self, tr: Track, z: dict):
         R = z["cov"]

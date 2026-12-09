@@ -1,0 +1,42 @@
+{
+  "agent": "NVIDIA e3agent-standalone (unmodified e3_agent.cpp), replay mode, native build",
+  "trace_slots": 2400,
+  "received_slots": 2400,
+  "missing_slots": 0,
+  "tai_gaps": 0,
+  "slot_rate_hz": 400.0,
+  "wall_s": 6.013,
+  "received_rate_hz": 399.2,
+  "iq_bit_exact": 2400,
+  "ue_params_exact": 2400,
+  "shm_row_copy_us_p50": 799.6,
+  "shm_row_copy_us_p99": 1827.5,
+  "dapp_id": 1,
+  "subscription_id": 1,
+  "maps_offline": 72,
+  "maps_live": 72,
+  "maps_identical": true,
+  "frames_offline": 18,
+  "frames_live": 18,
+  "tracks_identical": true,
+  "score_live": {
+    "frames": 18.0,
+    "reported_per_frame": 2.0,
+    "target_tracked": 1.0,
+    "false_per_frame": 0.0,
+    "frames_with_false_track": 0.0,
+    "false_track_share": 0.0,
+    "horizontal_rmse_m": 0.597,
+    "horizontal_median_m": 0.275,
+    "within_1m": 0.889,
+    "vertical_rmse_m": 0.128,
+    "gospa_m": 0.725,
+    "match_distance_m": 3.0
+  },
+  "gates": {
+    "no_dropped_slots": true,
+    "bit_exact": true,
+    "same_tracks_as_offline": true
+  },
+  "pass": true
+}

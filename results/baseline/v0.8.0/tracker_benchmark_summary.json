@@ -1,0 +1,77 @@
+{
+  "frames": 30,
+  "rows": [
+    {
+      "association": "greedy",
+      "tracker": "GNN",
+      "target_tracked": 0.35555555555555557,
+      "false_per_frame": 3.2666666666666666,
+      "gospa_m": 4.862262750668931,
+      "horizontal_rmse_m": 0.6519339506427184,
+      "vertical_rmse_m": 1.2859829243795367,
+      "multi_link_ghosts_per_frame": 1.7666666666666666,
+      "fuse_ms_per_frame": 4.930326433335115,
+      "track_ms_per_frame": 0.23503266667527592
+    },
+    {
+      "association": "greedy",
+      "tracker": "JPDA",
+      "target_tracked": 0.25555555555555554,
+      "false_per_frame": 2.6666666666666665,
+      "gospa_m": 4.684920688941403,
+      "horizontal_rmse_m": 0.17468661593574517,
+      "vertical_rmse_m": 1.2539147792707503,
+      "multi_link_ghosts_per_frame": 1.7666666666666666,
+      "fuse_ms_per_frame": 4.930326433335115,
+      "track_ms_per_frame": 9.685903933329126
+    },
+    {
+      "association": "greedy",
+      "tracker": "GM-PHD",
+      "target_tracked": 0.23333333333333334,
+      "false_per_frame": 2.033333333333333,
+      "gospa_m": 4.397107087466338,
+      "horizontal_rmse_m": 0.6468937979881888,
+      "vertical_rmse_m": 1.9650864807519015,
+      "multi_link_ghosts_per_frame": 1.7666666666666666,
+      "fuse_ms_per_frame": 4.930326433335115,
+      "track_ms_per_frame": 34.47512683333116
+    },
+    {
+      "association": "global",
+      "tracker": "GNN",
+      "target_tracked": 0.9333333333333333,
+      "false_per_frame": 0.0,
+      "gospa_m": 0.5398505502780054,
+      "horizontal_rmse_m": 0.20504236807962534,
+      "vertical_rmse_m": 0.7390697932846739,
+      "multi_link_ghosts_per_frame": 0.03333333333333333,
+      "fuse_ms_per_frame": 39.90067093333589,
+      "track_ms_per_frame": 0.2680125333426986
+    },
+    {
+      "association": "global",
+      "tracker": "JPDA",
+      "target_tracked": 0.9333333333333333,
+      "false_per_frame": 0.0,
+      "gospa_m": 0.5398179492134398,
+      "horizontal_rmse_m": 0.20497873911174988,
+      "vertical_rmse_m": 0.739026746521412,
+      "multi_link_ghosts_per_frame": 0.03333333333333333,
+      "fuse_ms_per_frame": 39.90067093333589,
+      "track_ms_per_frame": 9.320917033331472
+    },
+    {
+      "association": "global",
+      "tracker": "GM-PHD",
+      "target_tracked": 0.9666666666666667,
+      "false_per_frame": 0.0,
+      "gospa_m": 0.42259647094243147,
+      "horizontal_rmse_m": 0.1994696761221142,
+      "vertical_rmse_m": 0.7106804288147119,
+      "multi_link_ghosts_per_frame": 0.03333333333333333,
+      "fuse_ms_per_frame": 39.90067093333589,
+      "track_ms_per_frame": 7.880813466666343
+    }
+  ]
+}

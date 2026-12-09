@@ -1,0 +1,219 @@
+{
+ "camera": {
+  "position_m": [
+   0.0,
+   10.0,
+   6.0
+  ],
+  "yaw_deg": 90.0,
+  "pitch_deg": -11.0,
+  "fps": 10,
+  "pixel_noise_px": 2.0
+ },
+ "scenarios": {
+  "nominal": {
+   "homography": {
+    "pairs": 120,
+    "inliers": 119,
+    "fit_rmse_m": 0.3
+   },
+   "off": {
+    "tracked": 1.0,
+    "false_per_frame": 0.0,
+    "gospa_m": 0.725,
+    "horizontal_rmse_m": 0.597,
+    "track_ids_per_target": {
+     "person_1": 1,
+     "car_2": 1
+    },
+    "identity_purity": null,
+    "agreement": null,
+    "camera_updates": 0
+   },
+   "label": {
+    "tracked": 1.0,
+    "false_per_frame": 0.0,
+    "gospa_m": 0.725,
+    "horizontal_rmse_m": 0.597,
+    "track_ids_per_target": {
+     "person_1": 1,
+     "car_2": 1
+    },
+    "identity_purity": 1.0,
+    "agreement": {
+     "1": {
+      "frames": 18,
+      "matched_share": 1.0,
+      "median_distance_m": 0.473
+     },
+     "2": {
+      "frames": 18,
+      "matched_share": 1.0,
+      "median_distance_m": 0.348
+     }
+    },
+    "camera_updates": 0
+   },
+   "fused": {
+    "tracked": 1.0,
+    "false_per_frame": 0.0,
+    "gospa_m": 0.274,
+    "horizontal_rmse_m": 0.229,
+    "track_ids_per_target": {
+     "person_1": 1,
+     "car_2": 1
+    },
+    "identity_purity": 1.0,
+    "agreement": {
+     "1": {
+      "frames": 18,
+      "matched_share": 1.0,
+      "median_distance_m": 0.165
+     },
+     "2": {
+      "frames": 18,
+      "matched_share": 1.0,
+      "median_distance_m": 0.23
+     }
+    },
+    "camera_updates": 36
+   }
+  },
+  "radio_dropout": {
+   "homography": {
+    "pairs": 120,
+    "inliers": 119,
+    "fit_rmse_m": 0.3
+   },
+   "off": {
+    "tracked": 0.917,
+    "false_per_frame": 0.0,
+    "gospa_m": 1.186,
+    "horizontal_rmse_m": 0.721,
+    "track_ids_per_target": {
+     "person_1": 2,
+     "car_2": 1
+    },
+    "identity_purity": null,
+    "agreement": null,
+    "camera_updates": 0
+   },
+   "label": {
+    "tracked": 0.917,
+    "false_per_frame": 0.0,
+    "gospa_m": 1.186,
+    "horizontal_rmse_m": 0.721,
+    "track_ids_per_target": {
+     "person_1": 2,
+     "car_2": 1
+    },
+    "identity_purity": 1.0,
+    "agreement": {
+     "1": {
+      "frames": 18,
+      "matched_share": 0.833,
+      "median_distance_m": 0.988
+     },
+     "2": {
+      "frames": 18,
+      "matched_share": 1.0,
+      "median_distance_m": 0.348
+     }
+    },
+    "camera_updates": 0
+   },
+   "fused": {
+    "tracked": 1.0,
+    "false_per_frame": 0.0,
+    "gospa_m": 0.279,
+    "horizontal_rmse_m": 0.232,
+    "track_ids_per_target": {
+     "person_1": 1,
+     "car_2": 1
+    },
+    "identity_purity": 1.0,
+    "agreement": {
+     "1": {
+      "frames": 18,
+      "matched_share": 1.0,
+      "median_distance_m": 0.174
+     },
+     "2": {
+      "frames": 18,
+      "matched_share": 1.0,
+      "median_distance_m": 0.23
+     }
+    },
+    "camera_updates": 36
+   }
+  },
+  "occlusion": {
+   "homography": {
+    "pairs": 99,
+    "inliers": 99,
+    "fit_rmse_m": 0.304
+   },
+   "off": {
+    "tracked": 1.0,
+    "false_per_frame": 0.0,
+    "gospa_m": 0.725,
+    "horizontal_rmse_m": 0.597,
+    "track_ids_per_target": {
+     "person_1": 1,
+     "car_2": 1
+    },
+    "identity_purity": null,
+    "agreement": null,
+    "camera_updates": 0
+   },
+   "label": {
+    "tracked": 1.0,
+    "false_per_frame": 0.0,
+    "gospa_m": 0.725,
+    "horizontal_rmse_m": 0.597,
+    "track_ids_per_target": {
+     "person_1": 1,
+     "car_2": 1
+    },
+    "identity_purity": 1.0,
+    "agreement": {
+     "1": {
+      "frames": 11,
+      "matched_share": 1.0,
+      "median_distance_m": 0.589
+     },
+     "2": {
+      "frames": 18,
+      "matched_share": 1.0,
+      "median_distance_m": 0.311
+     }
+    },
+    "camera_updates": 0
+   },
+   "fused": {
+    "tracked": 1.0,
+    "false_per_frame": 0.0,
+    "gospa_m": 0.299,
+    "horizontal_rmse_m": 0.244,
+    "track_ids_per_target": {
+     "person_1": 1,
+     "car_2": 1
+    },
+    "identity_purity": 1.0,
+    "agreement": {
+     "1": {
+      "frames": 11,
+      "matched_share": 1.0,
+      "median_distance_m": 0.183
+     },
+     "2": {
+      "frames": 18,
+      "matched_share": 1.0,
+      "median_distance_m": 0.19
+     }
+    },
+    "camera_updates": 29
+   }
+  }
+ }
+}

@@ -1,0 +1,99 @@
+{
+  "machine": {
+    "platform": "Linux-6.18.44-fc-v1422-x86_64-with-glibc2.39",
+    "cpu_count": 2
+  },
+  "cell": {
+    "n_ant": 4,
+    "n_prb": 273,
+    "scs_khz": 30,
+    "symbols_per_slot": 14
+  },
+  "widths": {
+    "9": {
+      "packets": 3360,
+      "packet_bytes": 3844,
+      "bytes_per_slot": 434112,
+      "required": {
+        "srs_only_gbps": 0.397,
+        "all_ul_gbps": 1.389
+      },
+      "batch_equals_reference": true,
+      "grid_complete": true,
+      "devices": {
+        "numpy": {
+          "parse_s": 0.15943,
+          "gbps": 0.436,
+          "packets_per_s": 21075,
+          "x_srs_only": 1.1,
+          "x_all_ul": 0.31
+        },
+        "cupy": "pending: no GPU on this machine"
+      }
+    },
+    "12": {
+      "packets": 3360,
+      "packet_bytes": 5068,
+      "bytes_per_slot": 571704,
+      "required": {
+        "srs_only_gbps": 0.523,
+        "all_ul_gbps": 1.829
+      },
+      "batch_equals_reference": true,
+      "grid_complete": true,
+      "devices": {
+        "numpy": {
+          "parse_s": 0.17479,
+          "gbps": 0.523,
+          "packets_per_s": 19223,
+          "x_srs_only": 1.0,
+          "x_all_ul": 0.29
+        },
+        "cupy": "pending: no GPU on this machine"
+      }
+    },
+    "14": {
+      "packets": 3360,
+      "packet_bytes": 5884,
+      "bytes_per_slot": 663432,
+      "required": {
+        "srs_only_gbps": 0.607,
+        "all_ul_gbps": 2.123
+      },
+      "batch_equals_reference": true,
+      "grid_complete": true,
+      "devices": {
+        "numpy": {
+          "parse_s": 0.18068,
+          "gbps": 0.587,
+          "packets_per_s": 18596,
+          "x_srs_only": 1.0,
+          "x_all_ul": 0.28
+        },
+        "cupy": "pending: no GPU on this machine"
+      }
+    },
+    "16": {
+      "packets": 3360,
+      "packet_bytes": 6564,
+      "bytes_per_slot": 739872,
+      "required": {
+        "srs_only_gbps": 0.676,
+        "all_ul_gbps": 2.368
+      },
+      "batch_equals_reference": true,
+      "grid_complete": true,
+      "devices": {
+        "numpy": {
+          "parse_s": 0.06843,
+          "gbps": 1.73,
+          "packets_per_s": 49101,
+          "x_srs_only": 2.6,
+          "x_all_ul": 0.73
+        },
+        "cupy": "pending: no GPU on this machine"
+      }
+    }
+  },
+  "pass_bit_exact": true
+}

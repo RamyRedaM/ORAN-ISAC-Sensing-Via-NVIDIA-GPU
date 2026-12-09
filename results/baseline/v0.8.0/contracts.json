@@ -1,0 +1,111 @@
+{
+ "e3trace": {
+  "FILE_HDR": "<IIII",
+  "REC_HDR": "<HHI",
+  "BLOB_HDR": "<I",
+  "SLOT_FMT": "<QQHHHHHBBHH",
+  "SLOT_FIELDS": [
+   "timestamp_ns",
+   "timestamp_tai_ns",
+   "sfn",
+   "slot",
+   "cell_id",
+   "n_cells",
+   "n_rx_ant_srs",
+   "srs_cell_start_sym",
+   "srs_cell_n_srs_sym",
+   "n_srs_ue",
+   "n_prb_ul_bwp"
+  ],
+  "UE_FMT": "<HffffBfffBBBBBBBBHBBHHIHHHIIHBBBHH",
+  "UE_FIELDS": [
+   "rnti",
+   "wideband_snr",
+   "signal_energy",
+   "noise_energy",
+   "toa_us",
+   "hd_ant_flag",
+   "sc_corr_re",
+   "sc_corr_im",
+   "cs_corr_ratio_db",
+   "n_ant_ports",
+   "n_syms",
+   "n_repetitions",
+   "comb_size",
+   "comb_offset",
+   "start_sym",
+   "cyclic_shift",
+   "frequency_position",
+   "frequency_shift",
+   "frequency_hopping",
+   "resource_type",
+   "t_srs",
+   "t_offset",
+   "usage",
+   "n_valid_prg",
+   "prg_size",
+   "n_prb_grps",
+   "srs_hest_size",
+   "srs_rb_snr_size",
+   "sequence_id",
+   "config_idx",
+   "bandwidth_idx",
+   "group_seq_hopping",
+   "start_prg",
+   "start_valid_prg"
+  ],
+  "VERSION": 66048
+ },
+ "observation_keys": [
+  "power",
+  "range_m",
+  "range_std_m",
+  "snr",
+  "spatial_freq_h",
+  "spatial_freq_v",
+  "velocity_mps",
+  "velocity_std_mps"
+ ],
+ "triton_inputs": [
+  "channel_data",
+  "n_rx_srs",
+  "timestamp_tai_ns",
+  "ue_params",
+  "ue_toa_us"
+ ],
+ "triton_outputs": [
+  "meta",
+  "more_meta",
+  "more_rd_map",
+  "more_sizes",
+  "rd_map",
+  "status",
+  "track_frames"
+ ],
+ "ndjson_result_keys": [
+  "fulfilment",
+  "objects",
+  "session_id",
+  "t"
+ ],
+ "ndjson_object_keys": [
+  "class",
+  "class_confidence",
+  "links",
+  "object_id",
+  "position_m",
+  "position_sigma_m",
+  "velocity_mps"
+ ],
+ "fused_measurement_keys": [
+  "cov",
+  "kinds",
+  "links",
+  "meas",
+  "n_links",
+  "pos",
+  "rates",
+  "snr_db",
+  "vel"
+ ]
+}

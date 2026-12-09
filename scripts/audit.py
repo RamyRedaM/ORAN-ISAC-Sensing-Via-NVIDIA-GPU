@@ -41,6 +41,7 @@ def check(name):
                 traceback.print_exc()
             RESULTS.append((name, status, detail, time.time() - t))
             print(f"[{status:4s}] {name}: {detail}", flush=True)
+        run.check_id = name.split(" ")[0]
         RESULTS_FN.append(run)
         return fn
     return deco
@@ -690,12 +691,104 @@ def _():
     return ("PASS" if ok else "FAIL"), f"{len(cp)} CPIs, both targets within 3 m in {np.mean(e <= 3):.0%} of target-CPIs, median {np.median(e):.2f} m"
 
 
-def main():
+@check("C46 frozen interfaces: trace format, observations, Triton contract, NDJSON, tracker measurement keys")
+def _():
+    import json as _js
+    from droneisac.regression import contract_diff, contract_snapshot
+    root = Path(__file__).resolve().parents[1]
+    base = _js.loads((root / "results" / "baseline" / "v0.8.0" / "contracts.json").read_text())
+    diff = contract_diff(base, contract_snapshot(root))
+    return ("PASS" if not diff else "FAIL"), ("every v0.8.0 field present, binary formats unchanged" if not diff else "; ".join(diff))
+
+
+@check("C47 package and v0.8.0 scripts import without the Tier 3 extras (OpenCV, Sionna, huggingface_hub)")
+def _():
+    import subprocess as _sp
+    root = Path(__file__).resolve().parents[1]
+    r = _sp.run([sys.executable, "-m", "pytest", "-q", "tests/test_optional_deps.py"], cwd=str(root), capture_output=True, text=True, timeout=600)
+    return ("PASS" if r.returncode == 0 else "FAIL"), ("all import" if r.returncode == 0 else r.stdout[-300:])
+
+
+@check("C38 camera fusion geometry and association: homography fit from labels, no identity swap at a 2 m crossing")
+def _():
+    import tempfile as _tf
+    from droneisac.camera import CameraLabels, GroundHomography, PinholeCamera, SyntheticCameraRun, pairs_from_run
+    from droneisac.camera_fusion import CameraFusion, identity_purity
+    cam = PinholeCamera(position=(0.0, 10.0, 6.0), yaw_deg=90.0, pitch_deg=-11.0)
+
+    def line(p0, p1):
+        p0, p1 = np.asarray(p0, float), np.asarray(p1, float)
+        return lambda t: np.atleast_2d(p0 + (p1 - p0) * np.clip(np.asarray(t, float) / 6.0, 0, 1))
+    names = [("person_1", line((-10, 37, 1), (10, 39, 1))), ("person_2", line((10, 37, 1), (-10, 39, 1)))]
+    d = Path(_tf.mkdtemp())
+    SyntheticCameraRun(camera=cam, seed=2).write(d, names, 0.0, 6.0, 0.0)
+    lab = CameraLabels.from_run(d)
+    px, gr = pairs_from_run(lab, names)
+    H = GroundHomography.fit(px, gr, pixel_sigma=2.0)
+    fus = CameraFusion(lab, H, mode="label")
+    tr = Tracker(0.1, accel_std=2.0, confirm_links=3, birth_min_links=3)
+    rng = np.random.default_rng(0)
+    hist = []
+    for k in range(60):
+        t = k * 0.1
+        ms = [{"pos": g(t)[0] + rng.normal(0, 0.3, 3), "cov": np.eye(3) * 0.16, "vel": None, "n_links": 3, "kinds": ["point"]} for _, g in names]
+        conf = tr.step(ms, t)
+        for x in tr.tracks:
+            x.camera = None
+        fus.apply(tr, t)
+        hist += [(c.tid, c.camera["track_id"]) for c in conf if c.camera is not None]
+    pur = identity_purity(hist)
+    ok = pur == 1.0 and H.fit_rmse_m < 0.5 and len(hist) > 80
+    return ("PASS" if ok else "FAIL"), f"homography fit RMSE {H.fit_rmse_m:.2f} m from {len(px)} label pairs (2 px noise); identity purity {pur:.2f} over {len(hist)} matches"
+
+
+@check("C39 camera fusion off or label-only: dApp tracks identical to running without a camera")
+def _():
+    import tempfile as _tf
+    from droneisac.camera import CameraLabels, GroundHomography, PinholeCamera, SyntheticCameraRun, pairs_from_run
+    from droneisac.camera_fusion import CameraFusion
+    from droneisac.dapp_core import SrsDappCore, replay_trace
+    from droneisac.srs_multistatic import SyntheticCapture
+    from droneisac import e3trace as E
+    d = Path(_tf.mkdtemp())
+    SyntheticCapture(duration_s=2.4).write(d)
+    tg = [(f"{n}_{i + 1}", g) for i, (n, g) in enumerate(E.load_targets(d / "world.json"))]
+    SyntheticCameraRun(camera=PinholeCamera(position=(0.0, 10.0, 6.0), pitch_deg=-11.0)).write(d, tg, 0.0, 2.4, 0.0)
+    lab = CameraLabels.from_run(d)
+    H = GroundHomography.fit(*pairs_from_run(lab, tg))
+
+    def frames(camera):
+        core = SrsDappCore(d / "network.json", ue_map=d / "ue_map.csv", device="cpu", camera=camera)
+        return replay_trace(core, d / "srs_iq.trace")[1]
+    base = frames(None)
+    off = frames(CameraFusion(lab, H, mode="off"))
+    lab_f = frames(CameraFusion(lab, H, mode="label"))
+    strip = [[{k: v for k, v in t.items() if k != "camera"} for t in f["tracks"]] for f in lab_f]
+    same_off = off == base
+    same_label = strip == [f["tracks"] for f in base]
+    matched = sum(1 for f in lab_f for t in f["tracks"] if t.get("camera"))
+    ok = same_off and same_label and matched > 0
+    return ("PASS" if ok else "FAIL"), f"off identical: {same_off}; label-only positions identical: {same_label}; {matched} track-frames named by the camera"
+
+
+def main(argv=None):
+    import argparse
+    import json
+    ap = argparse.ArgumentParser(description="Functional audit against ground truth")
+    ap.add_argument("--only", default=None, help="comma-separated check ids to run, e.g. C34,C35")
+    ap.add_argument("--json", default=None, help="write the results to this JSON file")
+    a = ap.parse_args(argv)
+    only = set(a.only.split(",")) if a.only else None
     print(f"backend: {B.device_name()}\n")
     for fn in RESULTS_FN:
-        fn()
-    n = {s: sum(1 for r in RESULTS if r[1] == s) for s in ("PASS", "WARN", "FAIL")}
-    print(f"\nSUMMARY  PASS {n['PASS']}  WARN {n['WARN']}  FAIL {n['FAIL']}")
+        if only is None or fn.check_id in only:
+            fn()
+    n = {s: sum(1 for r in RESULTS if r[1] == s) for s in ("PASS", "WARN", "FAIL", "SKIP")}
+    print(f"\nSUMMARY  PASS {n['PASS']}  WARN {n['WARN']}  FAIL {n['FAIL']}" + (f"  SKIP {n['SKIP']}" if n["SKIP"] else ""))
+    if a.json:
+        Path(a.json).parent.mkdir(parents=True, exist_ok=True)
+        Path(a.json).write_text(json.dumps([{"check": r[0].split(" ")[0], "name": r[0], "status": r[1], "detail": r[2],
+                                              "seconds": round(r[3], 2)} for r in RESULTS], indent=1) + "\n")
     sys.exit(1 if n["FAIL"] else 0)
 
 

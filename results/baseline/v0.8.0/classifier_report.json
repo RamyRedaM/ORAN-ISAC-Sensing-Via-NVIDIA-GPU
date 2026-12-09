@@ -1,0 +1,62 @@
+{
+ "accuracy_4class": 0.95,
+ "drone_vs_non_drone_accuracy": 0.9666666666666667,
+ "labels": [
+  "multirotor",
+  "fixed_wing",
+  "bird",
+  "vehicle"
+ ],
+ "confusion": [
+  [
+   181,
+   6,
+   8,
+   0
+  ],
+  [
+   2,
+   70,
+   3,
+   0
+  ],
+  [
+   4,
+   2,
+   129,
+   0
+  ],
+  [
+   1,
+   0,
+   1,
+   133
+  ]
+ ],
+ "per_type_accuracy": {
+  "bird": 0.9555555555555556,
+  "car": 0.9851851851851852,
+  "fixed_wing_foam": 0.8958333333333334,
+  "fpv_carbon": 0.8979591836734694,
+  "hexa_carbon_heavy": 1.0,
+  "mini_quad_plastic": 0.8936170212765957,
+  "printed_pla_quad": 0.8918918918918919,
+  "vtol_fiberglass": 1.0
+ },
+ "feature_importance": {
+  "md_spread_mps": 0.04013023436467517,
+  "sideband_db": 0.024012093901178148,
+  "high_band_frac": 0.06346708602640118,
+  "spectral_entropy": 0.018017509040493943,
+  "cepstral_prominence": 0.027150866713373332,
+  "cepstral_line_khz": 0.03648673911430386,
+  "envelope_mod": 0.03103996497139413,
+  "speed_mps": 0.2378631959994925,
+  "altitude_m": 0.19856213989642094,
+  "rcs_est_dbsm": 0.16566383657734762,
+  "peak_to_noise_db": 0.021695262932519808,
+  "rotor_band_snr_db": 0.13591107046239936
+ },
+ "n_train": 1260,
+ "n_test": 540
+}

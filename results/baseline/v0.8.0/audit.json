@@ -1,0 +1,261 @@
+[
+ {
+  "check": "C01",
+  "name": "C01 NR numerology",
+  "status": "PASS",
+  "detail": "range res 1.525 m, vmax 42.8 m/s",
+  "seconds": 0.0
+ },
+ {
+  "check": "C02",
+  "name": "C02 DoA round trip (8x4 array)",
+  "status": "PASS",
+  "detail": "max angle error 0.00 deg over 20 directions",
+  "seconds": 0.01
+ },
+ {
+  "check": "C03",
+  "name": "C03 material reflectivity",
+  "status": "PASS",
+  "detail": "metal 0.0 dB, carbon_fiber -1.5 dB, fiberglass -14.3 dB, abs_plastic -20.1 dB, epp_foam -49.6 dB",
+  "seconds": 0.0
+ },
+ {
+  "check": "C04",
+  "name": "C04 target library (8 types, scatterers, VTOL rotor modes, wheels)",
+  "status": "PASS",
+  "detail": "8 types; VTOL scatterers hover 55 vs cruise 19",
+  "seconds": 0.01
+ },
+ {
+  "check": "C05",
+  "name": "C05 RCS budget vs 3GPP small-UAV mean",
+  "status": "PASS",
+  "detail": "mini_quad_plastic -15.5 dBsm, fpv_carbon -13.2 dBsm, fixed_wing_foam -15.7 dBsm (3GPP ref -12.8)",
+  "seconds": 0.0
+ },
+ {
+  "check": "C06",
+  "name": "C06 empty-clutter monostatic CPI (edge case)",
+  "status": "PASS",
+  "detail": "H (32, 128, 1638)",
+  "seconds": 0.4
+ },
+ {
+  "check": "C07",
+  "name": "C07 monostatic point target: range, Doppler sign, angle, amplitude",
+  "status": "PASS",
+  "detail": "range err 0.01 m, radial speed err 0.14 m/s (sign ok: True), angle err 0.04 deg, amplitude err -0.1 dB",
+  "seconds": 1.38
+ },
+ {
+  "check": "C08",
+  "name": "C08 bistatic sync (40 ns, 7 Hz) + range/angle",
+  "status": "PASS",
+  "detail": "timing est 39.34 ns, CFO est 7.001 Hz, path err 0.22 m, single-link position err 0.3 m",
+  "seconds": 1.54
+ },
+ {
+  "check": "C09",
+  "name": "C09 bistatic sync capture range (250 ns offset)",
+  "status": "PASS",
+  "detail": "estimated 249.8 ns (search window about +/-800 ns)",
+  "seconds": 1.4
+ },
+ {
+  "check": "C10",
+  "name": "C10 CFAR false alarms, noise only",
+  "status": "PASS",
+  "detail": "0.00 false detections per CPI (128 x 2048 cells x 32 beams)",
+  "seconds": 4.59
+ },
+ {
+  "check": "C11",
+  "name": "C11 false alarms, demo clutter, no targets (mono + bistatic)",
+  "status": "PASS",
+  "detail": "A->A: 1.3/CPI, A->B: 0.7/CPI",
+  "seconds": 11.45
+ },
+ {
+  "check": "C12",
+  "name": "C12 hover detection (plastic quad appears and hovers after clutter-map warm-up)",
+  "status": "PASS",
+  "detail": "detected in 4/4 hover CPIs, detector: ['point', 'static_change']",
+  "seconds": 12.97
+ },
+ {
+  "check": "C13",
+  "name": "C13 Doppler ambiguity above the unambiguous speed",
+  "status": "PASS",
+  "detail": "true radial 55 m/s (unambiguous limit 42.8 m/s), reported -55.8 m/s, fold k=-1 (resolved from the intra-CPI range walk)",
+  "seconds": 1.24
+ },
+ {
+  "check": "C14",
+  "name": "C14 per-link merge keeps separate angles, merges same cell",
+  "status": "PASS",
+  "detail": "2 detections after merge (expected 2)",
+  "seconds": 0.0
+ },
+ {
+  "check": "C15",
+  "name": "C15 single-link geometry exact (mono, bistatic, co-sited RU)",
+  "status": "PASS",
+  "detail": "position errors 0.0e+00 m, 0.0e+00 m, 0.0e+00 m",
+  "seconds": 0.0
+ },
+ {
+  "check": "C16",
+  "name": "C16 multistatic fusion + 3D velocity from exact measurements",
+  "status": "PASS",
+  "detail": "3 links, position err 0.00 m, velocity err 0.00 m/s",
+  "seconds": 0.0
+ },
+ {
+  "check": "C17",
+  "name": "C17 tracker: confirmation, accuracy, two crossing targets",
+  "status": "PASS",
+  "detail": "confirmed at step 2, RMSE 1.32 m (noise 2 m), 2 tracks for 2 targets",
+  "seconds": 0.01
+ },
+ {
+  "check": "C18",
+  "name": "C18 classifier training and held-out accuracy",
+  "status": "PASS",
+  "detail": "4-class 0.90, drone vs non-drone 0.93 (small training set)",
+  "seconds": 14.56
+ },
+ {
+  "check": "C19",
+  "name": "C19 fronthaul BFP quantization and data volume",
+  "status": "PASS",
+  "detail": "error 14b -79 dB, 12b -69 dB, 9b -51 dB, 7b -39 dB; 2.59 Gbit/s at 12-bit",
+  "seconds": 0.0
+ },
+ {
+  "check": "C20",
+  "name": "C20 Tx sensing beam gain and back-lobe",
+  "status": "PASS",
+  "detail": "on-beam 18.1 dBi, behind panel -36.9 dBi",
+  "seconds": 0.0
+ },
+ {
+  "check": "C21",
+  "name": "C21 SenF-C authorization, gNB selection, links; NEF exposure; bus",
+  "status": "PASS",
+  "detail": "untrusted-direct rejected True, via NEF accepted True, non-UAV rejected True, uncovered area rejected True, links 3",
+  "seconds": 0.0
+ },
+ {
+  "check": "C22",
+  "name": "C22 determinism (same seeds, same detections)",
+  "status": "PASS",
+  "detail": "run 1 [359.1, 783.54], run 2 [359.1, 783.54]",
+  "seconds": 3.71
+ },
+ {
+  "check": "C23",
+  "name": "C23 target at 2.2 km, inside the full unambiguous range window",
+  "status": "PASS",
+  "detail": "1 detection(s) at 2.2 km; processed monostatic window 2498 m (full comb-2 unambiguous range)",
+  "seconds": 1.47
+ },
+ {
+  "check": "C24",
+  "name": "C24 three drones 17 m apart (resolution and association)",
+  "status": "PASS",
+  "detail": "multistatic track coverage per drone 0.87, 0.87, 0.87; false tracks/frame 0.00 (gate < 0.5)",
+  "seconds": 92.09
+ },
+ {
+  "check": "C25",
+  "name": "C25 hovering plastic quad tracked end to end (multistatic fusion)",
+  "status": "PASS",
+  "detail": "coverage multistatic 0.87, mono 0.87, RMSE multi 2.0024378843987627",
+  "seconds": 90.61
+ },
+ {
+  "check": "C29",
+  "name": "C29 Doppler unfolding over speed (no false unfolding of slow targets)",
+  "status": "PASS",
+  "detail": "radial speeds -80..+80 m/s: 10/10 detected, max error 1.13 m/s, wrong 0",
+  "seconds": 15.93
+ },
+ {
+  "check": "C26",
+  "name": "C26 E3 replay trace round trip (NVIDIA Aerial format, dataset blob size)",
+  "status": "PASS",
+  "detail": "IQ blob 314496 B (dataset 314,496 B), fp16 round-trip error 2.1e-04",
+  "seconds": 0.03
+ },
+ {
+  "check": "C27",
+  "name": "C27 uplink SRS bistatic drone detection (UE illuminator, 2x2 gNB, phase drift)",
+  "status": "PASS",
+  "detail": "common-phase align Pd 1.00 false/CPI 1.0; per-chain align Pd 1.00 false/CPI 0.0, range RMSE 0.44 m",
+  "seconds": 3.1
+ },
+ {
+  "check": "C28",
+  "name": "C28 SDK-aligned track metrics (3 m gate, false per frame, GOSPA)",
+  "status": "PASS",
+  "detail": "tracked 0.5, false/frame 0.5, GOSPA 2.23 m",
+  "seconds": 0.0
+ },
+ {
+  "check": "C30",
+  "name": "C30 association ablation and trackers on C24 (greedy vs global; GNN, JPDA, GM-PHD)",
+  "status": "PASS",
+  "detail": "greedy/GNN tracked 0.18 false 2.47; greedy/JPDA tracked 0.18 false 2.27; greedy/GM-PHD tracked 0.18 false 2.07; global/GNN tracked 0.87 false 0.00; global/JPDA tracked 0.87 false 0.00; global/GM-PHD tracked 0.93 false 0.00 (3 m SDK gate)",
+  "seconds": 1.74
+ },
+ {
+  "check": "C31",
+  "name": "C31 multi-UE E3 trace: writer, UE map (UE by IMSI), SDK reader interop",
+  "status": "PASS",
+  "detail": "4 UEs on symbols 8 to 11, fp16 round trip max error 6.2e-04; SDK SrsTrace reads the same CSI (max error 6.2e-04)",
+  "seconds": 0.09
+ },
+ {
+  "check": "C32",
+  "name": "C32 multi-UE SRS multistatic tracking, synthetic Scene B (4 UEs, impairments)",
+  "status": "PASS",
+  "detail": "pedestrian and car, 10 frames: tracked 0.95, false/frame 0.10, horizontal RMSE 1.16 m (3 m SDK gate)",
+  "seconds": 24.95
+ },
+ {
+  "check": "C33",
+  "name": "C33 SRS map on the array backend (GPU-ready) equals the NumPy reference; timing on this device",
+  "status": "PASS",
+  "detail": "map error 1.9e-07, detections equal: True; CPU 88 ms per CPI (align+map+CFAR); no GPU here",
+  "seconds": 0.75
+ },
+ {
+  "check": "C34",
+  "name": "C34 velocity consistency: one wrong path rate (rotor line in the MTI notch) is not fused",
+  "status": "PASS",
+  "detail": "clean rates -> v error 4.0e-15 m/s; one rate off by 22 m/s -> rejected (without the check: v_z = -52.0 m/s)",
+  "seconds": 0.0
+ },
+ {
+  "check": "C35",
+  "name": "C35 dApp over NVIDIA's E3 agent: replay result file (no dropped slots, bit exact, same tracks)",
+  "status": "PASS",
+  "detail": "2400/2400 slots at 400.0 Hz, IQ exact 2400, tracks identical True",
+  "seconds": 0.0
+ },
+ {
+  "check": "C36",
+  "name": "C36 O-RAN 7.2x U-plane: batched parser equals the field-by-field reference, BFP 9/12/14 and 16-bit",
+  "status": "PASS",
+  "detail": "9b ok, 12b ok, 14b ok, 16b ok (24 packets per 4 symbols x 2 antennas)",
+  "seconds": 0.23
+ },
+ {
+  "check": "C37",
+  "name": "C37 fuse-then-detect: two targets 6 m apart both found on a clean CPI (successive cancellation)",
+  "status": "PASS",
+  "detail": "5 CPIs, both targets within 3 m in 80% of target-CPIs, median 0.96 m",
+  "seconds": 5.78
+ }
+]

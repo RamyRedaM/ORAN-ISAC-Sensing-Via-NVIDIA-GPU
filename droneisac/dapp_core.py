@@ -84,7 +84,9 @@ class SrsDappCore:
     def __init__(self, network: str | Path | None = None, *, ue_map: str | Path | None = None,
                  cfg: MultiUeConfig | None = None, slot_rate_hz: float = 400.0, carrier_hz: float = 3.625e9,
                  scs_hz: float = 30e3, max_maps_per_response: int = 8, device: str = "auto",
-                 threaded: bool = False):
+                 threaded: bool = False, camera=None):
+        """``camera``: an optional :class:`droneisac.camera_fusion.CameraFusion`; None keeps v0.8.0 output."""
+        self.camera = camera
         self.cfg = cfg or MultiUeConfig(detection=SrsDetectionConfig(cpi_slots=128, hop_slots=128))
         self.slot_rate_hz, self.carrier_hz, self.scs_hz = slot_rate_hz, carrier_hz, scs_hz
         self.cpi = int(self.cfg.detection.cpi_slots)
@@ -236,9 +238,14 @@ class SrsDappCore:
         frame = [(lk, dets) for lk, dets, _ in got.values()]
         tc = next(iter(got.values()))[2]
         conf = self.tracker.step(self.sensor.fuse_frame(frame), tc)
+        if self.camera is not None:
+            self.camera.apply(self.tracker, tc)
         tracks = [{"id": int(tr.tid), "status": "confirmed", "score": float(tr.hits),
                    "position_m": [float(v) for v in tr.pos], "velocity_mps": [float(v) for v in tr.vel],
                    "position_std_m": float(np.sqrt(max(tr.P[0, 0], tr.P[1, 1])))} for tr in conf]
+        if self.camera is not None and self.camera.mode != "off":
+            for rec, tr in zip(tracks, conf):
+                rec["camera"] = tr.camera if tr.camera is not None and tr.camera["t"] == tc else None
         with self._lock:
             self._frames.append({"time_s": tc, "n_live": len(self.tracker.tracks), "tracks": tracks})
 

@@ -1,0 +1,37 @@
+{
+ "targets": {
+  "mini_quad_plastic": {
+   "coverage": 0.975,
+   "rmse_m": 1.7787
+  },
+  "printed_pla_quad": {
+   "coverage": 0.975,
+   "rmse_m": 0.3613
+  },
+  "fpv_carbon": {
+   "coverage": 0.975,
+   "rmse_m": 0.7747
+  },
+  "fixed_wing_foam": {
+   "coverage": 0.975,
+   "rmse_m": 0.7523
+  },
+  "hexa_carbon_heavy": {
+   "coverage": 0.975,
+   "rmse_m": 0.4208
+  },
+  "vtol_fiberglass": {
+   "coverage": 0.975,
+   "rmse_m": 0.4153
+  },
+  "bird": {
+   "coverage": 0.975,
+   "rmse_m": 0.8313
+  },
+  "car": {
+   "coverage": 0.975,
+   "rmse_m": 0.5959
+  }
+ },
+ "false_tracks_per_frame": 0.0375
+}

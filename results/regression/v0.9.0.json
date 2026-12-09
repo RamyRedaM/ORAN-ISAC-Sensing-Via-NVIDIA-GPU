@@ -1,0 +1,36 @@
+{
+ "label": "v0.9.0",
+ "baseline": "v0.8.0",
+ "checks": [
+  {
+   "check": "G1",
+   "status": "PASS",
+   "detail": "48 passed",
+   "seconds": 73.0
+  },
+  {
+   "check": "G2",
+   "status": "PASS",
+   "detail": "41 PASS of 41; new checks C38, C39, C46, C47",
+   "seconds": 286.7
+  },
+  {
+   "check": "G3",
+   "status": "PASS",
+   "detail": "identical",
+   "seconds": 4.5
+  },
+  {
+   "check": "G10",
+   "status": "PASS",
+   "detail": "no field removed or renamed",
+   "seconds": 0.0
+  },
+  {
+   "check": "G11",
+   "status": "PASS",
+   "detail": "all modules and scripts import without the Tier 3 extras",
+   "seconds": 2.6
+  }
+ ]
+}

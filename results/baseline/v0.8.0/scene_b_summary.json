@@ -1,0 +1,100 @@
+{
+  "duration_s": 6.0,
+  "sdk": true,
+  "rows": [
+    {
+      "capture": "clean",
+      "combo": "droneisac det + droneisac fusion",
+      "target_tracked": 1.0,
+      "false_per_frame": 0.0,
+      "horizontal_rmse_m": 0.2237196745853635,
+      "gospa_m": 0.28594012745870967
+    },
+    {
+      "capture": "clean",
+      "combo": "SDK det + droneisac fusion",
+      "target_tracked": 0.75,
+      "false_per_frame": 0.4444444444444444,
+      "horizontal_rmse_m": 0.766715016177246,
+      "gospa_m": 1.8288428932981593
+    },
+    {
+      "capture": "clean",
+      "combo": "droneisac det + SDK track",
+      "target_tracked": 0.639,
+      "false_per_frame": 0.0,
+      "horizontal_rmse_m": 0.21,
+      "gospa_m": 1.546,
+      "sdk_tracker_config": "people"
+    },
+    {
+      "capture": "clean",
+      "combo": "SDK det + SDK track",
+      "target_tracked": 0.944,
+      "false_per_frame": 0.0,
+      "horizontal_rmse_m": 0.274,
+      "gospa_m": 0.574,
+      "sdk_tracker_config": "people"
+    },
+    {
+      "capture": "impaired",
+      "combo": "droneisac det + droneisac fusion",
+      "target_tracked": 1.0,
+      "false_per_frame": 0.0,
+      "horizontal_rmse_m": 0.22353278075156813,
+      "gospa_m": 0.2858644832454634
+    },
+    {
+      "capture": "impaired",
+      "combo": "SDK det + droneisac fusion",
+      "target_tracked": 0.5,
+      "false_per_frame": 2.2777777777777777,
+      "horizontal_rmse_m": 0.21349405613129732,
+      "gospa_m": 3.8141169710355802
+    },
+    {
+      "capture": "impaired",
+      "combo": "droneisac det + SDK track",
+      "target_tracked": 0.639,
+      "false_per_frame": 0.0,
+      "horizontal_rmse_m": 0.21,
+      "gospa_m": 1.546,
+      "sdk_tracker_config": "people"
+    },
+    {
+      "capture": "impaired",
+      "combo": "SDK det + SDK track",
+      "target_tracked": 0.444,
+      "false_per_frame": 0.222,
+      "horizontal_rmse_m": 2.002,
+      "gospa_m": 3.074,
+      "sdk_tracker_config": "car-ekf"
+    }
+  ],
+  "detections": [
+    {
+      "capture": "clean",
+      "detector": "SDK",
+      "pd": 0.917,
+      "fa_per_snapshot": 0.54
+    },
+    {
+      "capture": "clean",
+      "detector": "droneisac",
+      "pd": 0.861,
+      "fa_per_snapshot": 0.24
+    },
+    {
+      "capture": "impaired",
+      "detector": "SDK",
+      "pd": 0.708,
+      "fa_per_snapshot": 10.19
+    },
+    {
+      "capture": "impaired",
+      "detector": "droneisac",
+      "pd": 0.861,
+      "fa_per_snapshot": 0.24
+    }
+  ]
+}
