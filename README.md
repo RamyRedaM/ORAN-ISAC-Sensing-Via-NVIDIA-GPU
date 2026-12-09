@@ -99,11 +99,13 @@ is listed wherever it exists; RU and switch firmware comes from the hardware ven
 9. [Band roadmap: n41, n77, n78, FR3 cmWave, FR2 mmWave](#band-roadmap)
 10. [Quick start](#quick-start)
 11. [Repository layout](#repository-layout)
-12. [Validation status and limitations](#validation-status-and-limitations)
-13. [Roadmap and sponsorship opportunities](#roadmap-and-sponsorship-opportunities)
-14. [Research context](#research-context)
-15. [Citation and license](#citation-and-license)
-16. [References](#references)
+12. [Test cases and audit](#test-cases-and-audit)
+   · [Unit and integration tests](#unit-and-integration-tests-pytest) · [Audit checks C01 to C47](#audit-checks-c01-to-c47) · [Regression golden checks G1 to G11](#regression-golden-checks-g1-to-g11) · [Function-level audit](#function-level-audit-v0111)
+13. [Validation status and limitations](#validation-status-and-limitations)
+14. [Roadmap and sponsorship opportunities](#roadmap-and-sponsorship-opportunities)
+15. [Research context](#research-context)
+16. [Citation and license](#citation-and-license)
+17. [References](#references)
 
 ---
 
@@ -813,6 +815,84 @@ docs/            HLD, LLD, REQUIREMENTS, ROADMAP, LIMITATIONS, GPU_SETUP, AUDIT;
 results/         sample outputs (plots, JSON, NDJSON result streams)
 tests/           unit tests
 ```
+
+## Test cases and audit
+
+The system is checked at four levels. Each level has its own command, and each answers a different question:
+
+| Level | Command | Question it answers | Result (v0.11.1) |
+|---|---|---|---|
+| Unit and integration tests | `python -m pytest -q` | Does each building block do what its documentation says? | 70 passed |
+| Audit checks | `python scripts/audit.py` | Does the physics and the system match ground truth? | 46 PASS, 1 WARN, 0 FAIL |
+| Regression golden checks | `python scripts/regression_check.py --full` | Did a new feature change any earlier result? | 11 PASS (all identical or within tolerance) |
+| Function-level audit | coverage over all of the above | Was every function actually run and checked? | 506 of 514 functions |
+
+A test fails or passes on its own; an audit check reports PASS, WARN (works, but a target figure is not met yet) or
+FAIL with the measured number; a golden check compares against the frozen v0.8.0 results in
+`results/baseline/v0.8.0/`. All results are from simulation or synthetic data on CPU unless stated.
+
+### Unit and integration tests (pytest)
+
+70 test cases in 19 files under `tests/`. Tests that need the NVIDIA ISAC SDK or PyTorch skip themselves when those
+are not installed.
+
+| Area | Files | What the test cases check |
+|---|---|---|
+| Radar basics | `test_basic.py` | Plastic reflects less than metal; a monostatic link detects a plastic quad; a bistatic link with clock offsets synchronises and fuses |
+| Architecture (SenF) | `test_architecture.py` | Fronthaul BFP error grows as the bit width shrinks; a co-sited sensing RU acts as monostatic; transmit beam gain; sensing-function authorisation and link set-up; the exposure function coarsens data for untrusted consumers |
+| Association and tracking | `test_association.py`, `test_velocity_consistency.py` | Closely spaced drones give no ghost positions and use every link; the GNN tracker runs on fused data; one wrong path rate (a rotor line in the clutter notch) is rejected by the vertical check and by per-link gating |
+| Uplink SRS sensing and E3 traces | `test_e3trace.py`, `test_multiue.py`, `test_srs_gpu.py` | Trace structures match NVIDIA's replay format byte for byte; SRS pilots match the dataset's numerology; trace write and read round trip; clutter band-stop and spatial null; a synthetic SRS link detects a drone; SDK track scoring definitions; multi-UE traces and UE re-attach; CFAR extents; Scene B tracking and SDK exchange; the GPU-ready map equals the NumPy reference |
+| O-RAN deployment | `test_dapp.py`, `test_e3_client.py`, `test_oran_fh.py` | The dApp core tracks a replayed trace; the Triton model contract; E3 shared-memory offsets against a file laid out like the agent's; O-RAN 7.2x U-plane bit packing, batched parser equal to the reference, SRS extraction quality, tracking through the fronthaul path |
+| Camera fusion (Tier 3, feature 8) | `test_camera_fusion.py` | Ground homography exact without noise and consistent with pixel noise; camera clock lookup at gaps and ends; synthetic camera files; label mode never swaps identities or moves tracks; fused mode survives a long radio drop-out and the camera never creates tracks |
+| Target classes (feature 10) | `test_track_classes.py`, `test_dapp_classifier.py` | Class names; every micro-motion model moves; Doppler-column features; segment time units in seconds; the classifier answers `unknown` below 0.5 and is calibrated; in the dApp the classifier labels tracks and never moves, renames or drops one, and the confidence belongs to the reported class |
+| Drone NeuralMTI (feature 9) | `test_neural_mti.py`, `test_neural_mti_drone.py` | NeuralMTI maps and tiled filter (with the SDK); drone parts keep the rigid-body RCS; trajectories; generated scenes load with the SDK's own `WorldConfig`; checkpoint hash check and model card |
+| Interfaces and packaging | `test_contracts.py`, `test_optional_deps.py`, `test_version.py` | No v0.8.0 field removed or renamed in traces, observations, Triton contract, NDJSON or tracker keys; everything imports without the Tier 3 extras; one version number in three places with a changelog entry |
+| Function-level audit additions | `test_function_audit.py` | Doppler axis; reference smoothing keeps the carrier offset and removes target Doppler; link profile ignores the notch; downlink classifier save and load; CPU backend; checkpoint download refuses a wrong hash; tracker hybrid rate mode keeps 97.5 % coverage; report saving; U-plane PRB size and pcap packet source; camera class; model card command |
+
+### Audit checks C01 to C47
+
+`scripts/audit.py` runs 47 checks against analytic ground truth or recorded results and prints the measured value
+next to each verdict (`--only C40` runs one, `--json` saves them). Full table with numbers: [docs/AUDIT.md](docs/AUDIT.md).
+
+| Group | Checks | What is checked |
+|---|---|---|
+| Waveform and physics | C01 to C05, C13, C23, C29 | NR numerology (range and velocity resolution); angle of arrival round trip; material reflectivity (metal to foam); target library; RCS against the 3GPP small-UAV mean; Doppler folding and unfolding; a target at 2.2 km inside the unambiguous window |
+| Detection | C06 to C12 | Empty-clutter CPI; monostatic point target (range, Doppler sign, angle, amplitude); bistatic synchronisation (40 ns, 7 Hz, and 250 ns capture range); CFAR false alarms with noise only and with clutter; a hovering plastic quad after clutter-map warm-up |
+| Fusion, tracking, classes | C14 to C18, C24, C25, C30, C34, C37 | Per-link merging; exact single-link and multistatic geometry with 3D velocity; tracker confirmation and crossing targets; downlink classifier accuracy; three drones 17 m apart; association ablation (GNN, JPDA, GM-PHD); velocity consistency; fuse-then-detect for targets 6 m apart |
+| Architecture and system | C19 to C22 | Fronthaul BFP quantisation and data volume; transmit beam gain and back-lobe; sensing-function authorisation and exposure; determinism (same seeds, same detections) |
+| Uplink SRS and NVIDIA formats | C26 to C28, C31 to C33 | E3 trace round trip in NVIDIA's format; uplink SRS drone detection with phase drift; SDK-aligned track metrics; multi-UE traces and SDK reader interop; synthetic Scene B tracking; GPU-ready SRS map equal to the reference |
+| O-RAN deployment | C35, C36 | dApp through NVIDIA's E3 agent (no dropped slots, bit exact, same tracks); O-RAN 7.2x U-plane parser equal to the reference |
+| Tier 3 | C38 to C45 | Camera homography and association; camera fusion off or label-only leaves tracks unchanged; uplink classes (C40, WARN: gates close but not all met on synthetic data); downlink classifier unchanged; elevation and grating candidates; drone height at 25 m; rotor flag from raw samples; drone NeuralMTI checkpoint path |
+| Protection of earlier work | C46, C47 | Frozen interfaces; imports without optional extras |
+
+### Regression golden checks G1 to G11
+
+`scripts/regression_check.py` reruns the v0.8.0 workloads on the current code and compares with the frozen results
+(`--fast` runs G1, G2, G3, G10 and G11 in about 15 minutes; `--full` runs all eleven, about an hour on a 2-core CPU).
+Record: [results/regression/v0.11.0.md](results/regression/v0.11.0.md).
+
+| Check | What it reruns | Pass rule |
+|---|---|---|
+| G1 | Test suite | all pass |
+| G2 | Audit checks | no v0.8.0 check changes status |
+| G3 | Recorded three-site detections through fusion and tracking | identical |
+| G4 | Three-site wide and sweep runs | coverage and false tracks within tolerance |
+| G5 | Single-link demo | identical |
+| G6 | Synthetic Scene B benchmark (SRS, 4 UEs) | identical |
+| G7 | Default capture trace hash, and the dApp through NVIDIA's E3 agent | trace identical; no dropped slots, bit exact, same tracks |
+| G8 | O-RAN 7.2x U-plane parser benchmark | bit exact |
+| G9 | Tracker benchmark (GNN, JPDA, GM-PHD) | identical |
+| G10 | Frozen interfaces | no field removed or renamed |
+| G11 | Imports without the Tier 3 extras | all import |
+
+### Function-level audit (v0.11.1)
+
+Every one of the 514 functions in `droneisac/` and `scripts/` was traced while the tests, the audit, the full
+regression and every other script ran, and the code was scanned with `pyflakes`. 506 functions ran and were checked
+(350 of 351 in the package, 93 % of all statements inside functions). The other 8 need a GPU, the NVIDIA ISAC SDK,
+the measured dataset or a live fronthaul stream. Findings: one bug fixed (in the dApp the class confidence could
+belong to a different class than the reported one), about ten untested functions now tested and working as
+documented, six unused variables removed; no result changed. Details: [docs/FUNCTION_AUDIT.md](docs/FUNCTION_AUDIT.md).
 
 ## Validation status and limitations
 

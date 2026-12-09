@@ -55,6 +55,8 @@ the SDK, the measured dataset or a live fronthaul stream.
   model card command).
 
 ### Changed
+- README chapter "Test cases and audit": the four test levels, the 70 test cases by area, the 47 audit checks by
+  group, the 11 regression golden checks and the function-level audit.
 - Six unused local variables removed. Results unchanged: audit 46 PASS, 1 WARN (C40), 0 FAIL, as in 0.11.0;
   regression G1, G5, G7, G10, G11 identical.
 
