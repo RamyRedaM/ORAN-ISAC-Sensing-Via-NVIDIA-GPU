@@ -143,3 +143,23 @@ hardware.
   16 m/s and the classifier still labels it fixed wing; this is a classifier limit (speed is a strong feature), not
   a tracking one.
 
+## Tier 3 (v0.9.0 to v0.11.0)
+
+* **Simulation and synthetic data only.** The Hugging Face dataset and a GPU were not reachable from the build
+  environment. Camera fusion ran on a synthetic camera writing the dataset's file layout; classes, height and rotor
+  micro-Doppler on synthetic captures. The measured-data paths are written but not run.
+* **Camera ground truth.** The dataset's ground truth is derived from the camera, so camera-fused tracks cannot be
+  scored against it without bias; score them on camera-withheld segments and keep radio-only accuracy as the
+  headline.
+* **Drone class from simulation.** The measured data holds no drones; drone recall and false drone calls are
+  simulated figures until flight data exists. The shortcut test (can a model tell simulated from measured
+  non-drones?) needs the dataset.
+* **Height.** Gate A5 (under 3 m) is met in simulation by the dataset's 2x2 and a 2x4 at 0.145 m, not everywhere by
+  a half-wavelength 2x4 (3.2 m at 50 m distance, 10 m height). Measured confirmation needs a 2x4 array and drones.
+* **Rotor rate not estimated reliably.** Rotor presence is flagged from per-symbol samples at 40 dB per sample with
+  no false flags in simulation, but only about a quarter of rotor-rate estimates are within 10 %. The per-symbol
+  model assumes all symbols are usable (SRS, DMRS, or re-modulated PUSCH) and one range bin after beamforming.
+* **Drone NeuralMTI not trained.** The scene builder, run plan, training hand-over and release tools are in place;
+  tracing and training need an NVIDIA GPU and Sionna RT, the upload needs the user's token. Rotors are not ray
+  traced (the SDK's trajectory splines are too coarse).
+

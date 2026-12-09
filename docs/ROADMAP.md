@@ -28,13 +28,19 @@ each has a measurable exit gate so results stay comparable with other groups.
 | A2 | Benchmark against open baselines: NIST 5GNRad (gNB monostatic UAV sensing) and OpenISAC (real-time OFDM-ISAC on SDR) | Independent reference for missed detection and position error | Same scenario, same KPIs, differences explained |
 | A3 | Run the uplink SRS chain on the `nvidia/aerial-isac-srs-iq` OTA runs and compare with the SDK, including NeuralMTI from ISAC SDK 1.1 | First measured-data result; classical vs learned clutter suppression | KPIs reported with the SDK definitions (3 m gate). **v0.6.0:** multi-UE chain, SDK head-to-head on synthetic Scene B and the dataset runner are done; the measured run itself is pending (needs Hugging Face access) |
 | A4 | Package Stage 1 + Stage 2 as an O-RAN dApp on the E3 interface (NVIDIA dApp framework or the OAI dApp framework) | Native Open RAN deployment path, next to the fronthaul tap | Detections delivered through E3 from a replayed trace |
-| A5 | Several SRS illuminators (multi-UE) and a 2 x 4 planar gNB array in uplink mode | One bistatic pair cannot observe elevation | Height error under 3 m on synthetic and measured traces |
+| A5 | Several SRS illuminators (multi-UE) and a 2 x 4 planar gNB array in uplink mode | One bistatic pair cannot observe elevation | Height error under 3 m on synthetic and measured traces. **v0.10.0:** met on synthetic data with the 0.145 m 2x2 and 2x4 arrays (0.23 to 1.50 m), not everywhere with a half-wavelength 2x4 (3.23 m worst); measured traces pending |
 | A6 | Multi-target tracker upgrade: JPDA and GM-PHD through the open-source Stone Soup framework, GOSPA scoring | Closes audit warning C24 (drones 17 m apart) | **Done in v0.5.0:** 0.00 false tracks per frame in C24 (was 1.4) |
 | A7 | Ray-traced digital twin of a site (Sionna RT, NVIDIA Aerial Omniverse Digital Twin) instead of synthetic clutter | Realistic multipath and clutter Doppler | Clutter statistics match a measured site |
 | A8 | Classifier validation on public micro-Doppler data (DIAT-µSAT, MMAUD) before flight data | Tests the feature set on real radar returns | Drone vs non-drone above 90 % on held-out real data |
 
 **Done in v0.4.0:** Doppler ambiguity resolution from the intra-CPI range walk (audit C13, C29) and processing of
 the full comb-2 unambiguous range, 2.5 km monostatic (audit C23).
+
+**Done in v0.9.0 to v0.11.0 (Tier 3; A5 in simulation):** regression harness against frozen v0.8.0 results
+(`scripts/regression_check.py`, G1 to G11); camera fusion with the dataset's camera label format; uplink classes
+drone, pedestrian, car, robot, bird; drone height from the gNB array's elevation (A5 gate met in simulation by the
+0.145 m arrays); rotor micro-Doppler from per-symbol samples (presence yes, rate not yet); drone NeuralMTI training and
+release tooling. Pending: the measured dataset runs, a GPU for NeuralMTI training, flight data for the drone class.
 
 **Done in v0.8.0 (A4 and Tier 2 deployability):** the dApp (`droneisac/dapp_core.py`, `dapp/droneisac-srs/`) as a
 drop-in Triton model for NVIDIA's `isac-dapp-002`, tested end to end against NVIDIA's own E3 agent replaying a trace

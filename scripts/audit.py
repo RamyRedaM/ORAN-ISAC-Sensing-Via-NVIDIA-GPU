@@ -862,6 +862,29 @@ def _():
                                         f"car {res['car'].rotor_flag}; rotor-rate accuracy: see results/micro_doppler")
 
 
+@check("C45 drone NeuralMTI checkpoint path: same architecture loads in the SDK stage, hash check refuses a wrong file")
+def _():
+    import tempfile as _tf
+    from droneisac import neural_mti as N
+    from droneisac.neural_mti_drone import sha256_of, verify_checkpoint
+    if not N.available():
+        return "SKIP", "NVIDIA ISAC SDK and PyTorch not installed"
+    d = Path(_tf.mkdtemp())
+    ck = N.placeholder_checkpoint(d / "drone_placeholder.pt")
+    h = sha256_of(ck)
+    verify_checkpoint(ck, h)
+    refused = False
+    try:
+        verify_checkpoint(ck, "0" * 64)
+    except ValueError:
+        refused = True
+    f = N.NeuralMtiFilter(ck, device="cpu")
+    ok = refused and f is not None
+    import shutil as _sh
+    _sh.rmtree(d, ignore_errors=True)
+    return ("PASS" if ok else "FAIL"), "architecture-identical checkpoint loads into NeuralMtiStage; wrong hash refused; trained drone weights pending a GPU"
+
+
 def main(argv=None):
     import argparse
     import json

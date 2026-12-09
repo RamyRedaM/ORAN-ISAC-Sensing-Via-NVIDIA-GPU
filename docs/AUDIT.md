@@ -1,14 +1,14 @@
 # Functional Audit
 
 **Date:** 9 December 2026 · **Backend:** CPU (NumPy); no NVIDIA GPU in the audit environment
-**Reproduce:** `python scripts/audit.py` (37 checks, exit code 1 on any failure) and the script runs below.
+**Reproduce:** `python scripts/audit.py` (47 checks, exit code 1 on any failure; `--json` writes the results) and `python scripts/regression_check.py --full` (golden checks G1 to G11 against v0.8.0) and the script runs below.
 
 Every module was checked against ground truth (known target position, speed, angle, timing offset) and every
 script was run end to end. PASS = works as specified, WARN = works but reaches a documented limit, FAIL = bug.
 
 ## 1. Result after fixes
 
-**37 PASS · 0 WARN · 0 FAIL** (checks C01 to C25 before fixes: 17 PASS · 1 WARN · 5 FAIL; C26 to C28 added in v0.3.0; C13 and C23 fixed and C29 added in v0.4.0; C24 fixed and C30 added in v0.5.0; C31 and C32 added in v0.6.0; C33 in v0.7.0; C34 to C37 in v0.8.0)
+**46 PASS · 1 WARN · 0 FAIL** in v0.11.0 (C40 WARN: the uplink class gates are close but not all met on synthetic data). History: checks C01 to C25 before fixes: 17 PASS · 1 WARN · 5 FAIL; C26 to C28 added in v0.3.0; C13 and C23 fixed and C29 added in v0.4.0; C24 fixed and C30 added in v0.5.0; C31 and C32 added in v0.6.0; C33 in v0.7.0; C34 to C37 in v0.8.0; C38, C39, C46, C47 in v0.9.0; C40 to C44 in v0.10.0; C45 in v0.11.0
 
 | # | Check | Result | Measured |
 |---|---|---|---|
@@ -43,6 +43,16 @@ script was run end to end. PASS = works as specified, WARN = works but reaches a
 | C35 | dApp over NVIDIA's E3 agent (`scripts/e3_replay_test.py` result file) | PASS | 2400 of 2400 slots at 400 slots/s, every IQ row bit exact, tracks identical to offline (SKIP if the native agent build is absent) |
 | C36 | O-RAN 7.2x U-plane: batched parser against the field-by-field reference, BFP 9, 12, 14 bits and uncompressed 16-bit | PASS | bit exact at every width, decoded grid equals the BFP model |
 | C37 | Fuse-then-detect, pedestrian and car about 6 m apart, clean capture | PASS | both within 3 m in 100 % of target-CPIs, median 1.39 m (successive cancellation) |
+| C38 | Camera ground homography and association (synthetic camera, 2 px label noise) | PASS | homography fit RMSE 0.26 m from 120 label pairs (2 px noise); identity purity 1.00 over 120 matches |
+| C39 | Camera fusion in the dApp: `off` and `label` leave tracks unchanged | PASS | off identical: True; label-only positions identical: True; 14 track-frames named by the camera |
+| C40 | Uplink target classes on held-out synthetic captures (gates: false drone calls at most 2 %, drone recall at least 90 %, ground macro-F1 at least 0.85, calibration error under 0.05) | WARN | 364 segments, height mode elevation, grouped by capture: false drone calls 2.0%, drone recall 89.6%, pedestrian/car/robot macro-F1 0.845, calibration error 0.065 (synthetic only; gates 2 %, 90 %, 0.85, 0.05) |
+| C41 | Downlink classifier unchanged by Tier 3 | PASS | identical to v0.8.0 |
+| C42 | 2-D array elevation on plane waves, grating candidates (0.145 m rows) | PASS | half-wavelength max sin(el) error 0.0017; 0.145 m: principal -0.121, true 0.45 among 3 candidates (0.0008) |
+| C43 | Drone height from a 2x4 array, elevation mode, drone at 25 m | PASS | elevation mode: tracked 100%, height RMSE 0.55 m; 1 m prior: tracked 0% |
+| C44 | Rotor flag from per-symbol uplink samples (feasibility) | PASS | 40 dB per sample, DDDSU: quad flagged True (rate estimate 101 Hz, true 100), pedestrian False, car False; rotor-rate accuracy: see results/micro_doppler |
+| C45 | Drone NeuralMTI checkpoint path (SKIP without the SDK) | PASS | architecture-identical checkpoint loads into NeuralMtiStage; wrong hash refused; trained drone weights pending a GPU |
+| C46 | Frozen interfaces against v0.8.0: trace format, observations, Triton contract, NDJSON, tracker keys | PASS | every v0.8.0 field present, binary formats unchanged |
+| C47 | Package and v0.8.0 scripts import without the Tier 3 extras | PASS | all import |
 | C31 | Multi-UE E3 trace: four UEs on SRS symbols 8 to 11, UE map, read back by this reader and by the SDK's `SrsTrace` | PASS | fp16 round trip max error 6.2e-4 in both readers |
 | C32 | Multi-UE SRS multistatic tracking on a synthetic Scene B capture with impairments (pedestrian and car, 3.2 s) | PASS | tracked 0.95, 0.10 false tracks per frame, horizontal RMSE 1.16 m over 10 frames; gate: tracked ≥ 0.85, false ≤ 0.2, RMSE < 1.5 m (the SDK's measured Scene B results: 0.85 to 1.37 m) |
 | C30 | Association ablation on the C24 frames: greedy vs joint association, each with GNN, Stone Soup JPDA and GM-PHD | PASS | greedy: 0.18 tracked, 2.1 to 2.5 false tracks per frame at the 3 m SDK gate; joint: 0.87 to 0.93 tracked, 0.00 false tracks for all three trackers |
@@ -102,6 +112,11 @@ script was run end to end. PASS = works as specified, WARN = works but reaches a
 | Live E3 and fronthaul | E3 tested in replay against NVIDIA's agent; U-plane parser on generated packets only | a cuBB L1 with radios; a capture from a real RU |
 | Fuse-then-detect ghosts | at strong echoes, persistent ghosts where two targets' ellipses cross survive the velocity filter and become tracks | Doppler-resolved fusion (position and velocity grid) or use it only for measurements detect-then-fuse leaves unexplained |
 | CPU speed | 0.56 to 0.81 s per link per CPI vs a 64 ms budget | GPU execution, batched cuFFT, CUDA Graphs |
+| Uplink target classes (C40 WARN) | synthetic only; drone recall 89.6 % (gate 90 %), false drone calls 2.0 % (at the 2 % limit), calibration error 0.065 (gate 0.05); pedestrian and robot confused | the measured dataset for pedestrians, cars and robots; flight data for drones; recalibrate after height mode; more features for pedestrian vs robot |
+| Rotor rate from per-symbol samples | rotors flagged reliably, rate within 10 % only about 22 % of the time | longer contiguous uplink windows, full time-domain samples, better rotor model |
+| Height with a half-wavelength 2x4 | 3.23 m height RMSE at 50 m distance and 10 m height (gate A5: 3 m) | prefer the 0.145 m row spacing; measured 2x4 data |
+| Drone NeuralMTI | tooling only; not traced, trained or published | NVIDIA GPU with Sionna RT; user's Hugging Face token |
+| Camera fusion on measured data | synthetic camera only; dataset ground truth comes from the camera | run on the dataset, score on camera-withheld segments |
 
 ## 5. GPU compatibility review (static)
 
@@ -109,3 +124,74 @@ All arrays in the heavy path are created with `xp` (CuPy or NumPy); host transfe
 `backend.to_cpu` for small arrays (detection snapshots, maps for plotting). Random numbers use
 `backend.randn`; CFAR uses `cupyx.scipy.ndimage`. No NumPy-only call on a device array was found. This
 review cannot replace a run on a GPU: `scripts/gpu_check.py` compares CPU and GPU results on the same data.
+
+## 6. Tier 3 regression record (v0.11.0)
+
+Every v0.8.0 audit check and golden result rerun on the Tier 3 code (`scripts/audit.py --json`,
+`scripts/regression_check.py --full` with NVIDIA's E3 agent, `scripts/audit_record.py`). PASS = same status as
+v0.8.0, NEW = check added in Tier 3. No v0.8.0 check changed status and every golden result is identical or within
+tolerance. Full output: `results/regression/v0.11.0.json` and `.md`.
+
+| Check | v0.8.0 | Now | Verdict | Measured now |
+|---|---|---|---|---|
+| C01 | PASS | PASS | PASS | range res 1.525 m, vmax 42.8 m/s |
+| C02 | PASS | PASS | PASS | max angle error 0.00 deg over 20 directions |
+| C03 | PASS | PASS | PASS | metal 0.0 dB, carbon_fiber -1.5 dB, fiberglass -14.3 dB, abs_plastic -20.1 dB, epp_foam -49.6 dB |
+| C04 | PASS | PASS | PASS | 8 types; VTOL scatterers hover 55 vs cruise 19 |
+| C05 | PASS | PASS | PASS | mini_quad_plastic -15.5 dBsm, fpv_carbon -13.2 dBsm, fixed_wing_foam -15.7 dBsm (3GPP ref -12.8) |
+| C06 | PASS | PASS | PASS | H (32, 128, 1638) |
+| C07 | PASS | PASS | PASS | range err 0.01 m, radial speed err 0.14 m/s (sign ok: True), angle err 0.04 deg, amplitude err -0.1 dB |
+| C08 | PASS | PASS | PASS | timing est 39.34 ns, CFO est 7.001 Hz, path err 0.22 m, single-link position err 0.3 m |
+| C09 | PASS | PASS | PASS | estimated 249.8 ns (search window about +/-800 ns) |
+| C10 | PASS | PASS | PASS | 0.00 false detections per CPI (128 x 2048 cells x 32 beams) |
+| C11 | PASS | PASS | PASS | A->A: 1.3/CPI, A->B: 0.7/CPI |
+| C12 | PASS | PASS | PASS | detected in 4/4 hover CPIs, detector: ['point', 'static_change'] |
+| C13 | PASS | PASS | PASS | true radial 55 m/s (unambiguous limit 42.8 m/s), reported -55.8 m/s, fold k=-1 (resolved from the intra-CPI range walk) |
+| C14 | PASS | PASS | PASS | 2 detections after merge (expected 2) |
+| C15 | PASS | PASS | PASS | position errors 0.0e+00 m, 0.0e+00 m, 0.0e+00 m |
+| C16 | PASS | PASS | PASS | 3 links, position err 0.00 m, velocity err 0.00 m/s |
+| C17 | PASS | PASS | PASS | confirmed at step 2, RMSE 1.32 m (noise 2 m), 2 tracks for 2 targets |
+| C18 | PASS | PASS | PASS | 4-class 0.90, drone vs non-drone 0.93 (small training set) |
+| C19 | PASS | PASS | PASS | error 14b -79 dB, 12b -69 dB, 9b -51 dB, 7b -39 dB; 2.59 Gbit/s at 12-bit |
+| C20 | PASS | PASS | PASS | on-beam 18.1 dBi, behind panel -36.9 dBi |
+| C21 | PASS | PASS | PASS | untrusted-direct rejected True, via NEF accepted True, non-UAV rejected True, uncovered area rejected True, links 3 |
+| C22 | PASS | PASS | PASS | run 1 [359.1, 783.54], run 2 [359.1, 783.54] |
+| C23 | PASS | PASS | PASS | 1 detection(s) at 2.2 km; processed monostatic window 2498 m (full comb-2 unambiguous range) |
+| C24 | PASS | PASS | PASS | multistatic track coverage per drone 0.87, 0.87, 0.87; false tracks/frame 0.00 (gate < 0.5) |
+| C25 | PASS | PASS | PASS | coverage multistatic 0.87, mono 0.87, RMSE multi 2.0024378843987627 |
+| C26 | PASS | PASS | PASS | IQ blob 314496 B (dataset 314,496 B), fp16 round-trip error 2.1e-04 |
+| C27 | PASS | PASS | PASS | common-phase align Pd 1.00 false/CPI 1.0; per-chain align Pd 1.00 false/CPI 0.0, range RMSE 0.44 m |
+| C28 | PASS | PASS | PASS | tracked 0.5, false/frame 0.5, GOSPA 2.23 m |
+| C29 | PASS | PASS | PASS | radial speeds -80..+80 m/s: 10/10 detected, max error 1.13 m/s, wrong 0 |
+| C30 | PASS | PASS | PASS | greedy/GNN tracked 0.18 false 2.47; greedy/JPDA tracked 0.18 false 2.27; greedy/GM-PHD tracked 0.18 false 2.07; global/GNN tracked 0.87 false 0.00; global/JPDA  |
+| C31 | PASS | PASS | PASS | 4 UEs on symbols 8 to 11, fp16 round trip max error 6.2e-04; SDK SrsTrace reads the same CSI (max error 6.2e-04) |
+| C32 | PASS | PASS | PASS | pedestrian and car, 10 frames: tracked 0.95, false/frame 0.10, horizontal RMSE 1.16 m (3 m SDK gate) |
+| C33 | PASS | PASS | PASS | map error 1.9e-07, detections equal: True; CPU 142 ms per CPI (align+map+CFAR); no GPU here |
+| C34 | PASS | PASS | PASS | clean rates -> v error 4.0e-15 m/s; one rate off by 22 m/s -> rejected (without the check: v_z = -52.0 m/s) |
+| C35 | PASS | PASS | PASS | 2400/2400 slots at 400.0 Hz, IQ exact 2400, tracks identical True |
+| C36 | PASS | PASS | PASS | 9b ok, 12b ok, 14b ok, 16b ok (24 packets per 4 symbols x 2 antennas) |
+| C37 | PASS | PASS | PASS | 5 CPIs, both targets within 3 m in 80% of target-CPIs, median 0.96 m |
+| C38 | - | PASS | NEW | homography fit RMSE 0.26 m from 120 label pairs (2 px noise); identity purity 1.00 over 120 matches |
+| C39 | - | PASS | NEW | off identical: True; label-only positions identical: True; 14 track-frames named by the camera |
+| C40 | - | WARN | NEW | 364 segments, height mode elevation, grouped by capture: false drone calls 2.0%, drone recall 89.6%, pedestrian/car/robot macro-F1 0.845, calibration error 0.06 |
+| C41 | - | PASS | NEW | identical to v0.8.0 |
+| C42 | - | PASS | NEW | half-wavelength max sin(el) error 0.0017; 0.145 m: principal -0.121, true 0.45 among 3 candidates (0.0008) |
+| C43 | - | PASS | NEW | elevation mode: tracked 100%, height RMSE 0.55 m; 1 m prior: tracked 0% |
+| C44 | - | PASS | NEW | 40 dB per sample, DDDSU: quad flagged True (rate estimate 101 Hz, true 100), pedestrian False, car False; rotor-rate accuracy: see results/micro_doppler |
+| C45 | - | PASS | NEW | architecture-identical checkpoint loads into NeuralMtiStage; wrong hash refused; trained drone weights pending a GPU |
+| C46 | - | PASS | NEW | every v0.8.0 field present, binary formats unchanged |
+| C47 | - | PASS | NEW | all import |
+
+| Regression check | Result | Detail |
+|---|---|---|
+| G1 | PASS | 58 passed |
+| G2 | PASS | 46 PASS of 47; new checks C38, C39, C40, C41, C42, C43, C44, C45, C46, C47 |
+| G3 | PASS | identical |
+| G4 | PASS | wide: false 0.000, min coverage 0.975; sweep: false 0.037, min coverage 0.975 |
+| G5 | PASS | identical |
+| G6 | PASS | identical |
+| G7 | PASS | trace identical; 2400/2400 slots, gates {'no_dropped_slots': True, 'bit_exact': True, 'same_tracks_as_offline': True} |
+| G8 | PASS | bit exact True; 9b 0.49 Gbit/s, 12b 0.60 Gbit/s, 14b 0.67 Gbit/s, 16b 1.76 Gbit/s |
+| G9 | PASS | identical |
+| G10 | PASS | no field removed or renamed |
+| G11 | PASS | all modules and scripts import without the Tier 3 extras |

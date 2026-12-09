@@ -12,6 +12,7 @@ release commit; "Audit" is the result of `scripts/audit.py` recorded in [docs/AU
 
 | System version | Date | Commit | HLD issue | LLD issue | Audit | Tests | NVIDIA components tested against |
 |---|---|---|---|---|---|---|---|
+| **0.11.0** | 2026-12-09 | tag `v0.11.0` | 2.4 | 2.5 | 46 PASS, 1 WARN, 0 FAIL (C40) | 58 | as 0.10.0; drone NeuralMTI scenes validated with the SDK's `WorldConfig` loader; regression G1 to G11 pass, G7 through NVIDIA's E3 agent |
 | **0.10.0** | 2026-12-09 | tag `v0.10.0` | 2.3 | 2.4 | 45 PASS, 1 WARN, 0 FAIL (C40) | 54 | as 0.9.0; E3 agent fronthaul `iq_samples` stream layout (offset test against a file laid out like the agent's shared memory) |
 | 0.9.0 | 2026-12-09 | tag `v0.9.0` | 2.3 | 2.4 | 41 PASS, 0 WARN, 0 FAIL | 48 | as 0.8.0; camera fusion tested on a synthetic camera in the dataset's file layout |
 | 0.8.0 | 2026-12-09 | tag `v0.8.0` | 2.3 | 2.4 | 37 PASS, 0 WARN, 0 FAIL | 40 | E3 agent standalone (unmodified `e3_agent.cpp`, E3AP 1.0.0), `isac-dapp-002` Triton contract, ISAC SDK 1.1, E3 trace v1.2.0 |
@@ -28,7 +29,7 @@ produced it:
 
 | System version | Three-site run: track coverage | Three-site run: false tracks per frame | Multi-UE uplink SRS (synthetic Scene B) |
 |---|---|---|---|
-| 0.9.0 to 0.10.0 | 97.5 % every target (unchanged, regression G4) | 0 | 100 % tracked, 0 false (unchanged, G6); drone height under 3 m with 0.145 m arrays in elevation mode |
+| 0.9.0 to 0.11.0 | 97.5 % every target (unchanged, regression G4) | 0 | 100 % tracked, 0 false (unchanged, G6); drone height under 3 m with 0.145 m arrays in elevation mode |
 | 0.8.0 | 97.5 % every target (PLA quad 0.44 m RMSE) | 0 | 100 % tracked, 0 false; same through NVIDIA's E3 agent (bit exact) |
 | 0.7.0 | 85 to 97.5 % (PLA quad 85 %, 11.5 m RMSE) | 0.59 | 100 % tracked, 0 false |
 | 0.6.0 | 85 to 97.5 % | 0.59 | 100 % tracked, 0 false (first release) |
@@ -36,6 +37,24 @@ produced it:
 | 0.4.0 | 90 to 97.5 % | 0.56 | n/a |
 
 ---
+
+## [0.11.0] - 2026-12-09
+
+Tier 3, feature 9: drone NeuralMTI training and release tooling. Training and publishing are pending an NVIDIA GPU
+and the user's Hugging Face token, so this release ships the tools, not the weights.
+
+### Added
+- `droneisac/neural_mti_drone.py`, `scripts/neural_mti_drone.py`: every library drone as SDK point targets per
+  rigid part with its material-weighted RCS, in the SDK's world format (validated by the SDK's own `WorldConfig`
+  loader in `tests/test_neural_mti_drone.py`); steps `plan`, `trace`, `train` (optional `--init-checkpoint` from
+  NVIDIA's v0.1.0 weights), `card` and `publish` (needs `--confirm` and `HF_TOKEN`); SHA-256 checked loader for the
+  proposed `RamyRedaM/neural-mti-drone` checkpoint, `huggingface_hub` imported only when used. Audit C45 (SKIP
+  without the SDK).
+
+### Changed
+- Nothing in earlier results (regression G1 to G11 as in 0.10.0).
+- Documents for all of Tier 3: README, HLD issue 2.4, LLD issue 2.5, LIMITATIONS, ROADMAP, AUDIT (checks C38 to C47
+  and the Tier 3 regression record).
 
 ## [0.10.0] - 2026-12-09
 
@@ -68,7 +87,8 @@ could be verified alone.
 ### Changed
 - Default behaviour unchanged: `height_mode="prior"` is the default and the default capture trace is byte
   identical (G7); regression G1 to G11 pass (record in `docs/AUDIT.md`).
-- The documents for all of Tier 3 (README, HLD, LLD, LIMITATIONS, ROADMAP, AUDIT) are updated in the next release.
+- The documents for all of Tier 3 (README, HLD issue 2.4, LLD issue 2.5, LIMITATIONS, ROADMAP, AUDIT) are updated
+  in the 0.11.0 commit.
 
 ## [0.9.0] - 2026-12-09
 

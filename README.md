@@ -93,6 +93,7 @@ is listed wherever it exists; RU and switch firmware comes from the hardware ven
    · [Multi-UE uplink sensing, head to head with the NVIDIA SDK](#multi-ue-uplink-sensing-head-to-head-with-the-nvidia-sdk)
    · [NeuralMTI as an optional stage, beyond its 129 m span](#neuralmti-as-an-optional-stage-beyond-its-129-m-span)
    · [Deploying on O-RAN: dApp, E3 and fronthaul into the GPU](#deploying-on-o-ran-dapp-e3-and-fronthaul-into-the-gpu-v080)
+   · [Tier 3: camera fusion, target types, drone height, rotor micro-Doppler, drone NeuralMTI](#tier-3-camera-fusion-all-target-types-drone-height-rotor-micro-doppler-drone-neuralmti-v090-to-v0110)
 7. [Running on NVIDIA GPUs](#running-on-nvidia-gpus)
 8. [Hardware, software and standards](#hardware-software-and-standards)
 9. [Band roadmap: n41, n77, n78, FR3 cmWave, FR2 mmWave](#band-roadmap)
@@ -108,7 +109,7 @@ is listed wherever it exists; RU and switch firmware comes from the hardware ven
 
 ## What's new
 
-**Current version: 0.8.0** (`droneisac.__version__`). Every release is a git tag (`v0.1.0` to `v0.8.0`);
+**Current version: 0.11.0** (`droneisac.__version__`). Every release is a git tag (`v0.1.0` to `v0.11.0`);
 [CHANGELOG.md](CHANGELOG.md) lists the changes per version and a version matrix: the HLD and LLD issue, audit
 result, test count and the NVIDIA components each system version was tested against.
 
@@ -117,6 +118,9 @@ is from simulation on CPU.
 
 | Release | Improvement | Effect |
 |---|---|---|
+| **v0.11.0** (Dec 2026) | **Drone NeuralMTI tooling** (`droneisac/neural_mti_drone.py`): library drones as SDK point targets, run plan, training hand-over, model card and a hash-checked Hugging Face loader | Ready to train; **weights not trained or published yet** (needs an NVIDIA GPU and the user's token) ([details](#tier-3-camera-fusion-all-target-types-drone-height-rotor-micro-doppler-drone-neuralmti-v090-to-v0110)) |
+| **v0.10.0** (Dec 2026) | **Target classes, drone height, rotor micro-Doppler**: drone, pedestrian, car, robot, bird or unknown on uplink tracks; height from the gNB array's elevation (`height_mode="elevation"`); rotor flag from per-symbol uplink samples | classes on held-out synthetic captures: 89.6 % of drones recognised, 2.0 % false drone calls (gates close, not all met); height under 3 m with the 0.145 m arrays (A5 in simulation); rotors flagged on every drone, no other target, at 40 dB per sample; rotor rate not yet reliable |
+| **v0.9.0** (Dec 2026) | **Regression harness and camera fusion**: golden checks G1 to G11 against frozen v0.8.0 results; radio tracks fused with the dataset's camera labels (modes off, label, fused) | Pedestrian with 2.5 s of lost radio: radio only 92 % and 2 track ids, camera fused 100 % and 1 id; v0.8.0 results unchanged |
 | **v0.8.0** (Dec 2026) | **O-RAN dApp, tested against NVIDIA's own E3 agent** (`droneisac/dapp_core.py`, `droneisac/e3_client.py`, `dapp/droneisac-srs/`): a drop-in `isac_srs` Triton model for NVIDIA's `isac-dapp-002`. NVIDIA's unmodified `e3_agent.cpp` (standalone harness, built natively) replays a trace; the dApp sets up and subscribes over E3AP and reads the SRS IQ rows from the agent's shared memory (`scripts/e3_replay_test.py`) | **2400 of 2400 slots at 400 slots/s, every IQ row bit exact, tracks identical to offline**; real time needs the GPU ([details](#deploying-on-o-ran-dapp-e3-and-fronthaul-into-the-gpu-v080)) |
 | | **Fronthaul straight into the GPU** (`droneisac/oran_fh.py`): O-RAN 7.2x U-plane generator, a field-by-field reference parser and a batched parser that runs unchanged on CuPy, BFP 9/12/14 bits and 16-bit, SRS extraction into the dApp's input, pcap and raw-socket CPU fallback, DOCA GPUNetIO receive contract | Batched parser **bit exact** with the reference at every width (C36); NumPy 0.44 to 0.59 Gbit/s with BFP, about 1x one cell's SRS-only load; a trace sent through 9-bit fronthaul still tracks every target |
 | | **Velocity consistency in the multistatic fusion** (`localize.velocity_from_rates`): a fused velocity climbing or sinking faster than 8 m/s is rejected. Found by diagnosing the printed PLA quad: inside the MTI notch on one link, its rotor line was read as the body's Doppler | Three-site run: **PLA quad 85 % to 97.5 % tracked, RMSE 11.5 m to 0.44 m; false tracks 0.59 to 0 per frame**; every target now 97.5 % ([per-target table](#key-results), bug 12 in [AUDIT.md](docs/AUDIT.md), C34) |
@@ -142,7 +146,7 @@ is from simulation on CPU.
 | | HLD / LLD issue 2.0 and redrawn schematics: every link with its ID, interface and protocol, automatic light and dark versions | Interface catalogue L1 to L12 |
 | **v0.2.x** (Dec 2026) | **Functional audit** of every module and script, 5 fixes (empty-scene crash, DoA quantisation, bistatic sync window, clutter leaks, cross-link consistency gate) | Audit before fixes: 17 pass, 5 fail. Now **33 pass, 0 warnings, 0 failures** |
 
-**Open items:** the measured dataset, the trained NeuralMTI weights and the GPU timings all need a machine with Hugging Face access or an NVIDIA GPU; the measured dataset has not been run yet (this build environment cannot reach Hugging Face); the dApp has run against NVIDIA's E3 agent in replay but not yet on a live cuBB L1, and the GPU path has not yet run on NVIDIA hardware. The printed PLA quad open item is closed in v0.8.0. Details are in [AUDIT.md](docs/AUDIT.md) and
+**Open items:** the measured dataset, the trained NeuralMTI weights and the GPU timings all need a machine with Hugging Face access or an NVIDIA GPU; the measured dataset has not been run yet (this build environment cannot reach Hugging Face); the dApp has run against NVIDIA's E3 agent in replay but not yet on a live cuBB L1, and the GPU path has not yet run on NVIDIA hardware. The printed PLA quad open item is closed in v0.8.0. Tier 3 open items: drone NeuralMTI training and upload (GPU and token), camera fusion and classes on the measured dataset, flight data for the drone class, and rotor-rate estimation. Details are in [AUDIT.md](docs/AUDIT.md) and
 [LIMITATIONS.md](docs/LIMITATIONS.md).
 
 ### Corrections in v0.6.0
@@ -498,6 +502,96 @@ Per CPI, fuse-then-detect finds as many or more targets at similar false-alarm r
 at the weakest echo, where it is the only chain that keeps tracks; at stronger echoes, ghosts that pass the velocity
 filter persist and become tracks. It is therefore an option, not the default.
 
+## Tier 3: camera fusion, all target types, drone height, rotor micro-Doppler, drone NeuralMTI (v0.9.0 to v0.11.0)
+
+Tier 3 adds four features, each behind an option whose default keeps the v0.8.0 behaviour. Everything below is
+simulation or synthetic data unless stated: the measured dataset holds no drones and no 2x4 array, and the
+Hugging Face dataset and a GPU were not reachable from the build environment.
+
+**Regression harness first (R0).** `results/baseline/v0.8.0/` freezes every v0.8.0 result, and
+`scripts/regression_check.py` reruns eleven golden checks against it (G1 tests, G2 audit, G3 a deterministic replay
+of the recorded three-site detections, G4 to G9 the published runs, G10 frozen interfaces, G11 imports without the
+Tier 3 extras). A release ships only when all pass or a changed result is explained in `CHANGELOG.md`; the record
+per release is in [docs/AUDIT.md](docs/AUDIT.md).
+
+**8. Camera fusion** (`droneisac/camera.py`, `droneisac/camera_fusion.py`). Reads the dataset's camera files
+(`image_labels_pov1.json`, `video_sync_pov1.json`, `targets.json`), maps pixel labels to the ground with a
+homography fitted from labelled frames, and matches them with radio tracks (Hungarian, chi-square gate). Modes:
+`off` (default), `label` (names tracks, positions untouched) and `fused` (camera points update tracks, never start
+them). Synthetic Scene B with a camera on a 6 m pole (`scripts/camera_fusion_study.py`), pedestrian:
+
+| Scenario | Radio only | Camera fused | Identity purity (label mode) |
+|---|---|---|---|
+| Nominal | 100 %, 1 track id(s), GOSPA 0.72 m | 100 %, 1 track id(s), GOSPA 0.27 m | 1.00 |
+| Pedestrian's radio lost for 2.5 s | 92 %, 2 track id(s), GOSPA 1.19 m | 100 %, 1 track id(s), GOSPA 0.28 m | 1.00 |
+| Pedestrian hidden from the camera for 2 s | 100 %, 1 track id(s), GOSPA 0.72 m | 100 %, 1 track id(s), GOSPA 0.30 m | 1.00 |
+
+The ground error of the fitted homography (0.30 m) equals the 2-pixel label noise; no identity swaps in any run.
+On the measured dataset its ground truth comes from the camera, so fused tracks must be scored on camera-withheld
+segments (supported, `withhold=`); that run needs the dataset.
+
+**10. All target types** (`droneisac/classify_tracks.py`, `droneisac/micro_motion.py`). Uplink tracks are named
+drone, pedestrian, car, robot, bird or unknown from kinematics, height and each UE map's Doppler column at the
+track's range. Synthetic captures now carry micro-motion (limbs, car body and wheels, robot wheels, rotor blades,
+wings). Held-out captures (`scripts/target_class_study.py`, grouped by capture):
+
+| Held-out result | Height from the 1 m prior (290 segments) | Height solved, elevation mode (364 segments) | Gate |
+|---|---|---|---|
+| False drone calls on non-drone segments | 0.9 % | 2.0 % (6 of 297) | at most 2 % |
+| Drones recognised | 87.9 % | 89.6 % | at least 90 % |
+| Pedestrian, car, robot macro-F1 | 0.82 | 0.85 (0.845) | at least 0.85 |
+| Calibration error (ECE) | 0.031 | 0.065 | under 0.05 |
+| Accuracy, five classes | 82.8 % | 85.2 % | |
+
+Close to the gates but **not all met**, on synthetic data only: with height solved more drone segments are kept and
+recognised, but false drone calls reach the 2 % limit and calibration gets worse. The main confusions are pedestrian
+with robot (similar speed and size) and a few birds and robots called drones. Height ranks low in the features
+(0.06); radar cross-section, the number of Doppler lines and the off-body Doppler energy rank highest. 40 captures,
+5 folds grouped by capture; every number is from simulation.
+
+**11a. Drone height from the array** (`height_mode="elevation"` in `MultiUeConfig`). The four UEs and the gNB sit at
+1.2 to 1.4 m, so path sums cannot see height; the v0.8.0 fusion places every target at 1 m. Detections now carry
+the rows' elevation (2-D Bartlett), fusion builds 3-D candidates from every grating pair and solves height with
+elevation residuals. One drone crossing in front of the gNB at 10, 30 and 60 m height, 25 and 50 m away
+(`scripts/height_study.py`):
+
+| gNB array | Tracked, 1 m prior | Tracked, elevation mode | Height RMSE, elevation mode | Positions under 3 m |
+|---|---|---|---|---|
+| 2x2 at 0.145 m (dataset) | 22 % | 93 % | 0.39 to 1.07 m | 6 of 6 |
+| 2x4 at half wavelength | 33 % | 87 % | 1.16 to 3.23 m | 5 of 6 |
+| 2x4 at 0.145 m | 33 % | 100 % | 0.23 to 1.50 m | 6 of 6 |
+
+The 1 m prior only keeps drones at 10 m (with a 9 m height error). The wider 0.145 m spacing beats half a wavelength:
+its larger vertical aperture is more precise, and the UEs' path sums pick the right grating lobe. Roadmap gate A5
+(under 3 m) is met by both 0.145 m arrays, not by the half-wavelength 2x4 at 50 m and 10 m height (3.23 m).
+
+**11b. Rotor micro-Doppler from raw per-symbol samples** (`droneisac/micro_doppler_raw.py`; `E3Client` can
+subscribe to the fronthaul `iq_samples` stream). Inside an uplink slot the symbols are 35.7 us apart, so blade tips
+show up 1 to 4 kHz from the body, which 400 Hz SRS folds away. Feasibility on synthetic per-symbol samples
+(`scripts/micro_doppler_study.py`, quads at 60, 100 and 140 rev/s against pedestrians, cars, robots and birds):
+
+| TDD layout | SNR per sample | Drones flagged | Others flagged | Rotor rate within 10 % |
+|---|---|---|---|---|
+| DDDSU, 1 uplink slot | 30 dB | 44 % | 0 % | 0 % |
+| DDDSU, 1 uplink slot | 40 dB | 100 % | 0 % | 22 % |
+| DDDSU, 1 uplink slot | 50 dB | 100 % | 0 % | 22 % |
+| 3 consecutive uplink slots | 30 dB | 89 % | 0 % | 25 % |
+| 3 consecutive uplink slots | 40 dB | 100 % | 0 % | 22 % |
+| 3 consecutive uplink slots | 50 dB | 100 % | 0 % | 22 % |
+
+Rotor presence works at 40 dB per sample (30 dB with three consecutive uplink slots) with no false flags. The rotor
+**rate** does not: about a quarter of estimates fall within 10 %, so that gate is not met. A 0.5 ms slot gives only
+2 kHz resolution and DDDSU samples the rotation at 400 Hz; a longer contiguous uplink window, full time-domain
+samples, or a better rotor model is needed.
+
+**9. Drone NeuralMTI: tooling ready, training pending a GPU** (`droneisac/neural_mti_drone.py`,
+`scripts/neural_mti_drone.py`). Every library drone becomes point targets per rigid part, with its material-weighted
+RCS, in the SDK's own world format (checked with the SDK's `WorldConfig` loader); `plan`, `trace`, `train`
+(optionally fine-tuning from NVIDIA's v0.1.0 weights), `card` and `publish` steps; a hash-checked loader for the
+published checkpoint (`RamyRedaM/neural-mti-drone`, proposed). Rotors cannot be ray traced on the SDK's 0.25 s
+trajectory splines, so the scenes are rotor-free. Tracing, training and the upload need an NVIDIA GPU, Sionna RT
+and the user's Hugging Face token; nothing has been trained or published yet.
+
 ## Running on NVIDIA GPUs
 
 The simulator is written to run on NVIDIA GPUs. Every array operation goes through one backend module
@@ -657,7 +751,13 @@ python scripts/neural_mti_study.py --checkpoint checkpoints/neural_mti_v0.1.0.pt
 python scripts/e3_replay_test.py --agent build/e3agent_standalone --capture cap   # dApp vs NVIDIA's E3 agent (see dapp/droneisac-srs)
 python scripts/fronthaul_parser_benchmark.py                   # O-RAN 7.2x U-plane parser: bit exactness and Gbit/s
 python scripts/fuse_detect_study.py                            # detect-then-fuse vs fuse-then-detect, weak targets
-python scripts/audit.py                                        # 37 ground-truth checks: PASS / WARN / FAIL
+python scripts/camera_fusion_study.py                          # radio tracks fused with camera labels (synthetic camera)
+python scripts/target_class_study.py --captures 40             # drone / pedestrian / car / robot / bird on uplink tracks
+python scripts/height_study.py                                 # drone height from 2x2 and 2x4 arrays
+python scripts/micro_doppler_study.py                          # rotor flag from per-symbol uplink samples
+python scripts/neural_mti_drone.py plan                        # drone NeuralMTI: scenes and run plan (trace/train need a GPU)
+python scripts/audit.py                                        # 47 ground-truth checks: PASS / WARN / FAIL
+python scripts/regression_check.py --fast                      # golden checks against the frozen v0.8.0 results
 pytest -q
 ```
 
@@ -681,7 +781,14 @@ droneisac/
   neural_mti.py  NVIDIA NeuralMTI as an optional stage, native or tiled over range
   e3trace.py     NVIDIA Aerial E3 replay trace reader / writer, SRS pilot, network.json / targets.json
   dapp_core.py   the uplink chain as a dApp: slot ingest, CPI clock, batched maps, UE-link fusion, tracks
-  e3_client.py   E3AP client for NVIDIA's E3 agent (setup, subscription, SRS IQ from shared memory)
+  e3_client.py   E3AP client for NVIDIA's E3 agent (setup, subscription, SRS IQ and fronthaul IQ from shared memory)
+  regression.py  replay of recorded detections and frozen-interface snapshot for the regression harness
+  camera.py      dataset camera files, ground homography, synthetic pinhole camera
+  camera_fusion.py  radio tracks matched and fused with camera labels (off, label, fused)
+  micro_motion.py   moving parts per target class for synthetic captures
+  classify_tracks.py  uplink track classes (drone, pedestrian, car, robot, bird, unknown)
+  micro_doppler_raw.py  rotor flag and rate from per-symbol uplink samples
+  neural_mti_drone.py  drone scenes, checkpoint check and loader for a drone NeuralMTI
   oran_fh.py     O-RAN 7.2x U-plane: generator, reference and batched (CuPy-ready) parsers, BFP, SRS extraction
   fuse_detect.py fuse-then-detect on a position grid (optional detector)
   metrics.py     KPIs aligned with aerial-isac-sdk (3 m gate, false per frame, GOSPA)
@@ -694,8 +801,9 @@ droneisac/
   pipeline.py    link-level end-to-end loop
 scripts/         run_senf_demo, srs_trace_pipeline, fronthaul_study, band_study, rcs_and_range, run_demo,
                  tracker_benchmark, scene_b_benchmark, dataset_benchmark, neural_mti_study, gpu_rd_benchmark,
-                 e3_replay_test, fronthaul_parser_benchmark, fuse_detect_study,
-                 benchmark, gpu_check, audit;
+                 e3_replay_test, fronthaul_parser_benchmark, fuse_detect_study, camera_fusion_study,
+                 target_class_study, height_study, micro_doppler_study, neural_mti_drone,
+                 benchmark, gpu_check, audit, audit_record, regression_check;
                  video/ (precompute.py + render.py for the demo video)
 dapp/            droneisac-srs: Triton model, Dockerfile and config for NVIDIA's isac-dapp-002
 media/           demo video (MP4), GIF preview and poster
@@ -715,11 +823,13 @@ The full list is in **[LIMITATIONS.md](docs/LIMITATIONS.md)**. The main points:
 | Processing speed | CPU: 0.6 to 0.9 s per link per 64 ms CPI. Real time needs about 10 to 15 times more speed; the GPU target is under 20 ms per link. Uplink SRS map: 22 to 51 ms on a 2-thread CPU, comparable with the NVIDIA SDK's own kernel on the same machine |
 | NeuralMTI | Stage and range tiling verified with an untrained network only; the study with NVIDIA's trained weights is pending |
 | Data | Simulation only. Synthetic captures are written in the measured dataset's exact layout and accepted by the SDK's tools; the measured Scene B runs are the next step (`scripts/dataset_benchmark.py`), then own recordings |
-| Multi-UE uplink sensing | Ground targets at a height prior, like the SDK tracker; drones at unknown height need a vertical aperture (roadmap A5). The impairment that separates the two chains, a phase drift per receive chain, is a model assumption |
+| Multi-UE uplink sensing | Ground targets at a height prior by default, like the SDK tracker; `height_mode="elevation"` (v0.10.0) solves drone height from the array's rows, under 3 m in simulation with the 0.145 m arrays (roadmap A5), not yet on measured data. The impairment that separates the two chains, a phase drift per receive chain, is a model assumption |
 | Target and clutter models | Engineering assumptions; to be calibrated against measured data and TR 38.901 Rel-19 |
 | Monostatic hardware | 95 dB access-to-sensing RU isolation is assumed, not measured |
 | Bistatic in TDD | Assumes the receiving site can listen while the network transmits; needs sensing slots or UE illuminators in practice |
-| Classifier | Trained and tested on simulated data; needs flight data |
+| Classifier | Downlink and uplink (v0.10.0) classifiers trained and tested on simulated data; the measured data has no drones, so the drone class needs flight data |
+| Camera fusion and rotor micro-Doppler | Camera fusion tested on a synthetic camera in the dataset's layout, not yet on the dataset; rotor flag from per-symbol samples works in simulation, rotor rate does not yet |
+| Drone NeuralMTI | Tooling only; not trained or published (needs a GPU) |
 | Doppler ambiguity | Resolved from the range walk inside each CPI (up to at least 80 m/s radial); needs about 15 dB SNR |
 | O-RAN deployment | dApp tested against NVIDIA's E3 agent in replay (bit exact, no dropped slots); not yet on a live cuBB L1. U-plane parser bit exact on generated packets; not yet on a real RU capture. DOCA GPUNetIO receive is a documented contract only |
 | Closely spaced targets | Three drones 17 m apart: no false tracks with joint multistatic association (audit C24, C30); not yet tested below 10 m spacing or with more targets than links can separate |

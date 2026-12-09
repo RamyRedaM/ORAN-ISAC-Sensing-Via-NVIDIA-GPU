@@ -2,7 +2,7 @@
 
 <table>
 <tr><td><b>Document</b></td><td>DISAC-LLD-001, Low-Level Design</td></tr>
-<tr><td><b>Issue</b></td><td>2.3, 9 December 2026</td></tr>
+<tr><td><b>Issue</b></td><td>2.5, 9 December 2026</td></tr>
 <tr><td><b>Status</b></td><td>Research prototype</td></tr>
 <tr><td><b>Author</b></td><td>Ramy Reda (Master's research, Electrical Engineering, Electrical Communications)</td></tr>
 <tr><td><b>Parent</b></td><td><a href="HLD.md">DISAC-HLD-001</a>. Link identifiers L1 to L12 are also used in <a href="REQUIREMENTS.md">REQUIREMENTS.md</a></td></tr>
@@ -15,6 +15,7 @@
 | 2.1 | Dec 2026 | Joint multistatic association in `localize.py`; optional Stone Soup trackers; tracker benchmark (v0.5.0) |
 | 2.2 | Dec 2026 | Multi-UE SRS multistatic sensing (section 5.1), UE map, SDK observations exchange; three SRS detector fixes (v0.6.0) |
 | 2.3 | Dec 2026 | Uplink SRS map on CuPy (`srs_gpu.py`); NeuralMTI optional stage, native and range-tiled (`neural_mti.py`) (v0.7.0) |
+| 2.5 | Dec 2026 | Tier 3: `regression.py`, `camera.py`, `camera_fusion.py`, `micro_motion.py`, `classify_tracks.py`, `micro_doppler_raw.py`, `neural_mti_drone.py`; elevation in `srs_sensing`/`srs_gpu`, height mode and array layouts in `srs_multistatic`, `Tracker.update_only`, camera and classifier options in `dapp_core`, FH IQ rows in `e3_client` (v0.9.0 to v0.11.0) |
 | 2.4 | Dec 2026 | dApp core and E3AP client (`dapp_core.py`, `e3_client.py`); O-RAN 7.2x U-plane parser (`oran_fh.py`); fuse-then-detect (`fuse_detect.py`); vertical-speed check in `localize.velocity_from_rates`; per-link rate updates in `tracker.py` (v0.8.0) |
 
 ---
@@ -272,6 +273,12 @@ continuity. The 3 m SDK metric is stricter, and it is the one to quote when comp
 | `e3trace.py` | **New.** E3 replay trace reader/writer, SRS pilot, `network.json` and `targets.json` loaders |
 | `metrics.py` | **New.** SDK-aligned detection and track KPIs |
 | `srs_gpu.py` | **v0.7.0:** uplink SRS map (alignment, band, null, map, CFAR) on NumPy or CuPy, batched over UEs or CPIs |
+| `regression.py` | **v0.9.0:** replay of recorded three-site reports through fusion and tracking (golden check G3); snapshot and diff of the frozen interfaces (G10) |
+| `camera.py`, `camera_fusion.py` | **v0.9.0:** dataset camera files, clock lookup, ground homography (DLT and RANSAC) with pixel-noise covariance, synthetic pinhole camera; Hungarian association, modes `off`, `label`, `fused` |
+| `micro_motion.py` | **v0.10.0:** moving parts per class (limbs, car body and wheels, robot wheels, rotor blades, propeller, wings) for synthetic captures |
+| `classify_tracks.py` | **v0.10.0:** track features (kinematics, height, per-UE Doppler column), calibrated random forest with an `unknown` answer |
+| `micro_doppler_raw.py` | **v0.10.0:** per-symbol samples in uplink slots, body removal, rotor flag (relative to body and floor), rotor-rate matched filter |
+| `neural_mti_drone.py` | **v0.11.0:** library drones as SDK point targets per rigid part, run planning, checkpoint SHA-256 check, Hugging Face loader, model card |
 | `dapp_core.py` | **v0.8.0:** `SrsDappCore`: slot-by-slot ingest of the E3 SRS row (fp16 IQ, UE table, ToA), per-UE despreading, CPI clock, batched maps and detections, UE-link fusion and tracking; `replay_trace` emulates the E3 replay |
 | `e3_client.py` | **v0.8.0:** E3AP client for NVIDIA's E3 agent: setup (REQ/REP 5555), subscription (PUB/SUB 5557/5556, NVIDIA KPM ran function 2, telemetry ID = stream bit + 1), SRS IQ rows copied from `/e3_ran_buffers` (200-byte header, then FH, PUSCH, H-est, SRS-IQ halves) |
 | `oran_fh.py` | **v0.8.0:** O-RAN 7.2x U-plane: packet generator, field-by-field reference parser, batched parser (NumPy or CuPy, three-byte window bit unpack), BFP per PRB, grid assembly, SRS extraction, pcap I/O, CPU receive path, DOCA GPUNetIO contract |
