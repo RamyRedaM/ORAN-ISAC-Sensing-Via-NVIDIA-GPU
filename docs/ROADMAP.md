@@ -36,6 +36,11 @@ each has a measurable exit gate so results stay comparable with other groups.
 **Done in v0.4.0:** Doppler ambiguity resolution from the intra-CPI range walk (audit C13, C29) and processing of
 the full comb-2 unambiguous range, 2.5 km monostatic (audit C23).
 
+**Done in v0.7.0 (A3, NeuralMTI part; WP1 groundwork):** NeuralMTI as an optional stage, native and tiled past its
+129 m span (`neural_mti.py`, `scripts/neural_mti_study.py`); the uplink SRS map on CuPy (`srs_gpu.py`) and a
+same-machine timing comparison with the SDK's range-Doppler kernel (`scripts/gpu_rd_benchmark.py`). Pending:
+the study with the trained weights and the timing on a DGX Spark or GH200.
+
 **Done in v0.6.0 (A3, first part):** multi-UE uplink SRS multistatic sensing (`srs_multistatic.py`), a synthetic
 Scene B capture in the dataset's file layout, a crossed head-to-head with the NVIDIA ISAC SDK 1.1 scored by the SDK's
 own `score_tracks` (`scripts/scene_b_benchmark.py`), and a runner for the measured runs with NVIDIA's published

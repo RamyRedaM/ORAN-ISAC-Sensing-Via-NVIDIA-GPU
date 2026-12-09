@@ -1,0 +1,151 @@
+"""One CPI of the uplink SRS chain on any array backend: NumPy on CPU, CuPy on an NVIDIA GPU.
+
+The same arithmetic as :mod:`droneisac.srs_sensing` (direct-path alignment per receive chain,
+Hann-weighted clutter band, static spatial null, range-Doppler map, cell-averaging CFAR), written
+against ``xp`` so the whole map stays on the device. :func:`rd_map_xp` is what
+``scripts/gpu_rd_benchmark.py`` times against the NVIDIA ISAC SDK's own range-Doppler kernel, and
+``tests/test_srs_gpu.py`` checks it against the NumPy reference cell by cell.
+
+Batches of CPIs (several UEs, or consecutive CPIs of one UE) go through in one call:
+``H [B, A, S, K]``.
+"""
+from __future__ import annotations
+
+from functools import lru_cache
+
+import numpy as np
+
+from .srs_sensing import C, SrsDetectionConfig, doppler_band_basis
+
+
+def _xp_of(a):
+    try:
+        import cupy as cp  # type: ignore
+        if isinstance(a, cp.ndarray):
+            return cp
+    except ImportError:
+        pass
+    return np
+
+
+def _fft(xp):
+    """scipy.fft with all cores on CPU (NumPy's FFT is single-threaded), cupy.fft (cuFFT) on GPU."""
+    if xp is np:
+        import scipy.fft as sf
+        from functools import partial
+
+        class _F:
+            ifft = staticmethod(partial(sf.ifft, workers=-1))
+            fft = staticmethod(partial(sf.fft, workers=-1))
+            fftshift = staticmethod(sf.fftshift)
+        return _F
+    return xp.fft
+
+
+def _ndimage(xp):
+    if xp is np:
+        import scipy.ndimage as ndi
+        return ndi
+    import cupyx.scipy.ndimage as ndi  # type: ignore
+    return ndi
+
+
+@lru_cache(maxsize=16)
+def _band_operator(S: int, half_width: float):
+    """Hann-weighted least-squares band removal as one [S, S] matrix: H - Q (Q^H W Q)^-1 Q^H W H."""
+    Q = doppler_band_basis(S, half_width)
+    w = np.hanning(S + 2)[1:-1]
+    G = Q.conj().T @ (w[:, None] * Q)
+    M = np.eye(S) - Q @ np.linalg.solve(G, Q.conj().T * w[None, :])
+    return M.astype(np.complex64)
+
+
+def align_xp(H, tone_spacing_hz: float, search_m: float = 60.0):
+    """Per-chain direct-path alignment of ``H [B, A, S, K]`` (sub-bin delay, per-chain phase)."""
+    xp = _xp_of(H)
+    B, A, S, K = H.shape
+    nfft = 8 * K
+    prof = _fft(xp).ifft(H, n=nfft, axis=-1)
+    pw = (xp.abs(prof) ** 2).sum(axis=1)                             # [B, S, nfft]
+    span = int(search_m / (C / (nfft * tone_spacing_hz))) + 1
+    win = xp.concatenate([pw[..., :span], pw[..., -span:]], axis=-1)
+    idx = xp.argmax(win, axis=-1)
+    a = xp.sqrt(win)
+    n = win.shape[-1]
+    take = lambda j: xp.take_along_axis(a, xp.clip(j, 0, n - 1)[..., None], axis=-1)[..., 0]  # noqa: E731
+    lo, mid, hi = take(idx - 1), take(idx), take(idx + 1)
+    den = lo - 2 * mid + hi
+    frac = xp.where(xp.abs(den) > 1e-30, 0.5 * (lo - hi) / xp.where(den == 0, 1, den), 0.0)
+    frac = xp.clip(frac, -0.5, 0.5)
+    bins = xp.where(idx < span, idx, idx - 2 * span) + frac
+    tau = bins / (nfft * tone_spacing_hz)                            # [B, S]
+    k = xp.arange(K)
+    ramp = xp.exp(2j * np.pi * tone_spacing_hz * tau[..., None] * k).astype(xp.complex64)  # [B, S, K]
+    Ha = H * ramp[:, None, :, :]
+    ref = Ha.sum(axis=-1)                                            # [B, A, S]
+    u = ref / xp.maximum(xp.abs(ref), 1e-30)
+    keep = xp.exp(1j * xp.angle((u * xp.conj(u[:, :1])).mean(axis=-1)))   # [B, A]
+    return Ha * (xp.conj(u) * keep[..., None])[..., None].astype(xp.complex64)
+
+
+def rd_map_xp(H, *, tone_spacing_hz: float, slot_rate_hz: float, wavelength_m: float,
+              cfg: SrsDetectionConfig | None = None, align: bool = True, detect: bool = True):
+    """One map per CPI of ``H [B, A, S, K]``: returns ``(P [B, n_doppler, n_range], hits or None)``.
+
+    Steps: per-chain alignment, Hann-weighted clutter band, rank-1 static spatial null, range FFT
+    (Hann, kept to ``cfg.max_excess_m``), Doppler FFT (Hann), power summed over antennas, CA-CFAR
+    with the SDK's extents and the notch rows left out of training.
+    """
+    cfg = cfg or SrsDetectionConfig()
+    xp = _xp_of(H)
+    H = H.astype(xp.complex64)
+    B, A, S, K = H.shape
+    if align and cfg.align:
+        H = align_xp(H, tone_spacing_hz)
+    static = H.mean(axis=2)                                          # [B, A, K] before clutter removal
+    if cfg.clutter_band_hz:
+        M = xp.asarray(_band_operator(S, cfg.clutter_band_hz / slot_rate_hz))
+        H = M @ H                                                    # [S, S] @ [B, A, S, K]
+    if cfg.spatial_null_rank:
+        R = static @ xp.conj(static.transpose(0, 2, 1))              # [B, A, A]
+        _, V = xp.linalg.eigh(R)
+        U = V[..., A - cfg.spatial_null_rank:]
+        Pn = xp.eye(A, dtype=xp.complex64)[None] - U @ xp.conj(U.transpose(0, 2, 1))
+        H = (Pn.astype(xp.complex64) @ H.reshape(B, A, S * K)).reshape(B, A, S, K)
+    nd = int(2 ** np.ceil(np.log2(K * cfg.oversample_delay)))
+    nf = int(2 ** np.ceil(np.log2(S * cfg.oversample_doppler)))
+    wk = xp.asarray(np.hanning(K), dtype=xp.float32)
+    ws = xp.asarray(np.hanning(S), dtype=xp.float32)
+    bin_m = C / (nd * tone_spacing_hz)
+    Rn = int(min(nd, np.ceil(cfg.max_excess_m / bin_m) + 1))
+    F = _fft(xp)
+    X = F.ifft(H * wk, n=nd, axis=-1)[..., :Rn]
+    X = F.fftshift(F.fft(X * ws[:, None], n=nf, axis=2), axes=2)
+    P = (xp.abs(X) ** 2).sum(axis=1)                                 # [B, nf, Rn]
+    if not detect:
+        return P, None
+    fd = (np.arange(nf) - nf // 2) * slot_rate_hz / nf
+    rate = -fd * wavelength_m
+    dv, dm = abs(rate[1] - rate[0]), bin_m
+    gd, gr = int(np.ceil(cfg.guard_mps_m[0] / dv)), int(np.ceil(cfg.guard_mps_m[1] / dm))
+    td = max(min(int(np.ceil(cfg.train_mps_m[0] / dv)), nf // 2 - 1), gd + 1)
+    tr = max(min(int(np.ceil(cfg.train_mps_m[1] / dm)), Rn // 2 - 1), gr + 1)
+    ndi = _ndimage(xp)
+    w = xp.ones((nf, Rn), dtype=xp.float32)
+    notch = np.abs(rate) <= (cfg.clutter_band_hz or 0.0) * wavelength_m
+    if cfg.clutter_band_hz and notch.any():
+        w[xp.asarray(notch)] = 0.0
+
+    def box(x, hd, hr):
+        y = ndi.uniform_filter1d(x, 2 * hd + 1, axis=-2, mode="wrap") * (2 * hd + 1)
+        return ndi.uniform_filter1d(y, 2 * hr + 1, axis=-1, mode="nearest") * (2 * hr + 1)
+
+    Pf = P.astype(xp.float32)
+    n_full = (2 * td + 1) * (2 * tr + 1) - (2 * gd + 1) * (2 * gr + 1)
+    n_train = xp.maximum(box(w, td, tr) - box(w, gd, gr), 1.0)
+    noise = (box(Pf * w, td, tr) - box(Pf * w, gd, gr)) / n_train
+    alpha = n_full * (cfg.pfa ** (-1.0 / n_full) - 1.0)
+    hits = Pf > alpha * noise
+    if cfg.clutter_band_hz and notch.any():
+        hits[:, xp.asarray(notch), :] = False
+    return P, hits

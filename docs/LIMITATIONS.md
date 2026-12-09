@@ -105,3 +105,15 @@ hardware.
 * **2x2 panel ambiguity.** The 0.145 m spacing is 1.75 wavelengths, so azimuth has grating-lobe candidates; the
   fusion carries all of them and lets the path sums decide, but two targets on the same ellipses can still swap.
 
+## NeuralMTI and GPU timing (v0.7.0)
+
+* **No NeuralMTI result yet.** The stage, its range-tiled extension and the study run end to end, but only with an
+  untrained network of v0.1.0's architecture; the trained weights are on Hugging Face, which this build environment
+  cannot reach.
+* **Tiling is an extension, not NVIDIA's method.** NeuralMTI v0.1.0 is trained on 0 to 129 m of path. Sliding it
+  along range is formally sound (convolutional network, per-window noise floor) but untested until the study runs
+  with the weights.
+* **Timing is CPU-only so far.** The range-Doppler comparison with the SDK was run on a 2-thread cloud CPU. NVIDIA's
+  published 2.4 ms (DGX Spark) and 1.6 ms (GH200) per map do not state their workload, so only runs of
+  `scripts/gpu_rd_benchmark.py` on the same GPU compare like with like.
+

@@ -2,7 +2,7 @@
 
 <table>
 <tr><td><b>Document</b></td><td>DISAC-LLD-001, Low-Level Design</td></tr>
-<tr><td><b>Issue</b></td><td>2.2, 9 December 2026</td></tr>
+<tr><td><b>Issue</b></td><td>2.3, 9 December 2026</td></tr>
 <tr><td><b>Status</b></td><td>Research prototype</td></tr>
 <tr><td><b>Author</b></td><td>Ramy Reda (Master's research, Electrical Engineering, Electrical Communications)</td></tr>
 <tr><td><b>Parent</b></td><td><a href="HLD.md">DISAC-HLD-001</a>. Link identifiers L1 to L12 are also used in <a href="REQUIREMENTS.md">REQUIREMENTS.md</a></td></tr>
@@ -14,6 +14,7 @@
 | 2.0 | Dec 2026 | Interface catalogue with L12 (E3). Uplink SRS pipeline. E3 replay trace format. SDK-aligned KPIs. Module map and verification matrix |
 | 2.1 | Dec 2026 | Joint multistatic association in `localize.py`; optional Stone Soup trackers; tracker benchmark (v0.5.0) |
 | 2.2 | Dec 2026 | Multi-UE SRS multistatic sensing (section 5.1), UE map, SDK observations exchange; three SRS detector fixes (v0.6.0) |
+| 2.3 | Dec 2026 | Uplink SRS map on CuPy (`srs_gpu.py`); NeuralMTI optional stage, native and range-tiled (`neural_mti.py`) (v0.7.0) |
 
 ---
 
@@ -269,6 +270,8 @@ continuity. The 3 m SDK metric is stricter, and it is the one to quote when comp
 | `srs_sensing.py` | **New.** Uplink SRS chain and synthetic SRS scene |
 | `e3trace.py` | **New.** E3 replay trace reader/writer, SRS pilot, `network.json` and `targets.json` loaders |
 | `metrics.py` | **New.** SDK-aligned detection and track KPIs |
+| `srs_gpu.py` | **v0.7.0:** uplink SRS map (alignment, band, null, map, CFAR) on NumPy or CuPy, batched over UEs or CPIs |
+| `neural_mti.py` | **v0.7.0:** NVIDIA NeuralMTI v0.1.0 as an optional stage on 40-slot CPIs (128 x 4096 FFT): `native` (0 to 129 m) or `tiled` (overlapping 107-bin tiles, own history per tile) |
 | `srs_multistatic.py` | **v0.6.0:** multi-UE uplink SRS: synthetic Scene B captures, joint association across UE links, SDK observations exchange |
 | `localize.py` | Multistatic fusion. **v0.5.0:** joint association: every pairing of at most one detection per link is refined and scored on path-sum and angle residuals; the highest-scoring disjoint set is solved exactly per connected component |
 | `tracker.py`, `stonesoup_trackers.py` | Built-in GNN Kalman tracker; optional Stone Soup JPDA and GM-PHD on the same measurements |
@@ -289,4 +292,6 @@ continuity. The 3 m SDK metric is stricter, and it is the one to quote when comp
 | Doppler unfolding and full range window | Audit C13, C23, C29, `test_range_window_covers_unambiguous_path` |
 | Multistatic association: no ghosts between closely spaced drones | Audit C24, C30, `tests/test_association.py` |
 | Multi-UE trace, UE map, SDK reader interop | Audit C31, `test_multi_ue_roundtrip`, `test_ue_map_follows_reattach` |
+| SRS map on the GPU backend | Audit C33, `tests/test_srs_gpu.py` |
+| NeuralMTI stage plumbing | `tests/test_neural_mti.py` (SDK installed) |
 | Multi-UE SRS multistatic tracking | Audit C32, `test_scene_b_tracking_and_sdk_exchange`, `scripts/scene_b_benchmark.py` |

@@ -90,6 +90,7 @@ is listed wherever it exists; RU and switch firmware comes from the hardware ven
 5. [System architecture](#system-architecture)
 6. [Measured-data path: NVIDIA Aerial E3 traces and uplink SRS sensing](#measured-data-path-nvidia-aerial-e3-traces-and-uplink-srs-sensing)
    · [Multi-UE uplink sensing, head to head with the NVIDIA SDK](#multi-ue-uplink-sensing-head-to-head-with-the-nvidia-sdk)
+   · [NeuralMTI as an optional stage, beyond its 129 m span](#neuralmti-as-an-optional-stage-beyond-its-129-m-span)
 7. [Running on NVIDIA GPUs](#running-on-nvidia-gpus)
 8. [Hardware, software and standards](#hardware-software-and-standards)
 9. [Band roadmap: n41, n77, n78, FR3 cmWave, FR2 mmWave](#band-roadmap)
@@ -110,6 +111,9 @@ is from simulation on CPU.
 
 | Release | Improvement | Effect |
 |---|---|---|
+| **v0.7.0** (Dec 2026) | **NeuralMTI as an optional stage** (`neural_mti.py`): the SDK stage as NVIDIA runs it, and a range-tiled form that takes the network past its 0 to 129 m training span; study of drones at 60 to 400 m against SVD and this system's chain (`scripts/neural_mti_study.py`) | Integration verified with an untrained network of the same architecture; results wait for the trained weights ([details](#neuralmti-as-an-optional-stage-beyond-its-129-m-span)) |
+| | **Uplink SRS chain on the GPU** (`srs_gpu.py`): alignment, clutter band, spatial null, map and CFAR on NumPy or CuPy, batched over UEs; identical to the reference cell for cell (C33) | The whole SRS map stays on the device |
+| | **Range-Doppler timing against the NVIDIA SDK** on identical CSI and the same machine, for two stated workloads (`scripts/gpu_rd_benchmark.py`) | 2-thread CPU: map 51 ms vs SDK 33 ms (Scene B setting), 22 ms vs 29 ms (NeuralMTI grid); GPU run pending ([details](#range-doppler-timing-against-the-nvidia-sdk-v070)) |
 | **v0.6.0** (Dec 2026) | **Multi-UE uplink SRS multistatic sensing** (`srs_multistatic.py`): every phone is an illuminator; the four UE-to-gNB links are associated jointly with the v0.5 exact-cover method, using path sums, a height prior, the grating-ambiguous azimuth and rate consistency. Tracks are born only from 3 or more agreeing links and confirmed at once, like the SDK's birth rule (`Tracker(birth_min_links=3, confirm_links=3)`) | Synthetic Scene B (4 UEs, pedestrian and car): **100 % tracked, 0 false tracks**, 0.22 m RMSE, with or without radio impairments |
 | | **Head to head with the NVIDIA Aerial ISAC SDK 1.1** on the same capture, detectors and trackers crossed through the SDK's own observations format, all scored by the SDK's `score_tracks` (`scripts/scene_b_benchmark.py`) | Clean capture: this chain 1.00 tracked, GOSPA 0.29 m; SDK chain 0.94, GOSPA 0.57 m. With a phase drift per receive chain the SDK chain tracks 44 % ([details](#multi-ue-uplink-sensing-head-to-head-with-the-nvidia-sdk)) |
 | | **Dataset runner** for the measured Scene B runs 002 to 006, with NVIDIA's published results side by side (`scripts/dataset_benchmark.py`, optional download from Hugging Face, reads a 15 GB run in chunks) | Ready for the 130 GB dataset on a machine that can reach Hugging Face |
@@ -126,9 +130,9 @@ is from simulation on CPU.
 | | **Uplink SRS bistatic sensing** (mode M3): Doppler band stop, static spatial null, per-receive-chain direct-path alignment | Synthetic trace with receive-chain phase drift: false alarms **1.5 to 0** per CPI, Pd 1.00 (C27; figures after the v0.6.0 detector fixes) |
 | | **KPIs aligned with the aerial-isac-sdk** (3 m gate, false tracks per frame, GOSPA) | Results here and NVIDIA's can be compared directly |
 | | HLD / LLD issue 2.0 and redrawn schematics: every link with its ID, interface and protocol, automatic light and dark versions | Interface catalogue L1 to L12 |
-| **v0.2.x** (Dec 2026) | **Functional audit** of every module and script, 5 fixes (empty-scene crash, DoA quantisation, bistatic sync window, clutter leaks, cross-link consistency gate) | Audit before fixes: 17 pass, 5 fail. Now **32 pass, 0 warnings, 0 failures** |
+| **v0.2.x** (Dec 2026) | **Functional audit** of every module and script, 5 fixes (empty-scene crash, DoA quantisation, bistatic sync window, clutter leaks, cross-link consistency gate) | Audit before fixes: 17 pass, 5 fail. Now **33 pass, 0 warnings, 0 failures** |
 
-**Open items:** the measured dataset has not been run yet (this build environment cannot reach Hugging Face); in the full three-site run the fast printed PLA quad is tracked 85 % of the time (90 % before
+**Open items:** the measured dataset, the trained NeuralMTI weights and the GPU timings all need a machine with Hugging Face access or an NVIDIA GPU; the measured dataset has not been run yet (this build environment cannot reach Hugging Face); in the full three-site run the fast printed PLA quad is tracked 85 % of the time (90 % before
 v0.5.0), and the GPU path has not yet run on NVIDIA hardware. Details are in [AUDIT.md](docs/AUDIT.md) and
 [LIMITATIONS.md](docs/LIMITATIONS.md).
 
@@ -196,7 +200,7 @@ All figures are from simulation on CPU (see [limitations](#validation-status-and
 | Uplink SRS bistatic, synthetic E3 trace with receive-chain phase drift | **Pd 1.00, 0 false alarms per CPI**, excess-path RMSE 0.39 m |
 | Multi-UE uplink SRS, synthetic Scene B, 4 phones (audit C32) | **100 % tracked, 0 false tracks**, 0.22 m RMSE; NVIDIA SDK chain on the same clean capture 94 %, 0.27 m |
 | Three drones 17 m apart, multistatic (audit C24) | **0 false tracks per frame** with joint association (1.4 with the earlier greedy grouping) |
-| Functional audit (`scripts/audit.py`, 32 checks) | **32 pass, 0 warnings, 0 failures** after fixing 11 issues ([AUDIT.md](docs/AUDIT.md)) |
+| Functional audit (`scripts/audit.py`, 33 checks) | **33 pass, 0 warnings, 0 failures** after fixing 11 issues ([AUDIT.md](docs/AUDIT.md)) |
 
 **Closely spaced drones (roadmap item A6).** Three drones 17 m apart are seen by one monostatic and two
 bistatic links. When detections are grouped first-come across links, a drone's detection on one link is
@@ -264,7 +268,7 @@ Full documents:
 * **[ROADMAP.md](docs/ROADMAP.md)**: phases, multi-band plan, engineering backlog
 * **[LIMITATIONS.md](docs/LIMITATIONS.md)**: what is not yet proven, and why results are from the CPU
 * **[GPU_SETUP.md](docs/GPU_SETUP.md)**: driver, CUDA and CuPy requirements, install and verification on NVIDIA GPUs
-* **[AUDIT.md](docs/AUDIT.md)**: functional audit of every module (32 checks), bugs found and fixed, open issues
+* **[AUDIT.md](docs/AUDIT.md)**: functional audit of every module (33 checks), bugs found and fixed, open issues
 
 ## Measured-data path: NVIDIA Aerial E3 traces and uplink SRS sensing
 
@@ -361,6 +365,34 @@ python scripts/dataset_benchmark.py --download --root ~/aerial-isac-srs-iq --run
 python scripts/dataset_benchmark.py --root ~/aerial-isac-srs-iq                         # runs 002 to 006
 ```
 
+## NeuralMTI as an optional stage, beyond its 129 m span
+
+NVIDIA's NeuralMTI (ISAC SDK 1.1, early access v0.1.0) is a learned clutter suppressor that cleans each CPI's
+range-Doppler map after rank-1 SVD. Two facts from its model card and code shape how it can be used here:
+
+* it was trained on simulation only, on metallic spheres of about 1 m in one city scene, and its card shows a small
+  margin on 3GPP UAV targets (+22.8 against +22.3 dB target-to-clutter ratio);
+* it sees path lengths from 0 to about 129 m only: the SDK stage crops the map there and refuses a longer window.
+
+[`droneisac/neural_mti.py`](droneisac/neural_mti.py) puts the network into this system's SRS chain two ways:
+`native`, the SDK stage exactly as NVIDIA runs it, and `tiled`, the same network slid along range in overlapping
+107-bin tiles, each with its own noise floor and history, stitched at the tile centres. The tiled form is this
+project's extension: the network is convolutional and normalises every input to its window's noise floor, so a
+far tile is formally like a near one. Whether it behaves the same on drones and long-range clutter is what
+[`scripts/neural_mti_study.py`](scripts/neural_mti_study.py) measures, against the SVD baseline and this system's
+band-stop chain, for drones at 60 to 400 m of excess path.
+
+```bash
+pip install -e /path/to/aerial-isac-sdk[measured]
+python -c "from aerial_isac.pipeline.neural_mti.weights import download_weights; download_weights()"
+python scripts/neural_mti_study.py --checkpoint checkpoints/neural_mti_v0.1.0.pt
+```
+
+**Status:** the stage, the tiling and the study run end to end (checked with an untrained network of v0.1.0's
+architecture, `--placeholder`, and `tests/test_neural_mti.py`). The trained weights sit on Hugging Face, which this
+build environment cannot reach, so **no NeuralMTI result is published yet**; the study's figures will be added
+from the first run with the weights.
+
 ## Running on NVIDIA GPUs
 
 The simulator is written to run on NVIDIA GPUs. Every array operation goes through one backend module
@@ -426,6 +458,26 @@ The GPU path is complete in code and is exercised by `scripts/gpu_check.py`, but
 produced on a CPU because the development environment had no NVIDIA GPU (see
 [LIMITATIONS.md](docs/LIMITATIONS.md)). The CPU reference takes 0.5 to 0.9 s per link per CPI; the GPU target
 is under 20 ms per link. Measured GPU timings will be added here after the first run on a DGX Spark or GH200.
+
+### Range-Doppler timing against the NVIDIA SDK (v0.7.0)
+
+NVIDIA reports about 2.4 ms per range-Doppler map on DGX Spark and 1.6 ms on GH200 for ISAC SDK 1.1, without
+saying what a map holds (CPI, FFT sizes, antennas, steps). `scripts/gpu_rd_benchmark.py` therefore times both
+implementations **on identical CSI, on the same machine**, for two stated workloads: the SDK's Scene B setting
+(4 antennas x 128 slots x 1632 tones, clutter band and spatial null, FFT 2048 x 256) and NeuralMTI's grid
+(4 x 40 x 1632, FFT 4096 x 128). The uplink SRS map runs on any backend through
+[`droneisac/srs_gpu.py`](droneisac/srs_gpu.py), which equals the NumPy reference cell for cell (audit C33) and
+takes batches of UEs or CPIs in one call.
+
+| Workload | This system: map | This system: map + CFAR | This system: alignment + map + CFAR | NVIDIA SDK: map |
+|---|---|---|---|---|
+| SDK Scene B setting | 51 ms | 82 ms | 148 ms | 33 ms |
+| NeuralMTI grid | 22 ms | 52 ms | 68 ms | 29 ms |
+
+Reference run on a 2-thread cloud CPU, batch 1, median of 15
+([`results/gpu_benchmark`](results/gpu_benchmark)). On this CPU the two maps cost about the same; the GPU figures
+come from running the same script on a DGX Spark or GH200 (`python scripts/gpu_rd_benchmark.py`), which also
+times the host-to-device copy and four UEs per batch.
 
 ## Hardware, software and standards
 
@@ -495,7 +547,9 @@ python scripts/tracker_benchmark.py                            # closely spaced 
 python scripts/scene_b_benchmark.py                           # multi-UE SRS vs the NVIDIA SDK (SDK optional)
 pip install huggingface_hub                                    # optional: measured dataset download
 python scripts/dataset_benchmark.py --download --root ~/aerial-isac-srs-iq --runs 004   # a measured Scene B run
-python scripts/audit.py                                        # 32 ground-truth checks: PASS / WARN / FAIL
+python scripts/gpu_rd_benchmark.py                            # range-Doppler timing vs the NVIDIA SDK, same CSI
+python scripts/neural_mti_study.py --checkpoint checkpoints/neural_mti_v0.1.0.pt   # NeuralMTI beyond 129 m (SDK + weights)
+python scripts/audit.py                                        # 33 ground-truth checks: PASS / WARN / FAIL
 pytest -q
 ```
 
@@ -515,6 +569,8 @@ droneisac/
   processing.py  Stage 1 periodogram and Stage 2 detection, DoA, range-azimuth map
   srs_sensing.py uplink SRS bistatic chain (band stop, spatial null, CFAR, DoA) and synthetic SRS scene
   srs_multistatic.py  multi-UE SRS: synthetic Scene B captures, joint association across UE links, SDK observations exchange
+  srs_gpu.py     uplink SRS map on NumPy or CuPy (batched), identical to the reference
+  neural_mti.py  NVIDIA NeuralMTI as an optional stage, native or tiled over range
   e3trace.py     NVIDIA Aerial E3 replay trace reader / writer, SRS pilot, network.json / targets.json
   metrics.py     KPIs aligned with aerial-isac-sdk (3 m gate, false per frame, GOSPA)
   localize.py    monostatic / bistatic geometry, joint multistatic association, Gauss-Newton fusion, 3D velocity
@@ -525,7 +581,8 @@ droneisac/
   scenario.py    demo network and targets
   pipeline.py    link-level end-to-end loop
 scripts/         run_senf_demo, srs_trace_pipeline, fronthaul_study, band_study, rcs_and_range, run_demo,
-                 tracker_benchmark, scene_b_benchmark, dataset_benchmark, benchmark, gpu_check, audit;
+                 tracker_benchmark, scene_b_benchmark, dataset_benchmark, neural_mti_study, gpu_rd_benchmark,
+                 benchmark, gpu_check, audit;
                  video/ (precompute.py + render.py for the demo video)
 media/           demo video (MP4), GIF preview and poster
 docs/            HLD, LLD, REQUIREMENTS, ROADMAP, LIMITATIONS, GPU_SETUP, AUDIT; diagrams/ (PNG; sources in diagrams/src/diagrams.py)

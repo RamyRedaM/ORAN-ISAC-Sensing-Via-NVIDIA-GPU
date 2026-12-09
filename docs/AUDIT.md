@@ -1,14 +1,14 @@
 # Functional Audit
 
 **Date:** 9 December 2026 · **Backend:** CPU (NumPy); no NVIDIA GPU in the audit environment
-**Reproduce:** `python scripts/audit.py` (32 checks, exit code 1 on any failure) and the script runs below.
+**Reproduce:** `python scripts/audit.py` (33 checks, exit code 1 on any failure) and the script runs below.
 
 Every module was checked against ground truth (known target position, speed, angle, timing offset) and every
 script was run end to end. PASS = works as specified, WARN = works but reaches a documented limit, FAIL = bug.
 
 ## 1. Result after fixes
 
-**32 PASS · 0 WARN · 0 FAIL** (checks C01 to C25 before fixes: 17 PASS · 1 WARN · 5 FAIL; C26 to C28 added in v0.3.0; C13 and C23 fixed and C29 added in v0.4.0; C24 fixed and C30 added in v0.5.0; C31 and C32 added in v0.6.0)
+**33 PASS · 0 WARN · 0 FAIL** (checks C01 to C25 before fixes: 17 PASS · 1 WARN · 5 FAIL; C26 to C28 added in v0.3.0; C13 and C23 fixed and C29 added in v0.4.0; C24 fixed and C30 added in v0.5.0; C31 and C32 added in v0.6.0; C33 in v0.7.0)
 
 | # | Check | Result | Measured |
 |---|---|---|---|
@@ -38,6 +38,7 @@ script was run end to end. PASS = works as specified, WARN = works but reaches a
 | C24 | Three drones 17 m apart | PASS | coverage 0.87 per drone (the first 2 of 15 frames are the confirmation delay), 0.00 false tracks per frame; was 1.4 before v0.5.0 |
 | C25 | Hovering plastic quad, multistatic end to end | PASS | coverage 0.87, RMSE 2.0 m |
 | C29 | Doppler unfolding from -80 to +80 m/s radial | PASS | 10/10 detected, max speed error 1.13 m/s, no slow target unfolded by mistake |
+| C33 | Uplink SRS map on the array backend (`srs_gpu.rd_map_xp`, NumPy or CuPy) against the NumPy reference chain | PASS | map error 1.9e-7, detections identical, 121 ms per CPI on the 2-thread CPU; on a GPU the same check runs on CuPy |
 | C31 | Multi-UE E3 trace: four UEs on SRS symbols 8 to 11, UE map, read back by this reader and by the SDK's `SrsTrace` | PASS | fp16 round trip max error 6.2e-4 in both readers |
 | C32 | Multi-UE SRS multistatic tracking on a synthetic Scene B capture with impairments (pedestrian and car, 3.2 s) | PASS | tracked 0.95, 0.10 false tracks per frame, horizontal RMSE 1.16 m over 10 frames; gate: tracked ≥ 0.85, false ≤ 0.2, RMSE < 1.5 m (the SDK's measured Scene B results: 0.85 to 1.37 m) |
 | C30 | Association ablation on the C24 frames: greedy vs joint association, each with GNN, Stone Soup JPDA and GM-PHD | PASS | greedy: 0.18 tracked, 2.1 to 2.5 false tracks per frame at the 3 m SDK gate; joint: 0.87 to 0.93 tracked, 0.00 false tracks for all three trackers |
@@ -49,7 +50,9 @@ script was run end to end. PASS = works as specified, WARN = works but reaches a
 
 | Script | Result | Notes |
 |---|---|---|
-| `pytest` (23 tests) | pass | |
+| `pytest` (25 tests) | pass | |
+| `gpu_rd_benchmark.py` | pass | CPU reference in `results/gpu_benchmark/`; GPU run pending |
+| `neural_mti_study.py --placeholder` | pass | plumbing only; trained weights not reachable here |
 | `scene_b_benchmark.py` | pass | multi-UE head-to-head with the NVIDIA SDK 1.1 (SDK installed); 13 min on 2 CPU cores |
 | `run_senf_demo.py --beam-mode wide` | pass | |
 | `run_senf_demo.py --beam-mode sweep` | pass | |

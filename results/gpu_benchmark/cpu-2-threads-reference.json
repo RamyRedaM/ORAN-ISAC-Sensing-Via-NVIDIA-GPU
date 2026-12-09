@@ -1,0 +1,141 @@
+{
+  "host": "vm",
+  "cpu": "x86_64",
+  "cpu_threads": 2,
+  "gpu": null,
+  "rows": [
+    {
+      "impl": "droneisac",
+      "workload": "sdk-measured",
+      "device": "cpu",
+      "batch": 1,
+      "stage": "rd",
+      "ms_per_map": 51.018348000070546
+    },
+    {
+      "impl": "droneisac",
+      "workload": "sdk-measured",
+      "device": "cpu",
+      "batch": 1,
+      "stage": "rd+cfar",
+      "ms_per_map": 82.25665599991316
+    },
+    {
+      "impl": "droneisac",
+      "workload": "sdk-measured",
+      "device": "cpu",
+      "batch": 1,
+      "stage": "full",
+      "ms_per_map": 147.8540289999728
+    },
+    {
+      "impl": "droneisac",
+      "workload": "sdk-measured",
+      "device": "cpu",
+      "batch": 4,
+      "stage": "rd",
+      "ms_per_map": 55.280844249978145
+    },
+    {
+      "impl": "droneisac",
+      "workload": "sdk-measured",
+      "device": "cpu",
+      "batch": 4,
+      "stage": "rd+cfar",
+      "ms_per_map": 71.8757590000223
+    },
+    {
+      "impl": "droneisac",
+      "workload": "sdk-measured",
+      "device": "cpu",
+      "batch": 4,
+      "stage": "full",
+      "ms_per_map": 154.73887050001167
+    },
+    {
+      "impl": "NVIDIA SDK",
+      "workload": "sdk-measured",
+      "device": "cpu",
+      "batch": 1,
+      "stage": "rd",
+      "ms_per_map": 33.33710300000803
+    },
+    {
+      "impl": "NVIDIA SDK",
+      "workload": "sdk-measured",
+      "device": "cpu",
+      "batch": 4,
+      "stage": "rd",
+      "ms_per_map": 33.25985974998957
+    },
+    {
+      "impl": "droneisac",
+      "workload": "neural-mti",
+      "device": "cpu",
+      "batch": 1,
+      "stage": "rd",
+      "ms_per_map": 21.700004999956946
+    },
+    {
+      "impl": "droneisac",
+      "workload": "neural-mti",
+      "device": "cpu",
+      "batch": 1,
+      "stage": "rd+cfar",
+      "ms_per_map": 51.536636999912844
+    },
+    {
+      "impl": "droneisac",
+      "workload": "neural-mti",
+      "device": "cpu",
+      "batch": 1,
+      "stage": "full",
+      "ms_per_map": 67.53655900001831
+    },
+    {
+      "impl": "droneisac",
+      "workload": "neural-mti",
+      "device": "cpu",
+      "batch": 4,
+      "stage": "rd",
+      "ms_per_map": 29.34420925001291
+    },
+    {
+      "impl": "droneisac",
+      "workload": "neural-mti",
+      "device": "cpu",
+      "batch": 4,
+      "stage": "rd+cfar",
+      "ms_per_map": 53.74604175000286
+    },
+    {
+      "impl": "droneisac",
+      "workload": "neural-mti",
+      "device": "cpu",
+      "batch": 4,
+      "stage": "full",
+      "ms_per_map": 68.61051699999621
+    },
+    {
+      "impl": "NVIDIA SDK",
+      "workload": "neural-mti",
+      "device": "cpu",
+      "batch": 1,
+      "stage": "rd",
+      "ms_per_map": 29.35859900003379
+    },
+    {
+      "impl": "NVIDIA SDK",
+      "workload": "neural-mti",
+      "device": "cpu",
+      "batch": 4,
+      "stage": "rd",
+      "ms_per_map": 30.303929499979176
+    }
+  ],
+  "nvidia_published_ms_per_map": {
+    "DGX Spark": 2.4,
+    "GH200": 1.6
+  },
+  "note": "NVIDIA's published figures do not state their workload; compare rows of this file with each other"
+}

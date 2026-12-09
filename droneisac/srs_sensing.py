@@ -354,6 +354,7 @@ class SyntheticSrsScene:
     cfo_hz: float = 37.0                  # UE-gNB carrier offset before correction
     ta_jitter_ns: float = 20.0
     rx_chain_drift_hz: float = 0.15       # independent phase random walk per receive chain
+    clutter_box: tuple = ((-60.0, 80.0), (0.0, 120.0), (0.0, 6.0))   # x, y, z limits of the static scatterers
     seed: int = 7
     truth: list = field(default_factory=list)
 
@@ -384,7 +385,8 @@ class SyntheticSrsScene:
         A = rows * cols
         H = np.zeros((A, self.n_slots, n_tones), np.complex64)
         # static scatterers on the ground around the link
-        clut = [(rng.uniform(-60, 80), rng.uniform(0, 120), rng.uniform(0, 6)) for _ in range(self.n_clutter)]
+        (x0, x1), (y0, y1), (z0, z1) = self.clutter_box
+        clut = [(rng.uniform(x0, x1), rng.uniform(y0, y1), rng.uniform(z0, z1)) for _ in range(self.n_clutter)]
         clut_amp = 10 ** (rng.uniform(-25, -8, self.n_clutter) / 20) * np.exp(2j * np.pi * rng.random(self.n_clutter))
         static = np.zeros((A, n_tones), complex)
         static += steer(ue)[:, None] * np.exp(-2j * np.pi * (tone_spacing_hz * k / C + 1 / lam) * base)[None, :]
