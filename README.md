@@ -70,10 +70,11 @@ is listed wherever it exists; RU and switch firmware comes from the hardware ven
 | **Edge GPU server: driver** | NVIDIA driver 580+ (CUDA 13) | <https://www.nvidia.com/Download/index.aspx> | 525+ for CUDA 12 |
 | **Edge GPU server: CUDA** | CUDA Toolkit 13.x (optional with CuPy `[ctk]`) | <https://developer.nvidia.com/cuda-downloads> | |
 | **Edge GPU server: array library** | CuPy 14 (`cupy-cuda13x` / `cupy-cuda12x`) | <https://pypi.org/project/cupy-cuda13x/> | see [GPU_SETUP.md](docs/GPU_SETUP.md) |
-| **Edge GPU server: IQ ingest** | NVIDIA DOCA (GPUNetIO) | <https://developer.nvidia.com/doca-downloads> | NIC-to-GPU packet path (ConnectX / BlueField) |
+| **Edge GPU server: IQ ingest** | NVIDIA DOCA (GPUNetIO) | <https://developer.nvidia.com/doca-downloads> | NIC-to-GPU packet path (ConnectX / BlueField); packets are decoded by `droneisac/oran_fh.py` (CuPy), the DOCA receive path itself is not written yet |
 | **SenE Stage 1 + Stage 2, SenF-C, SenF-P, NEF / AF simulation** | this repository (`droneisac`) | <https://github.com/RamyRedaM/ORAN-ISAC-Sensing-Via-NVIDIA-GPU> | `git clone` + `pip install -r requirements.txt` |
 | **SenF platform** | Kubernetes, NATS or Apache Kafka | <https://kubernetes.io/releases/download/> · <https://nats.io/download/> · <https://kafka.apache.org/downloads> | for a distributed SenF-C / SenF-P deployment |
-| **E3 agent (trace replay into dApps)** | NVIDIA Aerial E3 agent standalone (`cuPHY-CP/e3agent-standalone`) | <https://github.com/NVIDIA/aerial-cuda-accelerated-ran> | replays `.trace` files written by `droneisac.e3trace.write_trace` |
+| **E3 agent (trace replay into dApps)** | NVIDIA Aerial E3 agent standalone (`cuPHY-CP/e3agent-standalone`) | <https://github.com/NVIDIA/aerial-cuda-accelerated-ran> | replays `.trace` files written by `droneisac.e3trace.write_trace`; builds natively (libzmq, cppzmq, fmt, nlohmann_json, yaml-cpp); tested with this dApp in v0.8.0 |
+| **Sensing dApp** (v0.8.0) | NVIDIA `isac-dapp-002` container with this repository's `isac_srs` model | <https://github.com/NVIDIA/aerial-isac-sdk> (container) · this repository, `dapp/droneisac-srs/` | Triton model, Dockerfile and config; steps in [dapp/droneisac-srs/README.md](dapp/droneisac-srs/README.md) |
 | **Reference ISAC SDK and data** | NVIDIA Aerial ISAC SDK, `aerial-isac-srs-iq` dataset | <https://github.com/NVIDIA/aerial-isac-sdk> · <https://huggingface.co/datasets/nvidia/aerial-isac-srs-iq> | real SRS captures with ground truth |
 | **Digital twin / ray tracing** | NVIDIA Sionna; Aerial Omniverse Digital Twin | <https://github.com/NVlabs/sionna> · <https://developer.nvidia.com/topics/telecommunications/ai-aerial> | site calibration |
 | **Python** | Python 3.10 to 3.14 | <https://www.python.org/downloads/> | |
@@ -114,7 +115,7 @@ is from simulation on CPU.
 |---|---|---|
 | **v0.8.0** (Dec 2026) | **O-RAN dApp, tested against NVIDIA's own E3 agent** (`droneisac/dapp_core.py`, `droneisac/e3_client.py`, `dapp/droneisac-srs/`): a drop-in `isac_srs` Triton model for NVIDIA's `isac-dapp-002`. NVIDIA's unmodified `e3_agent.cpp` (standalone harness, built natively) replays a trace; the dApp sets up and subscribes over E3AP and reads the SRS IQ rows from the agent's shared memory (`scripts/e3_replay_test.py`) | **2400 of 2400 slots at 400 slots/s, every IQ row bit exact, tracks identical to offline**; real time needs the GPU ([details](#deploying-on-o-ran-dapp-e3-and-fronthaul-into-the-gpu-v080)) |
 | | **Fronthaul straight into the GPU** (`droneisac/oran_fh.py`): O-RAN 7.2x U-plane generator, a field-by-field reference parser and a batched parser that runs unchanged on CuPy, BFP 9/12/14 bits and 16-bit, SRS extraction into the dApp's input, pcap and raw-socket CPU fallback, DOCA GPUNetIO receive contract | Batched parser **bit exact** with the reference at every width (C36); NumPy 0.44 to 0.59 Gbit/s with BFP, about 1x one cell's SRS-only load; a trace sent through 9-bit fronthaul still tracks every target |
-| | **Velocity consistency in the multistatic fusion** (`localize.velocity_from_rates`): a fused velocity climbing or sinking faster than 8 m/s is rejected. Found by diagnosing the printed PLA quad: inside the MTI notch on one link, its rotor line was read as the body's Doppler | Three-site run: **PLA quad 85 % to 97.5 % tracked, RMSE 11.5 m to 0.44 m; false tracks 0.59 to 0 per frame**; every target now 97.5 % (bug 12 in [AUDIT.md](docs/AUDIT.md), C34) |
+| | **Velocity consistency in the multistatic fusion** (`localize.velocity_from_rates`): a fused velocity climbing or sinking faster than 8 m/s is rejected. Found by diagnosing the printed PLA quad: inside the MTI notch on one link, its rotor line was read as the body's Doppler | Three-site run: **PLA quad 85 % to 97.5 % tracked, RMSE 11.5 m to 0.44 m; false tracks 0.59 to 0 per frame**; every target now 97.5 % ([per-target table](#key-results), bug 12 in [AUDIT.md](docs/AUDIT.md), C34) |
 | | **Fuse-then-detect** as an option (`droneisac/fuse_detect.py`): per-link robust z-score, trimmed-mean fusion on a position grid, minimum-link rule, successive cancellation and a velocity-consistency ghost filter; compared with detect-then-fuse as targets get weaker (`scripts/fuse_detect_study.py`) | At the weakest echo tested (-50 dB) the only chain that keeps tracks (32 % vs 0 %, no false tracks); at stronger echoes its ghosts make it worse after tracking, so detect-then-fuse stays the default |
 | **v0.7.0** (Dec 2026) | **NeuralMTI as an optional stage** (`neural_mti.py`): the SDK stage as NVIDIA runs it, and a range-tiled form that takes the network past its 0 to 129 m training span; study of drones at 60 to 400 m against SVD and this system's chain (`scripts/neural_mti_study.py`) | Integration verified with an untrained network of the same architecture; results wait for the trained weights ([details](#neuralmti-as-an-optional-stage-beyond-its-129-m-span)) |
 | | **Uplink SRS chain on the GPU** (`srs_gpu.py`): alignment, clutter band, spatial null, map and CFAR on NumPy or CuPy, batched over UEs; identical to the reference cell for cell (C33) | The whole SRS map stays on the device |
@@ -209,6 +210,29 @@ All figures are from simulation on CPU (see [limitations](#validation-status-and
 | dApp fed by NVIDIA's E3 agent replaying a trace (audit C35) | **2400 of 2400 slots** at 400 slots/s, bit exact, tracks identical to offline |
 | O-RAN 7.2x U-plane parser, batched vs reference (audit C36) | **bit exact** at 9, 12, 14 and 16 bits; 0.44 to 0.59 Gbit/s with BFP on 2 CPU threads; GPU pending |
 | Functional audit (`scripts/audit.py`, 37 checks) | **37 pass, 0 warnings, 0 failures** after fixing 12 issues ([AUDIT.md](docs/AUDIT.md)) |
+
+**Three-site architecture run, before and after v0.8.0.** Same scenario (3 sites, 8 targets, 80 frames,
+wide beam), only the velocity-consistency fix changed (`scripts/run_senf_demo.py --beam-mode wide`). 97.5 % is
+the ceiling of this run: no track exists in the first frames, before confirmation.
+
+| Target | Class | Track coverage v0.7.0 | Track coverage v0.8.0 | RMSE v0.7.0 | RMSE v0.8.0 |
+|---|---|---|---|---|---|
+| Mini quad, plastic | multirotor | 97.5 % | **97.5 %** | 1.78 m | 2.89 m |
+| **Printed PLA quad** | multirotor | **85.0 %** | **97.5 %** | **11.54 m** | **0.44 m** |
+| FPV quad, carbon | multirotor | 97.5 % | **97.5 %** | 0.77 m | 0.62 m |
+| Fixed wing, foam | fixed wing | 97.5 % | **97.5 %** | 2.39 m | 0.73 m |
+| Hexacopter, carbon, heavy | multirotor | 95.0 % | **97.5 %** | 0.42 m | 0.42 m |
+| VTOL, fiberglass | fixed wing | 97.5 % | **97.5 %** | 0.42 m | 0.39 m |
+| Bird | bird | 97.5 % | **97.5 %** | 0.83 m | 0.82 m |
+| Car | vehicle | 97.5 % | **97.5 %** | 0.60 m | 0.59 m |
+| **False tracks per frame** | | **0.59** | **0** | | |
+
+With steered beams and track dwells (`--beam-mode sweep`) the PLA quad goes from 75 % to 97.5 % (RMSE 11.96 m to
+0.74 m) and false tracks from 0.60 to 0.04 per frame. The mini quad's RMSE rises from 1.78 m to 2.89 m in the wide
+run; replaying the identical recorded detections through the new fusion leaves it unchanged at 1.78 m, so the
+difference comes from a different noise draw (fewer false tracks mean fewer classification dwells, which shifts the
+random sequence), not from the fix. Why the PLA quad was lost is explained in
+[Deploying on O-RAN](#deploying-on-o-ran-dapp-e3-and-fronthaul-into-the-gpu-v080).
 
 **Closely spaced drones (roadmap item A6).** Three drones 17 m apart are seen by one monostatic and two
 bistatic links. When detections are grouped first-come across links, a drone's detection on one link is
