@@ -91,7 +91,6 @@ class SrsDappCore:
         self.classifier = classifier
         self._cpi_maps: dict = {}
         self._track_rows: dict = {}
-        self._track_class: dict = {}
         self.cfg = cfg or MultiUeConfig(detection=SrsDetectionConfig(cpi_slots=128, hop_slots=128))
         self.slot_rate_hz, self.carrier_hz, self.scs_hz = slot_rate_hz, carrier_hz, scs_hz
         self.cpi = int(self.cfg.detection.cpi_slots)
@@ -283,10 +282,11 @@ class SrsDappCore:
                 tr = by_id.get(rec["id"])
                 if tr is not None and label[0] != "unknown":
                     tr.votes[label[0]] += float(c[0])
-                self._track_class[rec["id"]] = (label[0], float(c[0]))
-            lab = by_id[rec["id"]].label if rec["id"] in by_id else "unknown"
-            rec["class"] = lab
-            rec["class_confidence"] = self._track_class.get(rec["id"], ("unknown", 0.0))[1]
+            # class = the track's accumulated vote; confidence = that class's share of the votes (as senf.SenFP)
+            tr = by_id.get(rec["id"])
+            tot = sum(tr.votes.values()) if tr is not None else 0.0
+            rec["class"] = tr.label if tot > 0 else "unknown"
+            rec["class_confidence"] = round(tr.votes[tr.label] / tot, 3) if tot > 0 else 0.0
 
     # ------------------------------------------------------------------ output, as isac_srs returns it
     def take_results(self, n: int | None = None) -> list:

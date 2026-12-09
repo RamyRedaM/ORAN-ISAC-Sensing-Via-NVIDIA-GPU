@@ -82,7 +82,6 @@ def synthetic(args):
     rel_err = float(np.linalg.norm(H2 - H) / np.linalg.norm(H))
     if not args.trace_out:
         os.remove(tmp)
-    truth = {round(x[0], 6): x for x in sc.truth}
 
     def truth_fn(tc):
         k = int(round(tc * sc.slot_rate_hz))

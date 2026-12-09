@@ -109,7 +109,7 @@ is listed wherever it exists; RU and switch firmware comes from the hardware ven
 
 ## What's new
 
-**Current version: 0.11.0** (`droneisac.__version__`). Every release is a git tag (`v0.1.0` to `v0.11.0`);
+**Current version: 0.11.1** (`droneisac.__version__`). Every release is a git tag (`v0.1.0` to `v0.11.1`);
 [CHANGELOG.md](CHANGELOG.md) lists the changes per version and a version matrix: the HLD and LLD issue, audit
 result, test count and the NVIDIA components each system version was tested against.
 
@@ -118,6 +118,7 @@ is from simulation on CPU.
 
 | Release | Improvement | Effect |
 |---|---|---|
+| **v0.11.1** (Dec 2026) | **Function-level audit** of all 514 functions ([docs/FUNCTION_AUDIT.md](docs/FUNCTION_AUDIT.md)) | 506 run and checked (the rest need a GPU, the SDK or the dataset); one dApp classifier output bug fixed; results unchanged |
 | **v0.11.0** (Dec 2026) | **Drone NeuralMTI tooling** (`droneisac/neural_mti_drone.py`): library drones as SDK point targets, run plan, training hand-over, model card and a hash-checked Hugging Face loader | Ready to train; **weights not trained or published yet** (needs an NVIDIA GPU and the user's token) ([details](#tier-3-camera-fusion-all-target-types-drone-height-rotor-micro-doppler-drone-neuralmti-v090-to-v0110)) |
 | **v0.10.0** (Dec 2026) | **Target classes, drone height, rotor micro-Doppler**: drone, pedestrian, car, robot, bird or unknown on uplink tracks; height from the gNB array's elevation (`height_mode="elevation"`); rotor flag from per-symbol uplink samples | classes on held-out synthetic captures: 89.6 % of drones recognised, 2.0 % false drone calls (gates close, not all met); height under 3 m with the 0.145 m arrays (A5 in simulation); rotors flagged on every drone, no other target, at 40 dB per sample; rotor rate not yet reliable |
 | **v0.9.0** (Dec 2026) | **Regression harness and camera fusion**: golden checks G1 to G11 against frozen v0.8.0 results; radio tracks fused with the dataset's camera labels (modes off, label, fused) | Pedestrian with 2.5 s of lost radio: radio only 92 % and 2 track ids, camera fused 100 % and 1 id; v0.8.0 results unchanged |

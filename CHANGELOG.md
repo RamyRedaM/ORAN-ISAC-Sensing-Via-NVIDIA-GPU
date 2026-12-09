@@ -12,7 +12,8 @@ release commit; "Audit" is the result of `scripts/audit.py` recorded in [docs/AU
 
 | System version | Date | Commit | HLD issue | LLD issue | Audit | Tests | NVIDIA components tested against |
 |---|---|---|---|---|---|---|---|
-| **0.11.0** | 2026-12-09 | tag `v0.11.0` | 2.4 | 2.5 | 46 PASS, 1 WARN, 0 FAIL (C40) | 58 | as 0.10.0; drone NeuralMTI scenes validated with the SDK's `WorldConfig` loader; regression G1 to G11 pass, G7 through NVIDIA's E3 agent |
+| **0.11.1** | 2026-12-10 | tag `v0.11.1` | 2.4 | 2.5 | 46 PASS, 1 WARN, 0 FAIL (C40) | 70 | as 0.11.0 |
+| 0.11.0 | 2026-12-09 | tag `v0.11.0` | 2.4 | 2.5 | 46 PASS, 1 WARN, 0 FAIL (C40) | 58 | as 0.10.0; drone NeuralMTI scenes validated with the SDK's `WorldConfig` loader; regression G1 to G11 pass, G7 through NVIDIA's E3 agent |
 | **0.10.0** | 2026-12-09 | tag `v0.10.0` | 2.3 | 2.4 | 45 PASS, 1 WARN, 0 FAIL (C40) | 54 | as 0.9.0; E3 agent fronthaul `iq_samples` stream layout (offset test against a file laid out like the agent's shared memory) |
 | 0.9.0 | 2026-12-09 | tag `v0.9.0` | 2.3 | 2.4 | 41 PASS, 0 WARN, 0 FAIL | 48 | as 0.8.0; camera fusion tested on a synthetic camera in the dataset's file layout |
 | 0.8.0 | 2026-12-09 | tag `v0.8.0` | 2.3 | 2.4 | 37 PASS, 0 WARN, 0 FAIL | 40 | E3 agent standalone (unmodified `e3_agent.cpp`, E3AP 1.0.0), `isac-dapp-002` Triton contract, ISAC SDK 1.1, E3 trace v1.2.0 |
@@ -37,6 +38,25 @@ produced it:
 | 0.4.0 | 90 to 97.5 % | 0.56 | n/a |
 
 ---
+
+## [0.11.1] - 2026-12-10
+
+Function-level audit of all 514 functions (`docs/FUNCTION_AUDIT.md`): 506 run and checked, the 8 others need a GPU,
+the SDK, the measured dataset or a live fronthaul stream.
+
+### Fixed
+- dApp uplink classifier: `class_confidence` could belong to a different class than `class`; it is now the reported
+  class's share of the track's votes, as in `senf.SenFP` (`unknown` and 0.0 before the first vote).
+
+### Added
+- `tests/test_dapp_classifier.py` (the classifier labels tracks and never changes them) and
+  `tests/test_function_audit.py` (hybrid rate mode, reference smoothing, link profile, Doppler axis, downlink
+  classifier save and load, U-plane PRB size, pcap packet source, report saving, checkpoint download hash check,
+  model card command).
+
+### Changed
+- Six unused local variables removed. Results unchanged: audit 46 PASS, 1 WARN (C40), 0 FAIL, as in 0.11.0;
+  regression G1, G5, G7, G10, G11 identical.
 
 ## [0.11.0] - 2026-12-09
 

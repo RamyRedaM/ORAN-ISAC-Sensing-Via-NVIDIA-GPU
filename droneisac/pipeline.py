@@ -117,8 +117,6 @@ def run(cfg: NRConfig, links, targets, clutter, duration=8.0, frame_dt=0.1, clas
 
     # ---- summary
     summary = {"frames": n_frames, "device": B.device_name(), "timing_s": dict(timing), "targets": {}}
-    tk_final = {m: {tr.tid: tr for tr in trk.tracks} for m, trk in trackers.items()}
-    all_hist = {m: trk for m, trk in trackers.items()}
     for tg in targets:
         row = {"type": tg.spec.name, "airframe": tg.spec.airframe, "class_truth": tg.spec.cls}
         for lk in links:
@@ -132,7 +130,6 @@ def run(cfg: NRConfig, links, targets, clutter, duration=8.0, frame_dt=0.1, clas
             row[f"rmse_m_{mode}"] = float(np.sqrt(np.nanmean(errs ** 2))) if cov > 0 else None
             tids = [r[2] for r in rows if r[2] is not None]
             if tids:
-                main = Counter(tids).most_common(1)[0][0]
                 votes = Counter()
                 for (m_, f_, tid, lab, p) in class_log:
                     if m_ == mode and tid in tids:

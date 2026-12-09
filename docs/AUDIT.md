@@ -6,6 +6,8 @@
 Every module was checked against ground truth (known target position, speed, angle, timing offset) and every
 script was run end to end. PASS = works as specified, WARN = works but reaches a documented limit, FAIL = bug.
 
+Function-level audit of every function (coverage, static analysis, targeted checks): [FUNCTION_AUDIT.md](FUNCTION_AUDIT.md).
+
 ## 1. Result after fixes
 
 **46 PASS · 1 WARN · 0 FAIL** in v0.11.0 (C40 WARN: the uplink class gates are close but not all met on synthetic data). History: checks C01 to C25 before fixes: 17 PASS · 1 WARN · 5 FAIL; C26 to C28 added in v0.3.0; C13 and C23 fixed and C29 added in v0.4.0; C24 fixed and C30 added in v0.5.0; C31 and C32 added in v0.6.0; C33 in v0.7.0; C34 to C37 in v0.8.0; C38, C39, C46, C47 in v0.9.0; C40 to C44 in v0.10.0; C45 in v0.11.0

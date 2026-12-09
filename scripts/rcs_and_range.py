@@ -126,7 +126,6 @@ def main():
     A = Node("A", (0, 0, 25), 30)
     link = Link(A, A)
     ranges = np.arange(200, int(cfg.max_path_kept_m / 2) + 1, 50)   # processed window (comb-2 limit is 2.5 km)
-    lib = library()
     fig, ax = plt.subplots(figsize=(9, 5.5))
     r90 = {}
     for n in names:

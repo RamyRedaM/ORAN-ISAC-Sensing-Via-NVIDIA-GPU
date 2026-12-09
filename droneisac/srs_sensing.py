@@ -393,7 +393,6 @@ class SyntheticSrsScene:
         base = np.linalg.norm(ue - gnb)
         rows, cols = self.n_rx
         yaw = np.radians(self.gnb_yaw_deg)
-        boresight = np.array([np.cos(yaw), np.sin(yaw), 0.0])
         right = np.array([-np.sin(yaw), np.cos(yaw), 0.0])
         el_pos = np.array([[c * self.spacing_m, r * self.spacing_m] for r in range(rows) for c in range(cols)])
 
