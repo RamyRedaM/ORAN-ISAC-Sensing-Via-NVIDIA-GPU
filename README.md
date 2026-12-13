@@ -45,7 +45,7 @@ The software panel is **real simulator output**, not artwork: `scripts/video/pre
 pipeline on the drone's flight path (gNB C illuminating, sensing RUs at A, B and C, 12-bit fronthaul) and
 `scripts/video/render.py` draws the frames. Over the run the fused track stayed within 0.35 m of the true
 position on average. The classifier output is shown as "UAV (drone)": on this fast plastic quad the subtype
-classifier says fixed wing, a known limitation (see [LIMITATIONS.md](docs/LIMITATIONS.md)).
+classifier says fixed wing, a known limitation.
 
 ---
 
@@ -150,8 +150,7 @@ is from simulation on CPU.
 | | HLD / LLD issue 2.0 and redrawn schematics: every link with its ID, interface and protocol, automatic light and dark versions | Interface catalogue L1 to L12 |
 | **v0.2.x** (Dec 2026) | **Functional audit** of every module and script, 5 fixes (empty-scene crash, DoA quantisation, bistatic sync window, clutter leaks, cross-link consistency gate) | Audit before fixes: 17 pass, 5 fail. Now **33 pass, 0 warnings, 0 failures** |
 
-**Open items:** the measured dataset, the trained NeuralMTI weights and the GPU timings all need a machine with Hugging Face access or an NVIDIA GPU; the measured dataset has not been run yet (this build environment cannot reach Hugging Face); the dApp has run against NVIDIA's E3 agent in replay but not yet on a live cuBB L1, and the GPU path has not yet run on NVIDIA hardware. The printed PLA quad open item is closed in v0.8.0. Tier 3 open items: rotor ghost tracks in the uplink chain (reduced, not removed, by the same-path floor), drone NeuralMTI training and upload (GPU and token), camera fusion and classes on the measured dataset, flight data for the drone class, and rotor-rate estimation. Details are in [AUDIT.md](docs/AUDIT.md) and
-[LIMITATIONS.md](docs/LIMITATIONS.md).
+**Open items:** the measured dataset, the trained NeuralMTI weights and the GPU timings all need a machine with Hugging Face access or an NVIDIA GPU; the measured dataset has not been run yet (this build environment cannot reach Hugging Face); the dApp has run against NVIDIA's E3 agent in replay but not yet on a live cuBB L1, and the GPU path has not yet run on NVIDIA hardware. The printed PLA quad open item is closed in v0.8.0. Tier 3 open items: rotor ghost tracks in the uplink chain (reduced, not removed, by the same-path floor), drone NeuralMTI training and upload (GPU and token), camera fusion and classes on the measured dataset, flight data for the drone class, and rotor-rate estimation. Details are in [AUDIT.md](docs/AUDIT.md).
 
 ### Corrections in v0.6.0
 
@@ -310,7 +309,6 @@ Full documents:
 * **[LLD.md](docs/LLD.md)** (DISAC-LLD-001, Issue 2.2): interface catalogue L1 to L12, waveforms, downlink GPU pipeline, uplink SRS pipeline (single and multi-UE), E3 trace format, message schemas, KPI definitions, timing budget, failure handling, module map, verification matrix
 * **[REQUIREMENTS.md](docs/REQUIREMENTS.md)**: minimum hardware, per-link requirements, standards per link, software stack, KPIs
 * **[ROADMAP.md](docs/ROADMAP.md)**: phases, multi-band plan, engineering backlog
-* **[LIMITATIONS.md](docs/LIMITATIONS.md)**: what is not yet proven, and why results are from the CPU
 * **[GPU_SETUP.md](docs/GPU_SETUP.md)**: driver, CUDA and CuPy requirements, install and verification on NVIDIA GPUs
 * **[AUDIT.md](docs/AUDIT.md)**: functional audit of every module (37 checks), bugs found and fixed, open issues
 
@@ -658,8 +656,8 @@ SenF-P    joint multistatic association + Gauss-Newton fusion -> 3D Kalman track
 ### GPU status
 
 The GPU path is complete in code and is exercised by `scripts/gpu_check.py`, but the published results were
-produced on a CPU because the development environment had no NVIDIA GPU (see
-[LIMITATIONS.md](docs/LIMITATIONS.md)). The CPU reference takes 0.5 to 0.9 s per link per CPI; the GPU target
+produced on a CPU because the development environment had no NVIDIA GPU.
+The CPU reference takes 0.5 to 0.9 s per link per CPI; the GPU target
 is under 20 ms per link. Measured GPU timings will be added here after the first run on a DGX Spark or GH200.
 
 ### Range-Doppler timing against the NVIDIA SDK (v0.7.0)
@@ -813,7 +811,7 @@ scripts/         run_senf_demo, srs_trace_pipeline, fronthaul_study, band_study,
 dapp/            droneisac-srs: Triton model, Dockerfile and config for NVIDIA's isac-dapp-002
 media/           demo video (MP4), GIF preview and poster
 CHANGELOG.md     changes per release and the system version matrix
-docs/            HLD, LLD, REQUIREMENTS, ROADMAP, LIMITATIONS, GPU_SETUP, AUDIT; diagrams/ (PNG; sources in diagrams/src/diagrams.py)
+docs/            HLD, LLD, REQUIREMENTS, ROADMAP, GPU_SETUP, AUDIT; diagrams/ (PNG; sources in diagrams/src/diagrams.py)
 results/         sample outputs (plots, JSON, NDJSON result streams)
 tests/           unit tests
 ```
@@ -930,7 +928,7 @@ real target sharing a path with a stronger one. Recommended for drone scenes; th
 
 ## Validation status and limitations
 
-The full list is in **[LIMITATIONS.md](docs/LIMITATIONS.md)**. The main points:
+The main points:
 
 | Area | Status |
 |---|---|
