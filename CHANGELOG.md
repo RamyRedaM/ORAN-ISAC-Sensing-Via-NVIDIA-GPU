@@ -12,7 +12,8 @@ release commit; "Audit" is the result of `scripts/audit.py` recorded in [docs/AU
 
 | System version | Date | Commit | HLD issue | LLD issue | Audit | Tests | NVIDIA components tested against |
 |---|---|---|---|---|---|---|---|
-| **0.12.0** | 2026-12-13 | tag `v0.12.0` | 2.5 | 2.6 | 51 PASS, 2 WARN, 0 FAIL (C40, C49) | 87 | as 0.11.2; TR 38.765 profile, TR 38.901 Rel-19 RCS model 1, TS 23.137 procedures |
+| **0.12.1** | 2026-12-13 | tag `v0.12.1` | 2.5 | 2.6 | 51 PASS, 2 WARN, 0 FAIL (C40, C49) | 87 | as 0.12.0; sample outputs of the Tier 4 features |
+| 0.12.0 | 2026-12-13 | tag `v0.12.0` | 2.5 | 2.6 | 51 PASS, 2 WARN, 0 FAIL (C40, C49) | 87 | as 0.11.2; TR 38.765 profile, TR 38.901 Rel-19 RCS model 1, TS 23.137 procedures |
 | 0.11.2 | 2026-12-13 | tag `v0.11.2` | 2.4 | 2.5 | 46 PASS, 1 WARN, 0 FAIL (C40) | 72 | as 0.11.1; end-to-end audit 7 PASS, 3 WARN, 0 FAIL, 1 SKIP |
 | 0.11.1 | 2026-12-10 | tag `v0.11.1` | 2.4 | 2.5 | 46 PASS, 1 WARN, 0 FAIL (C40) | 70 | as 0.11.0 |
 | 0.11.0 | 2026-12-09 | tag `v0.11.0` | 2.4 | 2.5 | 46 PASS, 1 WARN, 0 FAIL (C40) | 58 | as 0.10.0; drone NeuralMTI scenes validated with the SDK's `WorldConfig` loader; regression G1 to G11 pass, G7 through NVIDIA's E3 agent |
@@ -40,6 +41,19 @@ produced it:
 | 0.4.0 | 90 to 97.5 % | 0.56 | n/a |
 
 ---
+
+## [0.12.1] - 2026-12-13
+
+### Fixed
+- `SensingFunction` (TS 23.137 procedures): SenF-C now builds the sensing links from the selected gNBs only. Before,
+  a gNB excluded for load or capability was dropped from the entity list but could still appear as the illuminator
+  of a link. Found while producing the sample outputs; test `test_tier4.py` and audit C51 now check the links too.
+
+### Added
+- `scripts/tier4_samples.py` and `results/tier4_samples/`: sample outputs of the Tier 4 features from real runs (one
+  TR 38.765 drop, the scorecard chart, a Level C and Level D report with sizes, a TS 23.137 session with refusals,
+  modify, fulfilment and exposure, and a sealed report). Shown in the README.
+- README updated throughout for Tier 4 (capabilities, key results, validation status, roadmap Tiers 4 to 7).
 
 ## [0.12.0] - 2026-12-13
 

@@ -1,0 +1,314 @@
+{
+ "request": {
+  "request_id": "R1",
+  "af_id": "city-app",
+  "area": {
+   "center": [
+    300.0,
+    200.0
+   ],
+   "radius_m": 250.0,
+   "altitude_m": [
+    0.0,
+    300.0
+   ]
+  },
+  "qos": {
+   "position_accuracy_m": 10.0,
+   "velocity_accuracy_mps": 5.0,
+   "max_missed_detection": 0.15,
+   "max_false_alarm": 0.05,
+   "reporting_interval_s": 0.1
+  },
+  "time_window": [
+   0.0,
+   600.0
+  ],
+  "target_types": [
+   "uav"
+  ],
+  "token": "eyJhbGciOiJIUzI1NiIsInR5...",
+  "area_ts23032": {
+   "shape": "ellipsoid point with uncertainty circle",
+   "lat_deg": 25.0018055,
+   "lon_deg": 55.0029718,
+   "radius_m": 250.0,
+   "altitude_m": [
+    0.0,
+    300.0
+   ]
+  }
+ },
+ "refused": {
+  "untrusted AF straight to SenF": "an AF outside the trusted domain must use the NEF",
+  "forged token": "not authorised: bad signature",
+  "accuracy finer than any gNB can do": "cannot meet the request: A: position accuracy 1.0 m > requested 0.2 m; A: missed detection 0.14 > limit 0.05; B: position accuracy 1.0 m > requested 0.2 m; B: missed detection 0.14 > limit 0.05; C: position accuracy 1.0 m > requested 0.2 m; C: missed detection 0.14 > limit 0.05; C: no sensing resources left (load 95%)",
+  "missed-detection limit below capability": "cannot meet the request: A: missed detection 0.14 > limit 0.05; B: missed detection 0.14 > limit 0.05; C: missed detection 0.14 > limit 0.05; C: no sensing resources left (load 95%)"
+ },
+ "accepted": {
+  "measurement_id": "SM-000001",
+  "selected_gnbs": [
+   "A",
+   "B"
+  ],
+  "excluded": "C: no sensing resources left (load 95 %)",
+  "links": [
+   [
+    "A",
+    "A-sense"
+   ],
+   [
+    "A",
+    "B-sense"
+   ]
+  ],
+  "reference_signal": {
+   "pattern": "comb",
+   "comb": 2,
+   "n_prb": 273,
+   "scs_khz": 30.0,
+   "occasions_per_cpi": 128,
+   "periodicity_ms": 0.5
+  }
+ },
+ "frame_3": {
+  "t_s": 0.332,
+  "objects_from_senf_p": 8,
+  "fulfilment": {
+   "measurement_id": "SM-000001",
+   "version": 1,
+   "t": 0.3320000000000001,
+   "objects_in_area": 7,
+   "position_accuracy_met": true,
+   "worst_position_sigma_m": 6.4,
+   "reporting_interval_s": 0.1,
+   "reporting_interval_met": true,
+   "in_time_window": true,
+   "missed_detection_declared": 0.14,
+   "false_alarm_declared": 0.05
+  },
+  "exposed_to_city_app": {
+   "session_id": "S1",
+   "t": 0.3320000000000001,
+   "objects": [
+    {
+     "object_id": 1,
+     "position_m": [
+      210.0,
+      50.0,
+      90.0
+     ],
+     "velocity_mps": [
+      23.8,
+      3.1,
+      3.1
+     ],
+     "class": "unknown"
+    },
+    {
+     "object_id": 4,
+     "position_m": [
+      390.0,
+      160.0,
+      40.0
+     ],
+     "velocity_mps": [
+      -16.2,
+      15.4,
+      1.5
+     ],
+     "class": "unknown"
+    },
+    {
+     "object_id": 5,
+     "position_m": [
+      330.0,
+      120.0,
+      50.0
+     ],
+     "velocity_mps": [
+      4.7,
+      3.6,
+      0.4
+     ],
+     "class": "unknown"
+    },
+    {
+     "object_id": 6,
+     "position_m": [
+      100.0,
+      250.0,
+      120.0
+     ],
+     "velocity_mps": [
+      4.8,
+      4.4,
+      2.0
+     ],
+     "class": "unknown"
+    },
+    {
+     "object_id": 7,
+     "position_m": [
+      250.0,
+      330.0,
+      60.0
+     ],
+     "velocity_mps": [
+      8.8,
+      -9.2,
+      -1.0
+     ],
+     "class": "unknown"
+    },
+    {
+     "object_id": 8,
+     "position_m": [
+      420.0,
+      280.0,
+      100.0
+     ],
+     "velocity_mps": [
+      -5.0,
+      -6.8,
+      -1.8
+     ],
+     "class": "unknown"
+    }
+   ]
+  }
+ },
+ "modified": {
+  "ok": true,
+  "version": 2,
+  "effective_from_s": 0.432,
+  "history": [
+   {
+    "version": 1,
+    "entities": [
+     "A",
+     "B"
+    ],
+    "area": {
+     "center": [
+      300.0,
+      200.0
+     ],
+     "radius_m": 250.0,
+     "altitude_m": [
+      0.0,
+      300.0
+     ]
+    },
+    "until_s": 0.43200000000000005
+   }
+  ]
+ },
+ "frame_5": {
+  "t_s": 0.532,
+  "objects_from_senf_p": 8,
+  "fulfilment": {
+   "measurement_id": "SM-000001",
+   "version": 2,
+   "t": 0.532,
+   "objects_in_area": 7,
+   "position_accuracy_met": true,
+   "worst_position_sigma_m": 5.7,
+   "reporting_interval_s": 0.1,
+   "reporting_interval_met": true,
+   "in_time_window": true,
+   "missed_detection_declared": 0.14,
+   "false_alarm_declared": 0.05
+  },
+  "exposed_to_city_app": {
+   "session_id": "S2",
+   "t": 0.532,
+   "objects": [
+    {
+     "object_id": 1,
+     "position_m": [
+      210.0,
+      50.0,
+      90.0
+     ],
+     "velocity_mps": [
+      24.6,
+      3.6,
+      1.9
+     ],
+     "class": "unknown"
+    },
+    {
+     "object_id": 4,
+     "position_m": [
+      390.0,
+      160.0,
+      40.0
+     ],
+     "velocity_mps": [
+      -17.1,
+      17.0,
+      1.5
+     ],
+     "class": "unknown"
+    },
+    {
+     "object_id": 5,
+     "position_m": [
+      330.0,
+      120.0,
+      40.0
+     ],
+     "velocity_mps": [
+      3.2,
+      8.0,
+      0.9
+     ],
+     "class": "unknown"
+    },
+    {
+     "object_id": 6,
+     "position_m": [
+      110.0,
+      250.0,
+      120.0
+     ],
+     "velocity_mps": [
+      8.6,
+      3.1,
+      2.0
+     ],
+     "class": "unknown"
+    },
+    {
+     "object_id": 7,
+     "position_m": [
+      260.0,
+      320.0,
+      60.0
+     ],
+     "velocity_mps": [
+      9.6,
+      -9.7,
+      -1.0
+     ],
+     "class": "unknown"
+    },
+    {
+     "object_id": 8,
+     "position_m": [
+      420.0,
+      280.0,
+      100.0
+     ],
+     "velocity_mps": [
+      -5.0,
+      -7.0,
+      -1.7
+     ],
+     "class": "unknown"
+    }
+   ]
+  }
+ }
+}

@@ -175,7 +175,7 @@ def test_request_selection_and_refusals():
     area = SensingArea((300, 200), 250, (25, 300))
     ok, m = sf.request(SensingRequest("R1", "cuas-ops", area), via_nef=False)
     assert ok and m.measurement_id.startswith("SM-") and "C" not in m.entities   # C has no resources left
-    assert m.config.links
+    assert m.config.links and all(not ru.startswith("C") for link in m.config.links for ru in link)
     ok, why = sf.request(SensingRequest("R2", "city-app", area), via_nef=False)
     assert not ok and "NEF" in why
     ok, why = sf.request(SensingRequest("R3", "cuas-ops", area, SensingQoS(position_accuracy_m=0.1)), via_nef=False)

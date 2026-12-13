@@ -958,7 +958,7 @@ def _():
     r1 = sf.request(SensingRequest("R2", "city-app", area), via_nef=False)
     r2 = sf.request(SensingRequest("R3", "cuas-ops", area, SensingQoS(position_accuracy_m=1.0)), via_nef=False)
     mod = sf.modify(m.measurement_id, 2.0, area=SensingArea((150, 100), 120)) if ok else (False, None)
-    good = ok and "C" not in m.entities and not r1[0] and not r2[0] and mod[0] and m.version == 2
+    good = ok and "C" not in m.entities and all(not ru.startswith("C") for lk in m.config.links for ru in lk) and not r1[0] and not r2[0] and mod[0] and m.version == 2
     return ("PASS" if good else "FAIL"), (f"{m.measurement_id if ok else 'refused'} on {m.entities if ok else ''}; untrusted direct "
                                           f"refused ({r1[1]}); too-fine accuracy refused ({r2[1][:60]}...); modify to version {m.version if ok else 0}")
 

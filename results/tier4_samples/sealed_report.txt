@@ -1,0 +1,37 @@
+Sealed SenE A -> SenF report (AES-256-GCM): 8-byte counter | 12-byte nonce | ciphertext + tag
+2859 bytes, first 96 as hex:
+00 00 00 00 00 00 00 01 5a 94 80 a6 91 78 2e d4 03 37 cc 56 6f 6f 19 35 3b 45 83 28 61 62 72 1a
+28 d9 d5 e6 64 3e 38 ad f4 46 fc e5 76 3d 34 ab 76 42 8b e5 af 2b 46 c2 d3 5c d4 03 69 ce 5d 14
+37 59 e3 aa b2 25 36 0f 11 e8 1d e4 f7 db 4a 30 91 4c ec 95 94 cf 5e b8 86 a7 65 c5 8b 0d 18 2e
+
+The same report after opening (first detection shown):
+{
+ "session_id": "S1",
+ "entity": "A",
+ "link": "A->A-sense",
+ "t": 0.0,
+ "detections": [
+  {
+   "link": "A->A-sense",
+   "mono": true,
+   "kind": "point",
+   "path": 434.6378378434569,
+   "doppler_hz": -574.0997451374809,
+   "path_rate": 49.17450678055398,
+   "u": [
+    0.9224026856494874,
+    0.2304399879024992,
+    0.3099527342710644
+   ],
+   "snr_db": 55.0247917175293,
+   "amp2_re": 7.043225525383359e-16,
+   "doppler_fold": 0,
+   "n_lines": 9,
+   "support": [
+    "point"
+   ]
+  }
+ ],
+ "sync": null,
+ "beam": null
+}

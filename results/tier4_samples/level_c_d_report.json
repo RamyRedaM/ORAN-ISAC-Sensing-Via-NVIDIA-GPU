@@ -1,0 +1,222 @@
+{
+ "profile": "TR 38.765 UMa-AV, sector 1, last CPI of drop 1",
+ "level_C1": {
+  "measurement": "per detected path: delay, radial velocity, 3-D angle, power",
+  "link": "S1->S1",
+  "paths_shown": 6,
+  "paths_in_report": 9,
+  "paths": [
+   {
+    "kind": "point",
+    "delay_units_2^2Tc": 576,
+    "path_m": 351.319,
+    "radial_velocity_kmh": 10,
+    "azimuth_deg": 51.4,
+    "zenith_deg": 52.5,
+    "snr_db": 63.0
+   },
+   {
+    "kind": "point",
+    "delay_units_2^2Tc": 859,
+    "path_m": 523.929,
+    "radial_velocity_kmh": -108,
+    "azimuth_deg": 40.8,
+    "zenith_deg": 75.4,
+    "snr_db": 55.5
+   },
+   {
+    "kind": "point",
+    "delay_units_2^2Tc": 700,
+    "path_m": 426.951,
+    "radial_velocity_kmh": 65,
+    "azimuth_deg": 40.8,
+    "zenith_deg": 37.6,
+    "snr_db": 47.5
+   },
+   {
+    "kind": "point",
+    "delay_units_2^2Tc": 606,
+    "path_m": 369.617,
+    "radial_velocity_kmh": -10,
+    "azimuth_deg": 99.5,
+    "zenith_deg": 69.9,
+    "snr_db": 29.0
+   },
+   {
+    "kind": "point",
+    "delay_units_2^2Tc": 196,
+    "path_m": 119.546,
+    "radial_velocity_kmh": null,
+    "azimuth_deg": 6.4,
+    "zenith_deg": 104.5,
+    "snr_db": 23.0
+   },
+   {
+    "kind": "point",
+    "delay_units_2^2Tc": 1041,
+    "path_m": 634.936,
+    "radial_velocity_kmh": -20,
+    "azimuth_deg": 14.5,
+    "zenith_deg": 50.8,
+    "snr_db": 21.5
+   }
+  ]
+ },
+ "level_D": {
+  "measurement": "per object: TS 23.032 ellipsoid point with altitude and horizontal-with-vertical velocity",
+  "reference_point": {
+   "lat_deg": 25.0,
+   "lon_deg": 55.0
+  },
+  "objects": [
+   {
+    "object_id": 1,
+    "ts23032_fields": {
+     "lat_sign": 0,
+     "lat_n": 2330260,
+     "lon_n": 2563225,
+     "alt_dir": 0,
+     "alt_m": 132,
+     "h_speed_kmh": 18,
+     "bearing_deg": 98,
+     "v_dir": 0,
+     "v_speed_kmh": 5
+    },
+    "decoded_position_m": [
+     86.044,
+     108.877,
+     132.0
+    ],
+    "decoded_velocity_mps": [
+     4.951,
+     -0.696,
+     1.389
+    ],
+    "position_before_m": [
+     86.248,
+     108.937,
+     132.291
+    ],
+    "velocity_before_mps": [
+     4.873,
+     -0.717,
+     1.317
+    ]
+   },
+   {
+    "object_id": 2,
+    "ts23032_fields": {
+     "lat_sign": 0,
+     "lat_n": 2330306,
+     "lon_n": 2563275,
+     "alt_dir": 0,
+     "alt_m": 89,
+     "h_speed_kmh": 110,
+     "bearing_deg": 249,
+     "v_dir": 1,
+     "v_speed_kmh": 23
+    },
+    "decoded_position_m": [
+     194.352,
+     163.546,
+     89.0
+    ],
+    "decoded_velocity_mps": [
+     -28.526,
+     -10.95,
+     -6.389
+    ],
+    "position_before_m": [
+     194.425,
+     163.807,
+     89.097
+    ],
+    "velocity_before_mps": [
+     -28.52,
+     -11.021,
+     -6.459
+    ]
+   },
+   {
+    "object_id": 3,
+    "ts23032_fields": {
+     "lat_sign": 0,
+     "lat_n": 2330072,
+     "lon_n": 2563195,
+     "alt_dir": 0,
+     "alt_m": 143,
+     "h_speed_kmh": 115,
+     "bearing_deg": 100,
+     "v_dir": 0,
+     "v_speed_kmh": 18
+    },
+    "decoded_position_m": [
+     21.06,
+     -114.555,
+     143.0
+    ],
+    "decoded_velocity_mps": [
+     31.459,
+     -5.547,
+     5.0
+    ],
+    "position_before_m": [
+     20.323,
+     -114.311,
+     143.04
+    ],
+    "velocity_before_mps": [
+     31.396,
+     -5.448,
+     5.118
+    ]
+   },
+   {
+    "object_id": 4,
+    "ts23032_fields": {
+     "lat_sign": 0,
+     "lat_n": 2330312,
+     "lon_n": 2563172,
+     "alt_dir": 0,
+     "alt_m": 88,
+     "h_speed_kmh": 10,
+     "bearing_deg": 154,
+     "v_dir": 1,
+     "v_speed_kmh": 3
+    },
+    "decoded_position_m": [
+     -28.762,
+     170.677,
+     88.0
+    ],
+    "decoded_velocity_mps": [
+     1.218,
+     -2.497,
+     -0.833
+    ],
+    "position_before_m": [
+     -28.817,
+     171.148,
+     88.218
+    ],
+    "velocity_before_mps": [
+     1.231,
+     -2.54,
+     -0.782
+    ]
+   }
+  ]
+ },
+ "bits_per_report": {
+  "A_bits": 214695984,
+  "B_bits": 37617712,
+  "C_bits": 579,
+  "D_bits": 1517
+ },
+ "bytes_per_report": {
+  "A_bytes": 26836998.0,
+  "B_bytes": 4702214.0,
+  "C_bytes": 72.4,
+  "D_bytes": 189.6
+ }
+}

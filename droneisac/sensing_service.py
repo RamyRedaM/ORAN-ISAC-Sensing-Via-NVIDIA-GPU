@@ -134,6 +134,16 @@ class SensingFunction:
         ok.sort(key=lambda s: np.linalg.norm(s.access_ru.pos[:2] - c))
         return ok, why
 
+    def _configure(self, req: SensingRequest, sel: list, beam_mode: str):
+        """SenF-C builds the links from the selected gNBs only (illuminator and receivers), so a gNB
+        excluded for capability or load takes no part in the operation."""
+        fc = SenFC(sel, self.trusted, self.senfc.cfg)
+        fc._ids = self.senfc._ids                    # one session-ID sequence for the whole SenF
+        ok, conf = fc.handle_request(self._legacy(req, req.af_id), via_nef=True, beam_mode=beam_mode)
+        if ok:
+            self.senfc.sessions.update(fc.sessions)
+        return ok, conf
+
     def _legacy(self, req: SensingRequest, af_ok: str) -> dict:
         return {"request_id": req.request_id, "af_id": af_ok, "area_center": tuple(req.area.center),
                 "area_radius_m": req.area.radius_m, "altitude_band_m": tuple(req.area.altitude_m),
@@ -160,13 +170,12 @@ class SensingFunction:
         sel, why = self._select(req)
         if not sel:
             return False, "cannot meet the request: " + "; ".join(why)
-        # authorisation and the NEF check are done above; SenF-C builds the links
-        ok, conf = self.senfc.handle_request(self._legacy(req, req.af_id), via_nef=True, beam_mode=beam_mode)
+        # authorisation and the NEF check are done above; SenF-C builds the links from the selected gNBs
+        ok, conf = self._configure(req, sel, beam_mode)
         if not ok:
             return False, conf
-        conf.entities = [s.name for s in sel if s.name in conf.entities] or conf.entities
         mid = f"SM-{next(self._ids):06d}"
-        m = SensingMeasurement(mid, req, conf.entities, conf, effective_from_s=max(now, t0))
+        m = SensingMeasurement(mid, req, list(conf.entities), conf, effective_from_s=max(now, t0))
         self.active[mid] = m
         return True, m
 
@@ -181,12 +190,12 @@ class SensingFunction:
         sel, why = self._select(req)
         if not sel:
             return False, "cannot meet the modified request: " + "; ".join(why)
-        ok, conf = self.senfc.handle_request(self._legacy(req, req.af_id), via_nef=True, beam_mode=m.config.beam_mode)
+        ok, conf = self._configure(req, sel, m.config.beam_mode)
         if not ok:
             return False, conf
         m.history.append({"version": m.version, "entities": m.entities, "area": asdict(m.request.area),
                           "until_s": now})
-        m.request, m.config, m.entities = req, conf, [s.name for s in sel if s.name in conf.entities] or conf.entities
+        m.request, m.config, m.entities = req, conf, list(conf.entities)
         m.version += 1
         m.effective_from_s = now
         return True, m
