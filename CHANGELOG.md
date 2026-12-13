@@ -12,7 +12,8 @@ release commit; "Audit" is the result of `scripts/audit.py` recorded in [docs/AU
 
 | System version | Date | Commit | HLD issue | LLD issue | Audit | Tests | NVIDIA components tested against |
 |---|---|---|---|---|---|---|---|
-| **0.11.1** | 2026-12-10 | tag `v0.11.1` | 2.4 | 2.5 | 46 PASS, 1 WARN, 0 FAIL (C40) | 70 | as 0.11.0 |
+| **0.11.2** | 2026-12-13 | tag `v0.11.2` | 2.4 | 2.5 | 46 PASS, 1 WARN, 0 FAIL (C40) | 72 | as 0.11.1; end-to-end audit 7 PASS, 3 WARN, 0 FAIL, 1 SKIP |
+| 0.11.1 | 2026-12-10 | tag `v0.11.1` | 2.4 | 2.5 | 46 PASS, 1 WARN, 0 FAIL (C40) | 70 | as 0.11.0 |
 | 0.11.0 | 2026-12-09 | tag `v0.11.0` | 2.4 | 2.5 | 46 PASS, 1 WARN, 0 FAIL (C40) | 58 | as 0.10.0; drone NeuralMTI scenes validated with the SDK's `WorldConfig` loader; regression G1 to G11 pass, G7 through NVIDIA's E3 agent |
 | **0.10.0** | 2026-12-09 | tag `v0.10.0` | 2.3 | 2.4 | 45 PASS, 1 WARN, 0 FAIL (C40) | 54 | as 0.9.0; E3 agent fronthaul `iq_samples` stream layout (offset test against a file laid out like the agent's shared memory) |
 | 0.9.0 | 2026-12-09 | tag `v0.9.0` | 2.3 | 2.4 | 41 PASS, 0 WARN, 0 FAIL | 48 | as 0.8.0; camera fusion tested on a synthetic camera in the dataset's file layout |
@@ -38,6 +39,28 @@ produced it:
 | 0.4.0 | 90 to 97.5 % | 0.56 | n/a |
 
 ---
+
+## [0.11.2] - 2026-12-13
+
+End-to-end audit of 11 complete chains on fresh scenes (`scripts/e2e_audit.py`, `results/e2e/`): 7 PASS, 3 WARN,
+0 FAIL, 1 SKIP (measured dataset not reachable).
+
+### Found
+- Uplink chain with a rotor drone: spinning blades spread the echo over many Doppler bins at one path, and matching
+  them across UEs makes ghost tracks (5.3 per frame with a quadcopter and a pedestrian, up to 177 m away). Not seen
+  before because the class study scored classes only.
+
+### Added
+- `SrsDetectionConfig.same_path_floor_db` (both the NumPy and the batched GPU-ready path): drops a peak more than
+  this many dB below a stronger peak at the same path. At 15 dB: ghost tracks 5.3 to 1.1 per frame, every target
+  kept. **Off by default** (it changes frozen Scene B results slightly and could hide a weaker target sharing a
+  path). `tests/test_same_path_floor.py`.
+- `scripts/e2e_audit.py`: chains E1 to E11 (downlink radar chain; 3GPP architecture to NEF exposure; uplink SRS
+  dApp; live E3 agent; O-RAN 7.2x fronthaul; Triton; camera fusion in the dApp; drone height and class; rotor
+  micro-Doppler; drone NeuralMTI release path; measured dataset).
+
+### Changed
+- Nothing by default: audit and regression results as in 0.11.1.
 
 ## [0.11.1] - 2026-12-10
 

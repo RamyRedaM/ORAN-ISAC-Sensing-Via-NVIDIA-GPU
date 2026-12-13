@@ -162,4 +162,8 @@ hardware.
 * **Drone NeuralMTI not trained.** The scene builder, run plan, training hand-over and release tools are in place;
   tracing and training need an NVIDIA GPU and Sionna RT, the upload needs the user's token. Rotors are not ray
   traced (the SDK's trajectory splines are too coarse).
+* **Rotor ghost tracks in the uplink chain (found by the v0.11.2 end-to-end audit).** A drone's spinning blades
+  spread its echo across the Doppler axis at one path length; matching those peaks across UEs makes ghost tracks
+  (5.3 per frame in the E8 scene). The optional same-path floor (`same_path_floor_db=15`) reduces them to about 1
+  per frame; it is off by default to keep earlier results, and the rest is open.
 

@@ -193,6 +193,11 @@ def detect_batch(H, t_center, *, tone_spacing_hz: float, slot_rate_hz: float, wa
             if all(abs(excess[j] - excess[jj]) > cfg.group_mps_m[1] or abs(rate[i] - rate[ii]) > cfg.group_mps_m[0]
                    for ii, jj in kept):
                 kept.append((i, j))
+        if cfg.same_path_floor_db is not None and kept:            # v0.11.2 option, as in srs_sensing.detect_cpis
+            lim = 10 ** (-cfg.same_path_floor_db / 10)
+            kept = [(i, j) for i, j in kept
+                    if not any(abs(excess[j] - excess[jj]) <= cfg.group_mps_m[1] and Pb[i, j] < lim * Pb[ii, jj]
+                               for ii, jj in kept)]
         arr = tuple(arrays[b]) if arrays else (2, 2, 0.145, 0.0)
         n_rows, n_cols, dh, yaw = arr[:4]
         dv = arr[4] if len(arr) > 4 else None          # row spacing: elevation only when it is given

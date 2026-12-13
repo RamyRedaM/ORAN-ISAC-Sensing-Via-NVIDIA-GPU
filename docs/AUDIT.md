@@ -6,7 +6,7 @@
 Every module was checked against ground truth (known target position, speed, angle, timing offset) and every
 script was run end to end. PASS = works as specified, WARN = works but reaches a documented limit, FAIL = bug.
 
-Function-level audit of every function (coverage, static analysis, targeted checks): [FUNCTION_AUDIT.md](FUNCTION_AUDIT.md).
+Function-level audit of every function (coverage, static analysis, targeted checks): [FUNCTION_AUDIT.md](FUNCTION_AUDIT.md). End-to-end audit of 11 complete chains: [../results/e2e/e2e_audit.md](../results/e2e/e2e_audit.md).
 
 ## 1. Result after fixes
 

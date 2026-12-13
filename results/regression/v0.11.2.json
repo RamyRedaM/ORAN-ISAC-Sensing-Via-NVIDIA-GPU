@@ -1,0 +1,42 @@
+{
+ "label": "v0.11.2",
+ "baseline": "v0.8.0",
+ "checks": [
+  {
+   "check": "G1",
+   "status": "PASS",
+   "detail": "72 passed",
+   "seconds": 108.5
+  },
+  {
+   "check": "G3",
+   "status": "PASS",
+   "detail": "identical",
+   "seconds": 3.2
+  },
+  {
+   "check": "G6",
+   "status": "PASS",
+   "detail": "identical",
+   "seconds": 410.7
+  },
+  {
+   "check": "G7",
+   "status": "PASS",
+   "detail": "trace identical; 2400/2400 slots, gates {'no_dropped_slots': True, 'bit_exact': True, 'same_tracks_as_offline': True}",
+   "seconds": 39.2
+  },
+  {
+   "check": "G10",
+   "status": "PASS",
+   "detail": "no field removed or renamed",
+   "seconds": 0.0
+  },
+  {
+   "check": "G11",
+   "status": "PASS",
+   "detail": "all modules and scripts import without the Tier 3 extras",
+   "seconds": 3.3
+  }
+ ]
+}

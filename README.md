@@ -100,7 +100,7 @@ is listed wherever it exists; RU and switch firmware comes from the hardware ven
 10. [Quick start](#quick-start)
 11. [Repository layout](#repository-layout)
 12. [Test cases and audit](#test-cases-and-audit)
-   · [Unit and integration tests](#unit-and-integration-tests-pytest) · [Audit checks C01 to C47](#audit-checks-c01-to-c47) · [Regression golden checks G1 to G11](#regression-golden-checks-g1-to-g11) · [Function-level audit](#function-level-audit-v0111)
+   · [Unit and integration tests](#unit-and-integration-tests-pytest) · [Audit checks C01 to C47](#audit-checks-c01-to-c47) · [Regression golden checks G1 to G11](#regression-golden-checks-g1-to-g11) · [Function-level audit](#function-level-audit-v0111) · [End-to-end audit](#end-to-end-audit-v0112)
 13. [Validation status and limitations](#validation-status-and-limitations)
 14. [Roadmap and sponsorship opportunities](#roadmap-and-sponsorship-opportunities)
 15. [Research context](#research-context)
@@ -111,7 +111,7 @@ is listed wherever it exists; RU and switch firmware comes from the hardware ven
 
 ## What's new
 
-**Current version: 0.11.1** (`droneisac.__version__`). Every release is a git tag (`v0.1.0` to `v0.11.1`);
+**Current version: 0.11.2** (`droneisac.__version__`). Every release is a git tag (`v0.1.0` to `v0.11.2`);
 [CHANGELOG.md](CHANGELOG.md) lists the changes per version and a version matrix: the HLD and LLD issue, audit
 result, test count and the NVIDIA components each system version was tested against.
 
@@ -120,6 +120,7 @@ is from simulation on CPU.
 
 | Release | Improvement | Effect |
 |---|---|---|
+| **v0.11.2** (Dec 2026) | **End-to-end audit** of 11 complete chains ([details](#end-to-end-audit-v0112)) | 7 PASS, 3 WARN, 0 FAIL, 1 SKIP; found rotor ghost tracks in the uplink chain; optional same-path floor cuts them 4 to 7 times |
 | **v0.11.1** (Dec 2026) | **Function-level audit** of all 514 functions ([docs/FUNCTION_AUDIT.md](docs/FUNCTION_AUDIT.md)) | 506 run and checked (the rest need a GPU, the SDK or the dataset); one dApp classifier output bug fixed; results unchanged |
 | **v0.11.0** (Dec 2026) | **Drone NeuralMTI tooling** (`droneisac/neural_mti_drone.py`): library drones as SDK point targets, run plan, training hand-over, model card and a hash-checked Hugging Face loader | Ready to train; **weights not trained or published yet** (needs an NVIDIA GPU and the user's token) ([details](#tier-3-camera-fusion-all-target-types-drone-height-rotor-micro-doppler-drone-neuralmti-v090-to-v0110)) |
 | **v0.10.0** (Dec 2026) | **Target classes, drone height, rotor micro-Doppler**: drone, pedestrian, car, robot, bird or unknown on uplink tracks; height from the gNB array's elevation (`height_mode="elevation"`); rotor flag from per-symbol uplink samples | classes on held-out synthetic captures: 89.6 % of drones recognised, 2.0 % false drone calls (gates close, not all met); height under 3 m with the 0.145 m arrays (A5 in simulation); rotors flagged on every drone, no other target, at 40 dB per sample; rotor rate not yet reliable |
@@ -149,7 +150,7 @@ is from simulation on CPU.
 | | HLD / LLD issue 2.0 and redrawn schematics: every link with its ID, interface and protocol, automatic light and dark versions | Interface catalogue L1 to L12 |
 | **v0.2.x** (Dec 2026) | **Functional audit** of every module and script, 5 fixes (empty-scene crash, DoA quantisation, bistatic sync window, clutter leaks, cross-link consistency gate) | Audit before fixes: 17 pass, 5 fail. Now **33 pass, 0 warnings, 0 failures** |
 
-**Open items:** the measured dataset, the trained NeuralMTI weights and the GPU timings all need a machine with Hugging Face access or an NVIDIA GPU; the measured dataset has not been run yet (this build environment cannot reach Hugging Face); the dApp has run against NVIDIA's E3 agent in replay but not yet on a live cuBB L1, and the GPU path has not yet run on NVIDIA hardware. The printed PLA quad open item is closed in v0.8.0. Tier 3 open items: drone NeuralMTI training and upload (GPU and token), camera fusion and classes on the measured dataset, flight data for the drone class, and rotor-rate estimation. Details are in [AUDIT.md](docs/AUDIT.md) and
+**Open items:** the measured dataset, the trained NeuralMTI weights and the GPU timings all need a machine with Hugging Face access or an NVIDIA GPU; the measured dataset has not been run yet (this build environment cannot reach Hugging Face); the dApp has run against NVIDIA's E3 agent in replay but not yet on a live cuBB L1, and the GPU path has not yet run on NVIDIA hardware. The printed PLA quad open item is closed in v0.8.0. Tier 3 open items: rotor ghost tracks in the uplink chain (reduced, not removed, by the same-path floor), drone NeuralMTI training and upload (GPU and token), camera fusion and classes on the measured dataset, flight data for the drone class, and rotor-rate estimation. Details are in [AUDIT.md](docs/AUDIT.md) and
 [LIMITATIONS.md](docs/LIMITATIONS.md).
 
 ### Corrections in v0.6.0
@@ -761,6 +762,7 @@ python scripts/micro_doppler_study.py                          # rotor flag from
 python scripts/neural_mti_drone.py plan                        # drone NeuralMTI: scenes and run plan (trace/train need a GPU)
 python scripts/audit.py                                        # 47 ground-truth checks: PASS / WARN / FAIL
 python scripts/regression_check.py --fast                      # golden checks against the frozen v0.8.0 results
+python scripts/e2e_audit.py --agent <e3agent_standalone>      # 11 end-to-end chains on fresh scenes
 pytest -q
 ```
 
@@ -822,10 +824,11 @@ The system is checked at four levels. Each level has its own command, and each a
 
 | Level | Command | Question it answers | Result (v0.11.1) |
 |---|---|---|---|
-| Unit and integration tests | `python -m pytest -q` | Does each building block do what its documentation says? | 70 passed |
+| Unit and integration tests | `python -m pytest -q` | Does each building block do what its documentation says? | 72 passed |
 | Audit checks | `python scripts/audit.py` | Does the physics and the system match ground truth? | 46 PASS, 1 WARN, 0 FAIL |
 | Regression golden checks | `python scripts/regression_check.py --full` | Did a new feature change any earlier result? | 11 PASS (all identical or within tolerance) |
 | Function-level audit | coverage over all of the above | Was every function actually run and checked? | 506 of 514 functions |
+| End-to-end audit | `python scripts/e2e_audit.py --agent <e3agent>` | Does every complete chain work, from input data to the final output, on scenes it has never seen? | 7 PASS, 3 WARN, 0 FAIL, 1 SKIP (11 chains) |
 
 A test fails or passes on its own; an audit check reports PASS, WARN (works, but a target figure is not met yet) or
 FAIL with the measured number; a golden check compares against the frozen v0.8.0 results in
@@ -833,7 +836,7 @@ FAIL with the measured number; a golden check compares against the frozen v0.8.0
 
 ### Unit and integration tests (pytest)
 
-70 test cases in 19 files under `tests/`. Tests that need the NVIDIA ISAC SDK or PyTorch skip themselves when those
+72 test cases in 20 files under `tests/`. Tests that need the NVIDIA ISAC SDK or PyTorch skip themselves when those
 are not installed.
 
 | Area | Files | What the test cases check |
@@ -847,6 +850,7 @@ are not installed.
 | Target classes (feature 10) | `test_track_classes.py`, `test_dapp_classifier.py` | Class names; every micro-motion model moves; Doppler-column features; segment time units in seconds; the classifier answers `unknown` below 0.5 and is calibrated; in the dApp the classifier labels tracks and never moves, renames or drops one, and the confidence belongs to the reported class |
 | Drone NeuralMTI (feature 9) | `test_neural_mti.py`, `test_neural_mti_drone.py` | NeuralMTI maps and tiled filter (with the SDK); drone parts keep the rigid-body RCS; trajectories; generated scenes load with the SDK's own `WorldConfig`; checkpoint hash check and model card |
 | Interfaces and packaging | `test_contracts.py`, `test_optional_deps.py`, `test_version.py` | No v0.8.0 field removed or renamed in traces, observations, Triton contract, NDJSON or tracker keys; everything imports without the Tier 3 extras; one version number in three places with a changelog entry |
+| Rotor ghost tracks (v0.11.2) | `test_same_path_floor.py` | The same-path floor is off by default; with a rotor drone it cuts ghost tracks by more than half and keeps every target |
 | Function-level audit additions | `test_function_audit.py` | Doppler axis; reference smoothing keeps the carrier offset and removes target Doppler; link profile ignores the notch; downlink classifier save and load; CPU backend; checkpoint download refuses a wrong hash; tracker hybrid rate mode keeps 97.5 % coverage; report saving; U-plane PRB size and pcap packet source; camera class; model card command |
 
 ### Audit checks C01 to C47
@@ -893,6 +897,36 @@ regression and every other script ran, and the code was scanned with `pyflakes`.
 the measured dataset or a live fronthaul stream. Findings: one bug fixed (in the dApp the class confidence could
 belong to a different class than the reported one), about ten untested functions now tested and working as
 documented, six unused variables removed; no result changed. Details: [docs/FUNCTION_AUDIT.md](docs/FUNCTION_AUDIT.md).
+
+### End-to-end audit (v0.11.2)
+
+`scripts/e2e_audit.py` runs each complete chain of the system whole, from input data to the final output, the way it
+would run in service. The scenes are new (seed 23), never used by the golden checks, so this tests the system, not
+its memory of earlier runs. Each chain is scored against ground truth. Record: [results/e2e/e2e_audit.md](results/e2e/e2e_audit.md),
+numbers in `results/e2e/e2e_audit.json`.
+
+| Chain | What runs end to end | Result | Measured |
+|---|---|---|---|
+| E1 | Downlink, three sites: scenario, channel, OFDM radar processing, CFAR, localisation, multistatic fusion, tracking, classification | WARN | all 8 targets tracked 93 % of a 3 s run, 0 false tracks; the car's RMSE is 11.7 m (gate 10 m); printed PLA quad classed fixed wing |
+| E2 | 3GPP architecture: AF request, NEF, SenF-C (authorisation, gNB selection, links, beams), 3 SenEs, SenF-P (fusion, tracking, dwells), NEF exposure | PASS | 8 targets 93 %, worst RMSE 0.98 m, 0 false; the untrusted AF gets only its area, positions on a 20 m grid and only the allowed fields |
+| E3 | Uplink SRS: 4-UE capture, E3 trace file, dApp core, NDJSON track frames, SDK track metrics | PASS | 100 % tracked, 0 false, 0.24 m horizontal RMSE |
+| E4 | Live O-RAN: NVIDIA's unmodified E3 agent, E3AP, shared memory, E3 client, dApp | PASS | 1920 of 1920 slots, bit exact, tracks identical to E3 |
+| E5 | O-RAN 7.2x fronthaul: U-plane packets with BFP 9 and 16 bit, batched parser, dApp | PASS | same tracking as E3 at both widths |
+| E6 | NVIDIA Triton deployment of the dApp | PASS | 1920 requests, no error, 60 maps and every track frame equal to E3 |
+| E7 | Camera fusion inside the dApp: camera files, homography, modes off, label, fused | PASS | label mode names 30 tracks without moving them; fused 100 % tracked, RMSE 0.24 to 0.19 m |
+| E8 | Drone height and class: quadcopter at 8 m with spinning rotors, dApp in elevation mode with the uplink classifier | **WARN** | height RMSE 1.54 m (prior mode 7.05 m), classed drone; but **5.3 false tracks per frame from rotor lines** (see below) |
+| E9 | Rotor micro-Doppler from per-symbol uplink samples | WARN | rotors flagged on every drone and no other target; rotor rate within 10 % on 33 % (known open item) |
+| E10 | Drone NeuralMTI release path: run plan, SDK world format, model card, checkpoint hash | PASS | worlds load in the NVIDIA ISAC SDK; wrong checkpoint refused; training needs a GPU |
+| E11 | Measured dataset through the dApp | SKIP | the dataset is not reachable from the build environment |
+
+**Finding from E8: rotor lines become ghost tracks in the uplink chain.** Spinning blades spread the drone's echo over
+many Doppler bins at the drone's own path length. The detector reports each bin, and matching them across UEs makes
+ghost positions, typically 20 m away, up to 177 m. The target-class study scored classes, not false tracks, so it
+was not seen before. v0.11.2 adds an option, `SrsDetectionConfig(same_path_floor_db=15)`, that drops a peak more
+than 15 dB below a stronger peak at the same path. It cuts false tracks from 5.3 to 1.1 per frame on this drone
+(7.0 to 1.0 with rotors alone, 1.3 to 0.7 with a walking pedestrian) and keeps every target. It stays **off by
+default**: turning it on changes the frozen Scene B results slightly (RMSE 0.20 to 0.22 m) and could hide a weaker
+real target sharing a path with a stronger one. Recommended for drone scenes; the remaining ghosts are an open item.
 
 ## Validation status and limitations
 

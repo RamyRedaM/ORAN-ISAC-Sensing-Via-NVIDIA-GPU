@@ -54,6 +54,8 @@ class SrsDetectionConfig:
     align: bool = True
     align_per_chain: bool = True         # reference each receive chain to its own direct path
     align_smooth_slots: int = 0          # low-pass the direct-path reference (0: off); 16-32 for multi-target scenes
+    same_path_floor_db: float | None = None  # v0.11.2, off by default: drop a peak more than this many dB below a
+                                         # stronger peak at the same path (rotor lines spread over the rate axis)
 
 
 @dataclass
@@ -341,6 +343,11 @@ def detect_cpis(H: np.ndarray, t_s: np.ndarray, *, tone_spacing_hz: float, slot_
             if all(abs(ax.excess_m[j] - ax.excess_m[jj]) > cfg.group_mps_m[1]
                    or abs(ax.rate_mps[i] - ax.rate_mps[ii]) > cfg.group_mps_m[0] for ii, jj in kept):
                 kept.append((i, j))
+        if cfg.same_path_floor_db is not None and kept:
+            lim = 10 ** (-cfg.same_path_floor_db / 10)
+            kept = [(i, j) for i, j in kept
+                    if not any(abs(ax.excess_m[j] - ax.excess_m[jj]) <= cfg.group_mps_m[1] and P[i, j] < lim * P[ii, jj]
+                               for ii, jj in kept)]
         tc = float(t_s[s0:s0 + cfg.cpi_slots].mean())
         times.append(tc)
         for i, j in kept:
