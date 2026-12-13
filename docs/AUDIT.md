@@ -1,7 +1,7 @@
 # Functional Audit
 
 **Date:** 9 December 2026 · **Backend:** CPU (NumPy); no NVIDIA GPU in the audit environment
-**Reproduce:** `python scripts/audit.py` (47 checks, exit code 1 on any failure; `--json` writes the results) and `python scripts/regression_check.py --full` (golden checks G1 to G11 against v0.8.0) and the script runs below.
+**Reproduce:** `python scripts/audit.py` (53 checks, exit code 1 on any failure; `--json` writes the results) and `python scripts/regression_check.py --full` (golden checks G1 to G11 against v0.8.0) and the script runs below.
 
 Every module was checked against ground truth (known target position, speed, angle, timing offset) and every
 script was run end to end. PASS = works as specified, WARN = works but reaches a documented limit, FAIL = bug.
@@ -10,7 +10,7 @@ Function-level audit of every function (coverage, static analysis, targeted chec
 
 ## 1. Result after fixes
 
-**46 PASS · 1 WARN · 0 FAIL** in v0.11.0 (C40 WARN: the uplink class gates are close but not all met on synthetic data). History: checks C01 to C25 before fixes: 17 PASS · 1 WARN · 5 FAIL; C26 to C28 added in v0.3.0; C13 and C23 fixed and C29 added in v0.4.0; C24 fixed and C30 added in v0.5.0; C31 and C32 added in v0.6.0; C33 in v0.7.0; C34 to C37 in v0.8.0; C38, C39, C46, C47 in v0.9.0; C40 to C44 in v0.10.0; C45 in v0.11.0
+**51 PASS · 2 WARN · 0 FAIL** in v0.12.0 (C40 WARN: the uplink class gates are close but not all met on synthetic data; C49 WARN: TR 38.765 missed detection and type-1 false alarm not met). History: checks C01 to C25 before fixes: 17 PASS · 1 WARN · 5 FAIL; C26 to C28 added in v0.3.0; C13 and C23 fixed and C29 added in v0.4.0; C24 fixed and C30 added in v0.5.0; C31 and C32 added in v0.6.0; C33 in v0.7.0; C34 to C37 in v0.8.0; C38, C39, C46, C47 in v0.9.0; C40 to C44 in v0.10.0; C45 in v0.11.0; C48 to C53 in v0.12.0
 
 | # | Check | Result | Measured |
 |---|---|---|---|
@@ -55,6 +55,12 @@ Function-level audit of every function (coverage, static analysis, targeted chec
 | C45 | Drone NeuralMTI checkpoint path (SKIP without the SDK) | PASS | architecture-identical checkpoint loads into NeuralMtiStage; wrong hash refused; trained drone weights pending a GPU |
 | C46 | Frozen interfaces against v0.8.0: trace format, observations, Triton contract, NDJSON, tracker keys | PASS | every v0.8.0 field present, binary formats unchanged |
 | C47 | Package and v0.8.0 scripts import without the Tier 3 extras | PASS | all import |
+| C48 | Rel-19 ISAC target channel: UMa-AV LOS probability, path loss, shadow fading, RCS model 1 | PASS | RCS model 1 draws: mean -12.79 dBsm (3GPP -12.81), spread 3.73 dB (3.74); LOS PL at 400 m 97.3 dB; monostatic two-leg factor -2.0 dB vs free space; library targets keep the free-space channel |
+| C49 | TR 38.765 drone-sensing scorecard (objectives: missed detection, false alarm types 1 and 2 at most 5 %; position errors 10 m, velocity 5 m/s at the 90th percentile) | WARN | 20 drops, 300 UAVs, 10 target-free: missed 14.0%, FA1 20.0%, FA2 1.1%, H90 0.27 m, V90 0.18 m, radial v90 0.38 m/s; objectives met: 4 of 6 (not met: missed_detection, false_alarm_type1) |
+| C50 | Measurement levels C and D: 3GPP quantisation keeps tracking accuracy; report sizes per level | PASS | Level C on the recorded three-site run: RMSE 0.856 to 0.878 m (+2.6 %), coverage unchanged; Level D worst error 1.23 m horizontal, 0.50 m vertical, 0.54 m/s; bits per CPI report A 26.8 MB, B 2458 kB, C 638 b, D 613 b |
+| C51 | TS 23.137 procedures: authorise, select by coverage, capability and load, refuse with reason, modify | PASS | SM-000001 on ['A', 'B']; untrusted direct refused (an AF outside the trusted domain must use the NEF); too-fine accuracy refused (cannot meet the request: A: position accuracy 10.0 m > reque...); modify to version 2 |
+| C52 | Security and privacy: tokens, sealed reports, replay, exclusion zones, retention | PASS | 3 of 3 bad tokens refused; sealed report opened, replay refused, no plaintext; exclusion zone and retention applied |
+| C53 | ETSI GR ISC 002 / 003 compliance matrix complete | PASS | 21 rows: partly 8, met 10, n/a 2, not met 1 |
 | C31 | Multi-UE E3 trace: four UEs on SRS symbols 8 to 11, UE map, read back by this reader and by the SDK's `SrsTrace` | PASS | fp16 round trip max error 6.2e-4 in both readers |
 | C32 | Multi-UE SRS multistatic tracking on a synthetic Scene B capture with impairments (pedestrian and car, 3.2 s) | PASS | tracked 0.95, 0.10 false tracks per frame, horizontal RMSE 1.16 m over 10 frames; gate: tracked ≥ 0.85, false ≤ 0.2, RMSE < 1.5 m (the SDK's measured Scene B results: 0.85 to 1.37 m) |
 | C30 | Association ablation on the C24 frames: greedy vs joint association, each with GNN, Stone Soup JPDA and GM-PHD | PASS | greedy: 0.18 tracked, 2.1 to 2.5 false tracks per frame at the 3 m SDK gate; joint: 0.87 to 0.93 tracked, 0.00 false tracks for all three trackers |
@@ -117,6 +123,7 @@ Function-level audit of every function (coverage, static analysis, targeted chec
 | Uplink target classes (C40 WARN) | synthetic only; drone recall 89.6 % (gate 90 %), false drone calls 2.0 % (at the 2 % limit), calibration error 0.065 (gate 0.05); pedestrian and robot confused | the measured dataset for pedestrians, cars and robots; flight data for drones; recalibrate after height mode; more features for pedestrian vs robot |
 | Rotor rate from per-symbol samples | rotors flagged reliably, rate within 10 % only about 22 % of the time | longer contiguous uplink windows, full time-domain samples, better rotor model |
 | Height with a half-wavelength 2x4 | 3.23 m height RMSE at 50 m distance and 10 m height (gate A5: 3 m) | prefer the 0.145 m row spacing; measured 2x4 data |
+| TR 38.765 profile (C49 WARN) | single CPI: missed detection 14.0 % and type-1 false alarm 20 % (2 of 10 drops) against 5 %; tracked 3-D velocity 25 m/s against 5 m/s | change detector for slow and crossing drones; multistatic links for 3-D velocity (Tier 6, items 6.4 and 6.7); the full Rel-19 channel |
 | Drone NeuralMTI | tooling only; not traced, trained or published | NVIDIA GPU with Sionna RT; user's Hugging Face token |
 | Camera fusion on measured data | synthetic camera only; dataset ground truth comes from the camera | run on the dataset, score on camera-withheld segments |
 

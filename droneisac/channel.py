@@ -132,6 +132,9 @@ def simulate_cpi(cfg: NRConfig, link: Link, targets, clutter: Clutter, t0: float
         pc = tg.position(t)                                          # (M,3)
         pmid = pc[M // 2]
         scale = _amp_scale(cfg, link, pmid)
+        lpf = getattr(tg, "link_power_factor", None)                 # optional Rel-19 large-scale target channel
+        if lpf is not None:
+            scale *= np.sqrt(lpf(link, pmid))
         path_s = path_length(link, pos_s)                            # (S,M)
         s_m = (amp_s[:, None] * np.exp(-2j * np.pi * cfg.fc * path_s / C)).sum(0) * scale
         path_c = path_length(link, pc)                               # (M,)
@@ -209,7 +212,8 @@ def simulate_burst(cfg: NRConfig, link: Link, targets, clutter: Clutter, t0: flo
             continue
         pos_s, amp_s = tg.scatterers(t, lam, rng)
         s_m = (amp_s[:, None] * np.exp(-2j * np.pi * cfg.fc * path_length(link, pos_s) / C)).sum(0)
-        y += K * A * g * _amp_scale(cfg, link, pmid) * s_m
+        lpf = getattr(tg, "link_power_factor", None)
+        y += K * A * g * _amp_scale(cfg, link, pmid) * (np.sqrt(lpf(link, pmid)) if lpf is not None else 1.0) * s_m
     # clutter falling in the same gate (static + trees)
     for p, s in zip(clutter.static_pos, clutter.static_rcs):
         g = gate_gain(path_length(link, p[None])[0], _unit(p - link.rx.pos))

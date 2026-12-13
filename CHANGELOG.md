@@ -12,7 +12,8 @@ release commit; "Audit" is the result of `scripts/audit.py` recorded in [docs/AU
 
 | System version | Date | Commit | HLD issue | LLD issue | Audit | Tests | NVIDIA components tested against |
 |---|---|---|---|---|---|---|---|
-| **0.11.2** | 2026-12-13 | tag `v0.11.2` | 2.4 | 2.5 | 46 PASS, 1 WARN, 0 FAIL (C40) | 72 | as 0.11.1; end-to-end audit 7 PASS, 3 WARN, 0 FAIL, 1 SKIP |
+| **0.12.0** | 2026-12-13 | tag `v0.12.0` | 2.5 | 2.6 | 51 PASS, 2 WARN, 0 FAIL (C40, C49) | 87 | as 0.11.2; TR 38.765 profile, TR 38.901 Rel-19 RCS model 1, TS 23.137 procedures |
+| 0.11.2 | 2026-12-13 | tag `v0.11.2` | 2.4 | 2.5 | 46 PASS, 1 WARN, 0 FAIL (C40) | 72 | as 0.11.1; end-to-end audit 7 PASS, 3 WARN, 0 FAIL, 1 SKIP |
 | 0.11.1 | 2026-12-10 | tag `v0.11.1` | 2.4 | 2.5 | 46 PASS, 1 WARN, 0 FAIL (C40) | 70 | as 0.11.0 |
 | 0.11.0 | 2026-12-09 | tag `v0.11.0` | 2.4 | 2.5 | 46 PASS, 1 WARN, 0 FAIL (C40) | 58 | as 0.10.0; drone NeuralMTI scenes validated with the SDK's `WorldConfig` loader; regression G1 to G11 pass, G7 through NVIDIA's E3 agent |
 | **0.10.0** | 2026-12-09 | tag `v0.10.0` | 2.3 | 2.4 | 45 PASS, 1 WARN, 0 FAIL (C40) | 54 | as 0.9.0; E3 agent fronthaul `iq_samples` stream layout (offset test against a file laid out like the agent's shared memory) |
@@ -39,6 +40,40 @@ produced it:
 | 0.4.0 | 90 to 97.5 % | 0.56 | n/a |
 
 ---
+
+## [0.12.0] - 2026-12-13
+
+Tier 4: alignment with 3GPP Rel-19 / Rel-20 and ETSI ISG ISAC. Every new feature is off by default; the
+earlier chains, results and interfaces are unchanged.
+
+### Added
+- **TR 38.765 profile and scorecard** (`droneisac/tr38765.py`, `scripts/tr38765_scorecard.py`, `results/tr38765/`,
+  `docs/TR38765_PROFILE.md`): UMa-AV, 500 m ISD, 4 GHz, 100 MHz, 5 small UAVs per sector at 25 to 300 m, gNB
+  monostatic sensing, scored with the TR 38.765 definitions. Single CPI: 4 of 6 objectives met (position 0.27 m
+  horizontal and 0.18 m vertical, radial velocity 0.38 m/s at the 90th percentile, type-2 false alarm 1.1 %);
+  not met: missed detection 14.0 % and type-1 false alarm 20 % (2 of 10 target-free drops). Deviations stated.
+- **Rel-19 ISAC target channel, large scale** (`droneisac/isac_channel.py`): UMa-AV LOS probability, path loss
+  and shadow fading per leg (TR 36.777 Annex B), RCS model 1 for a small UAV (-12.81 dBsm, 3.74 dB). Applies
+  only to targets that carry it; no clusters and rays, no stochastic background.
+- **Measurement levels C and D** (`droneisac/measurement_levels.py`): Level C1 per path (delay in 2^k Tc,
+  Doppler as radial velocity in 1 km/h, angles in 0.1 deg, power in 0.5 dB) and Level D per object (TS 23.032
+  ellipsoid point with altitude and horizontal-with-vertical velocity); report sizes per level. On the recorded
+  three-site run Level C changes the RMSE by +2.6 % with coverage unchanged.
+- **TS 23.137 procedures** (`droneisac/sensing_service.py`): request with time window, area with altitude
+  (TS 23.032 shape), accuracy and missed-detection / false-alarm limits; gNB selection by coverage, capability
+  and load with stated reasons; Sensing Measurement ID; modify with versions; release; fulfilment check;
+  exposure through privacy rules and the NEF.
+- **Security and privacy** (`droneisac/sensing_security.py`, TR 33.777, ETSI GR ISC 004): HMAC-signed bearer
+  tokens with scope and area, AES-256-GCM sealed SenE-to-SenF reports with replay protection (optional
+  `cryptography`, extra `security`), exclusion zones, result retention.
+- **ETSI compliance matrix** (`docs/ETSI_COMPLIANCE.md`): GR ISC 003 and GR ISC 002 clause by clause.
+- End-to-end chain **E12** (3GPP sensing service with security); audit checks **C48 to C53**;
+  `tests/test_tier4.py` (15 tests).
+
+### Changed
+- HLD issue 2.5, LLD issue 2.6, ROADMAP, AUDIT (C48 to C53).
+- Optional hooks, default unchanged: `Target.link_power_factor` (used only by Rel-19 targets),
+  `ArrayCfg.spacing_v_wl` (None = as before), `regression.replay_three_site(report_transform=...)`.
 
 ## [0.11.2] - 2026-12-13
 

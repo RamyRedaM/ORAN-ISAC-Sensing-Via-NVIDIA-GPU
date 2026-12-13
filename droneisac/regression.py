@@ -25,9 +25,11 @@ def load_reports(path):
         return pickle.load(f)
 
 
-def replay_three_site(path, rate_update: str = "fused", per_frame: int = 3) -> dict:
+def replay_three_site(path, rate_update: str = "fused", per_frame: int = 3, report_transform=None) -> dict:
     """Replay a recorded three-site run; returns per-target coverage, RMSE and false tracks per frame,
-    scored as ``scripts/run_senf_demo.py`` scores them (nearest confirmed track within 30 m)."""
+    scored as ``scripts/run_senf_demo.py`` scores them (nearest confirmed track within 30 m).
+    ``report_transform``: optional function applied to each detection before fusion (Tier 4: Level C
+    quantisation); None replays the recording unchanged."""
     from .scenario import demo_targets
     from .senf import SenFP
     rec = load_reports(path)
@@ -38,6 +40,8 @@ def replay_three_site(path, rate_update: str = "fused", per_frame: int = 3) -> d
     n = len(rec["times"])
     for i, tc in enumerate(rec["times"]):
         reps = [r for f in rec["frames"][per_frame * i:per_frame * i + per_frame] for r in f["reports"]]
+        if report_transform is not None:
+            reps = [dict(r, detections=[report_transform(d) for d in r["detections"]]) for r in reps]
         conf = sen.ingest(reps, tc)
         used = set()
         for t in tg:

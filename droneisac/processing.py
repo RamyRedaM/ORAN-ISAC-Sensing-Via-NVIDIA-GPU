@@ -113,7 +113,7 @@ def angle_from_snapshot(x: np.ndarray, link: Link, pad=(128, 64)):
     fh = ((ih + dh) / pad[0] + 0.5) % 1.0 - 0.5
     fv = ((iv + dv) / pad[1] + 0.5) % 1.0 - 0.5
     uy = np.clip(fh / arr.spacing_wl, -1, 1)
-    uz = np.clip(fv / arr.spacing_wl, -1, 1)
+    uz = np.clip(fv / (arr.spacing_wl if arr.spacing_v_wl is None else arr.spacing_v_wl), -1, 1)
     ux = np.sqrt(max(1e-6, 1 - uy ** 2 - uz ** 2))
     ul = np.array([ux, uy, uz])
     return link.rx.to_global(ul / np.linalg.norm(ul))
@@ -267,7 +267,7 @@ def spatial_detect(s1: dict, cfg: NRConfig, link: Link, state: LinkState, pp: Pr
         thr = 10 ** (pp.change_alpha_db / 10)
         # only elevated beams: vertical spatial frequency maps to elevation
         fv = np.fft.fftfreq(arr.n_v)
-        el = np.degrees(np.arcsin(np.clip(fv / arr.spacing_wl, -1, 1)))
+        el = np.degrees(np.arcsin(np.clip(fv / (arr.spacing_wl if arr.spacing_v_wl is None else arr.spacing_v_wl), -1, 1)))
         el_ok = xp.asarray((el >= pp.change_min_el_deg).astype(np.float32))
         ratio = raw_ratio * el_ok[None, :, None]
         cmap = B.to_cpu(ratio.max(axis=(0, 1)))

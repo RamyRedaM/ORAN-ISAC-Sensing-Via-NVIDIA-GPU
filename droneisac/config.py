@@ -100,6 +100,7 @@ class ArrayCfg:
     n_v: int = 4
     spacing_wl: float = 0.5
     element_gain_dbi: float = 6.0
+    spacing_v_wl: float | None = None   # vertical spacing (TR 38.765 panel: 0.8); None = spacing_wl
 
     @property
     def n(self) -> int:
@@ -155,10 +156,11 @@ class Node:
         """Steering vectors, shape (len(u), n_h*n_v), index = ih*n_v + iv."""
         ul = self.to_local(np.atleast_2d(u_global))
         d = self.array.spacing_wl
+        dv = d if self.array.spacing_v_wl is None else self.array.spacing_v_wl
         ih = np.arange(self.array.n_h)
         iv = np.arange(self.array.n_v)
         ph = np.exp(2j * np.pi * d * ih[None, :] * ul[:, 1:2])
-        pv = np.exp(2j * np.pi * d * iv[None, :] * ul[:, 2:3])
+        pv = np.exp(2j * np.pi * dv * iv[None, :] * ul[:, 2:3])
         return (ph[:, :, None] * pv[:, None, :]).reshape(len(ul), -1)
 
     def p_re_w(self, cfg: NRConfig) -> float:

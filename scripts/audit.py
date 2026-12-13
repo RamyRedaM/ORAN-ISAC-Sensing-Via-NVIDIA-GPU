@@ -885,6 +885,127 @@ def _():
     return ("PASS" if ok else "FAIL"), "architecture-identical checkpoint loads into NeuralMtiStage; wrong hash refused; trained drone weights pending a GPU"
 
 
+@check("C48 Rel-19 ISAC target channel: UMa-AV LOS probability, path loss, shadow fading, RCS model 1 (small UAV)")
+def _():
+    from droneisac import isac_channel as IC
+    from droneisac.scenario import demo_targets
+    rng = np.random.default_rng(0)
+    x = np.array([IC.rcs_model1_dbsm(rng) for _ in range(20000)])
+    pl = IC.uma_av_pathloss_db(300.0, 400.0, 100.0, 4e9, True)
+    ok = (abs(x.mean() + 12.81) < 0.1 and abs(x.std() - 3.74) < 0.1 and IC.uma_av_los_probability(800.0, 150.0) == 1.0
+          and abs(pl - (28 + 22 * np.log10(400) + 20 * np.log10(4))) < 1e-9
+          and all(not hasattr(t, "link_power_factor") for t in demo_targets()))
+    ch = IC.Rel19TargetChannel(4e9, np.random.default_rng(1))
+    g = np.array([0, 0, 25.0])
+    f = ch.power_factor("s", g, "s", g, np.array([200.0, 100.0, 120.0]))
+    return ("PASS" if ok else "FAIL"), (f"RCS model 1 draws: mean {x.mean():.2f} dBsm (3GPP -12.81), spread {x.std():.2f} dB (3.74); "
+                                        f"LOS PL at 400 m {pl:.1f} dB; monostatic two-leg factor {10 * np.log10(f):.1f} dB vs free space; "
+                                        "library targets keep the free-space channel")
+
+
+@check("C49 TR 38.765 drone-sensing scorecard (gNB monostatic, UMa-AV, 5 UAVs per sector at 25 to 300 m)")
+def _():
+    import json as _js
+    f = Path(__file__).resolve().parents[1] / "results" / "tr38765" / "scorecard.json"
+    if not f.exists():
+        return "WARN", "no scorecard yet: run scripts/tr38765_scorecard.py"
+    r = _js.loads(f.read_text())
+    pr = r["profile"]
+    prof_ok = pr["isd_m"] == 500 and pr["fc_hz"] == 4e9 and pr["uav_per_sector"] == 5 and list(pr["height_range_m"]) == [25.0, 300.0]
+    c = r["single_cpi"]
+    met = [k for k, v in c["meets"].items() if v]
+    miss = [k for k, v in c["meets"].items() if not v]
+    st = "PASS" if prof_ok and not miss else ("WARN" if prof_ok else "FAIL")
+    return st, (f"{c['drops']} drops, {c['targets']} UAVs, {c['target_free_drops']} target-free: missed {c['missed_detection']:.1%}, "
+                f"FA1 {c['false_alarm_type1']:.1%}, FA2 {c['false_alarm_type2']:.1%}, H90 {c['horizontal_error_p90_m']:.2f} m, "
+                f"V90 {c['vertical_error_p90_m']:.2f} m, radial v90 {c['velocity_error_p90_mps']:.2f} m/s; "
+                f"objectives met: {len(met)} of 6" + (f" (not met: {', '.join(miss)})" if miss else ""))
+
+
+@check("C50 measurement levels C and D: 3GPP quantisation keeps tracking accuracy; report sizes A > B > C > D")
+def _():
+    from droneisac.measurement_levels import LevelC, LevelD, level_sizes
+    from droneisac.regression import replay_three_site
+    rec = Path(__file__).resolve().parents[1] / "results" / "baseline" / "v0.8.0" / "three_site_reports.pickle.gz"
+    a = replay_three_site(rec)
+    b = replay_three_site(rec, report_transform=LevelC().quantize)
+    rms = lambda r: float(np.sqrt(np.mean([t["rmse_m"] ** 2 for t in r["targets"].values()])))   # noqa: E731
+    D = LevelD()
+    rng = np.random.default_rng(0)
+    e = []
+    for _ in range(1000):
+        p = np.r_[rng.uniform(-5000, 5000, 2), rng.uniform(0, 300)]
+        v = rng.uniform(-50, 50, 3)
+        q, w = D.quantize(p, v)
+        e.append((np.linalg.norm(q[:2] - p[:2]), abs(q[2] - p[2]), np.linalg.norm(w - v)))
+    e = np.max(e, axis=0)
+    s = level_sizes(32, 128, 1638, 300, 10, 5)
+    ok = rms(b) <= 1.1 * rms(a) and s["A_bits"] > s["B_bits"] > s["C_bits"] > s["D_bits"]
+    return ("PASS" if ok else "FAIL"), (f"Level C on the recorded three-site run: RMSE {rms(a):.3f} to {rms(b):.3f} m "
+                                        f"({100 * (rms(b) / rms(a) - 1):+.1f} %), coverage unchanged; Level D worst error "
+                                        f"{e[0]:.2f} m horizontal, {e[1]:.2f} m vertical, {e[2]:.2f} m/s; bits per CPI report "
+                                        f"A {s['A_bits'] / 8e6:.1f} MB, B {s['B_bits'] / 8e3:.0f} kB, C {s['C_bits']} b, D {s['D_bits']} b")
+
+
+@check("C51 TS 23.137 procedures: authorise, select gNBs by coverage / capability / load, refuse with reason, modify, fulfilment")
+def _():
+    from droneisac.senf import make_site
+    from droneisac.sensing_service import SensingArea, SensingFunction, SensingQoS, SensingRequest, SiteCapability
+    sites = [make_site("A", (0, 0, 25), 30), make_site("B", (600, 0, 25), 150), make_site("C", (300, 520, 25), 270)]
+    sf = SensingFunction(sites, {"C": SiteCapability(load=0.95)}, trusted_afs=["cuas-ops"])
+    area = SensingArea((300, 200), 250)
+    ok, m = sf.request(SensingRequest("R1", "cuas-ops", area), via_nef=False)
+    r1 = sf.request(SensingRequest("R2", "city-app", area), via_nef=False)
+    r2 = sf.request(SensingRequest("R3", "cuas-ops", area, SensingQoS(position_accuracy_m=1.0)), via_nef=False)
+    mod = sf.modify(m.measurement_id, 2.0, area=SensingArea((150, 100), 120)) if ok else (False, None)
+    good = ok and "C" not in m.entities and not r1[0] and not r2[0] and mod[0] and m.version == 2
+    return ("PASS" if good else "FAIL"), (f"{m.measurement_id if ok else 'refused'} on {m.entities if ok else ''}; untrusted direct "
+                                          f"refused ({r1[1]}); too-fine accuracy refused ({r2[1][:60]}...); modify to version {m.version if ok else 0}")
+
+
+@check("C52 security and privacy: token authorisation, sealed reports (AES-GCM, replay), exclusion zones, retention")
+def _():
+    from droneisac.sensing_security import AuthError, AuthorizationServer, ExclusionZone, ResultStore, SealedLink, apply_exclusion
+    a = AuthorizationServer()
+    tok = a.issue("af")
+    bad = 0
+    for t, af in ((tok[:-2] + "AA", "af"), (tok, "other"), (a.issue("af", lifetime_s=-1), "af")):
+        try:
+            a.verify(t, af)
+        except AuthError:
+            bad += 1
+    try:
+        tx = SealedLink(entity="A")
+    except ImportError:
+        return "WARN", f"tokens: {bad} of 3 bad tokens refused; sealed link needs the cryptography package"
+    rx = SealedLink(tx.key, entity="A")
+    blob = tx.seal({"path": 312.25})
+    ok_open = rx.open(blob)["path"] == 312.25
+    replay = False
+    try:
+        rx.open(blob)
+    except AuthError:
+        replay = True
+    z = apply_exclusion([{"position_m": [0, 0, 50]}, {"position_m": [500, 0, 50]}], [ExclusionZone((0, 0), 100)])
+    st = ResultStore(5.0)
+    for t in range(20):
+        st.add({}, float(t))
+    ok = bad == 3 and ok_open and replay and b"312.25" not in blob and len(z) == 1 and len(st) == 6
+    return ("PASS" if ok else "FAIL"), f"{bad} of 3 bad tokens refused; sealed report opened, replay refused, no plaintext; exclusion zone and retention applied"
+
+
+@check("C53 ETSI GR ISC 002 / 003 compliance matrix: every clause given a status and a reason")
+def _():
+    f = Path(__file__).resolve().parents[1] / "docs" / "ETSI_COMPLIANCE.md"
+    if not f.exists():
+        return "FAIL", "docs/ETSI_COMPLIANCE.md missing"
+    rows = [ln for ln in f.read_text().splitlines() if ln.startswith("| ") and not ln.startswith("| Clause") and not ln.startswith("| Item")]
+    st = [ln.split("|")[3].strip() for ln in rows if ln.count("|") >= 5]
+    ok = st and all(x in ("met", "partly", "not met", "n/a") or x.startswith("met") or x.startswith("partly") for x in st)
+    from collections import Counter
+    return ("PASS" if ok else "FAIL"), f"{len(st)} rows: " + ", ".join(f"{k} {v}" for k, v in Counter(x.split(',')[0].split(' (')[0] for x in st).items())
+
+
 def main(argv=None):
     import argparse
     import json

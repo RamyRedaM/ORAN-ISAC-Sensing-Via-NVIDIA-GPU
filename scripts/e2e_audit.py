@@ -23,6 +23,8 @@ figure is missed), FAIL (broken or wrong) or SKIP (needs hardware, software or d
   E9  Rotor micro-Doppler: per-symbol uplink samples > body removal > rotor flag and rate
   E10 Drone NeuralMTI release path: run plan > SDK world format > model card > checkpoint hash check
   E11 Measured dataset (nvidia/aerial-isac-srs-iq): trace > dApp > SDK metrics
+  E12 3GPP sensing service (v0.12.0): token-authorised request > SenF selection > sealed SenE reports >
+      SenF-P > fulfilment check > modify mid-session > privacy rules > NEF exposure
 
 Usage::
 
@@ -408,6 +410,78 @@ def e10(ctx):
     m.update({"card_has_hash": h in card, "wrong_hash_refused": refused, "training": "needs an NVIDIA GPU (not run)"})
     ok = m["card_has_hash"] and refused
     return ("PASS" if ok else "FAIL"), m, "plan writes valid SDK worlds; the card carries the checkpoint hash; a wrong checkpoint is refused"
+
+
+@chain("E12", "3GPP sensing service with security (TS 23.137 procedures, TR 33.777)")
+def e12(ctx):
+    from droneisac.config import NRConfig
+    from droneisac.scenario import demo_clutter, demo_targets
+    from droneisac.senf import SenFP, SensingEntity, make_site
+    from droneisac.sensing_security import AuthorizationServer, ExclusionZone, SealedLink
+    from droneisac.sensing_service import SensingArea, SensingFunction, SensingRequest, SiteCapability
+    cfg = NRConfig()
+    rng = np.random.default_rng(SEED)
+    sites = [make_site("A", (0, 0, 25), 30), make_site("B", (600, 0, 25), 150, clock_offset_ns=35.0, cfo_hz=6.0),
+             make_site("C", (300, 520, 25), 270, clock_offset_ns=-20.0, cfo_hz=-4.0)]
+    targets, clutter = demo_targets(), demo_clutter()
+    zone_c = targets[2].position(0.5)[0][:2]                          # an exclusion zone on one drone's path mid-run
+    auth = AuthorizationServer()
+    sf = SensingFunction(sites, {s.name: SiteCapability(5.0, 2.0, 0.05, 0.05) for s in sites}, trusted_afs=["cuas-ops"],
+                         auth=auth, exclusion=[ExclusionZone(tuple(zone_c), 40.0, name="school")], retention_s=0.5)
+    tok = auth.issue("city-app", area={"center": [300, 200], "radius_m": 400})
+    forged = SensingRequest("R0", "city-app", SensingArea((300, 200), 250, (0, 300)), token=tok[:-4] + "AAAA")
+    refused_forged = not sf.request(forged, via_nef=True)[0]
+    ok, m = sf.request(SensingRequest("R1", "city-app", SensingArea((300, 200), 250, (0, 300)), token=tok), via_nef=True)
+    if not ok:
+        return "FAIL", {"refused": m}, "request accepted"
+    mid = m.measurement_id
+    ents = {s.name: SensingEntity(s, cfg, (targets, clutter), None, None) for s in sites}
+    keys = {n: SealedLink(entity=n) for n in ents}
+    rx = {n: SealedLink(keys[n].key, entity=n) for n in ents}
+
+    def configure():
+        rus = sf.senfc.ru_by_name()
+        for e in ents.values():
+            e.configure(m.config, rus, sf.senfc.sites)
+        return SenFP({lk.name: lk for e in ents.values() for lk in e.links}, 0.1, None)
+    senfp = configure()
+    exposed, fulf, plaintext, n_reports, modified, before_zone, before_out = [], [], 0, 0, False, 0, 0
+    for f in range(10):
+        t0 = f * 0.1
+        tc = t0 + cfg.n_slow * cfg.pri / 2
+        if f == 5:                                                   # modify mid-session: smaller area
+            modified, m = sf.modify(mid, now=tc, area=SensingArea((250, 220), 150, (0, 300)))
+            senfp = configure()
+        reports = []
+        for name, e in ents.items():
+            if name not in m.entities:
+                continue
+            reps, _, _ = e.run_cpi(t0, rng)
+            for r in reps:
+                blob = keys[name].seal(r.__dict__)
+                plaintext += b'"detections"' in blob
+                reports.append(rx[name].open(blob))
+                n_reports += 1
+        conf = senfp.ingest(reports, tc)
+        res = senfp.result(m.config.session_id, tc, conf, sf._legacy(m.request, m.request.af_id)).__dict__
+        fulf.append(sf.fulfilment(mid, res, tc))
+        if f >= 5:
+            before_out += sum(1 for o in res["objects"] if np.linalg.norm(np.asarray(o["position_m"])[:2] - [250, 220]) > 150 + 20.0)
+        before_zone += sum(1 for o in res["objects"] if np.linalg.norm(np.asarray(o["position_m"])[:2] - zone_c) <= 40.0)
+        exposed.append(sf.expose(mid, res, tc))
+    in_zone = sum(1 for r in exposed for o in r["objects"]
+                  if np.linalg.norm(np.asarray(o["position_m"])[:2] - zone_c) <= 40.0)
+    outside = sum(1 for r in exposed[5:] for o in r["objects"] if np.linalg.norm(np.asarray(o["position_m"])[:2] - [250, 220]) > 150 + 20.0)
+    met = {"forged_token_refused": refused_forged, "modify_applied": bool(modified) and m.version == 2,
+           "no_plaintext_reports": plaintext == 0, "nothing_exposed_in_exclusion_zone": in_zone == 0 and before_zone > 0,
+           "nothing_exposed_outside_modified_area": outside == 0 and before_out > 0,
+           "reporting_interval_met": all(x["reporting_interval_met"] for x in fulf),
+           "retention_applied": len(sf.store) <= 6}
+    metrics = {**met, "tracks_in_zone_before_privacy": before_zone, "tracks_outside_area_before_filter": before_out, "measurement_id": mid, "entities_after_modify": m.entities, "reports_sealed": n_reports,
+               "objects_exposed": sum(len(r["objects"]) for r in exposed),
+               "position_accuracy_met_share": _r(np.mean([x["position_accuracy_met"] for x in fulf]))}
+    return ("PASS" if all(met.values()) else "FAIL"), metrics, \
+        "forged token refused; mid-session modify applied; every report sealed; nothing exposed in the exclusion zone or outside the area; reporting interval met; results deleted after the retention time"
 
 
 @chain("E11", "Measured dataset nvidia/aerial-isac-srs-iq through the dApp")

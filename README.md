@@ -94,6 +94,7 @@ is listed wherever it exists; RU and switch firmware comes from the hardware ven
    · [NeuralMTI as an optional stage, beyond its 129 m span](#neuralmti-as-an-optional-stage-beyond-its-129-m-span)
    · [Deploying on O-RAN: dApp, E3 and fronthaul into the GPU](#deploying-on-o-ran-dapp-e3-and-fronthaul-into-the-gpu-v080)
    · [Tier 3: camera fusion, target types, drone height, rotor micro-Doppler, drone NeuralMTI](#tier-3-camera-fusion-all-target-types-drone-height-rotor-micro-doppler-drone-neuralmti-v090-to-v0110)
+   · [Tier 4: alignment with 3GPP and ETSI](#tier-4-alignment-with-3gpp-and-etsi-v0120)
 7. [Running on NVIDIA GPUs](#running-on-nvidia-gpus)
 8. [Hardware, software and standards](#hardware-software-and-standards)
 9. [Band roadmap: n41, n77, n78, FR3 cmWave, FR2 mmWave](#band-roadmap)
@@ -111,7 +112,7 @@ is listed wherever it exists; RU and switch firmware comes from the hardware ven
 
 ## What's new
 
-**Current version: 0.11.2** (`droneisac.__version__`). Every release is a git tag (`v0.1.0` to `v0.11.2`);
+**Current version: 0.12.0** (`droneisac.__version__`). Every release is a git tag (`v0.1.0` to `v0.12.0`);
 [CHANGELOG.md](CHANGELOG.md) lists the changes per version and a version matrix: the HLD and LLD issue, audit
 result, test count and the NVIDIA components each system version was tested against.
 
@@ -120,6 +121,7 @@ is from simulation on CPU.
 
 | Release | Improvement | Effect |
 |---|---|---|
+| **v0.12.0** (Dec 2026) | **Tier 4, alignment with 3GPP and ETSI**: TR 38.765 drone-sensing profile and scorecard, Rel-19 RCS model 1 and UMa-AV target channel, measurement levels C and D with 3GPP quantisation, TS 23.137 procedures, security and privacy, ETSI compliance matrix ([details](#tier-4-alignment-with-3gpp-and-etsi-v0120)) | TR 38.765 objectives: 4 of 6 met (position 0.27 m / 0.18 m, radial velocity 0.38 m/s, type-2 false alarm 1.1 %); missed detection 14 % and type-1 false alarm not met |
 | **v0.11.2** (Dec 2026) | **End-to-end audit** of 11 complete chains ([details](#end-to-end-audit-v0112)) | 7 PASS, 3 WARN, 0 FAIL, 1 SKIP; found rotor ghost tracks in the uplink chain; optional same-path floor cuts them 4 to 7 times |
 | **v0.11.1** (Dec 2026) | **Function-level audit** of all 514 functions ([docs/FUNCTION_AUDIT.md](docs/FUNCTION_AUDIT.md)) | 506 run and checked (the rest need a GPU, the SDK or the dataset); one dApp classifier output bug fixed; results unchanged |
 | **v0.11.0** (Dec 2026) | **Drone NeuralMTI tooling** (`droneisac/neural_mti_drone.py`): library drones as SDK point targets, run plan, training hand-over, model card and a hash-checked Hugging Face loader | Ready to train; **weights not trained or published yet** (needs an NVIDIA GPU and the user's token) ([details](#tier-3-camera-fusion-all-target-types-drone-height-rotor-micro-doppler-drone-neuralmti-v090-to-v0110)) |
@@ -594,6 +596,36 @@ published checkpoint (`RamyRedaM/neural-mti-drone`, proposed). Rotors cannot be 
 trajectory splines, so the scenes are rotor-free. Tracing, training and the upload need an NVIDIA GPU, Sionna RT
 and the user's Hugging Face token; nothing has been trained or published yet.
 
+## Tier 4: alignment with 3GPP and ETSI (v0.12.0)
+
+Tier 4 makes the results comparable with 3GPP's own drone-sensing evaluation and lines the service up with the
+Release 20 architecture. On the TR 38.765 profile, with single-CPI detections, the system meets 4 of the 6
+objectives; it misses 14 % of the drones and raises a false alarm in 2 of 10 target-free drops.
+
+| Metric (TR 38.765, gNB monostatic, small UAVs) | Objective | Single CPI | Tracked |
+|---|---|---|---|
+| Missed detection | 5 % | 14.0 % | 13.7 % |
+| False alarm, type 1 (target-free drops) | 5 % | 20.0 % (2 of 10) | 0.0 % |
+| False alarm, type 2 (unassociated detections) | 5 % | 1.1 % | 0.4 % |
+| Horizontal / vertical error, 90th percentile | 10 m | 0.27 m / 0.18 m | 5.6 m / 3.0 m |
+| Velocity error, 90th percentile | 5 m/s | 0.38 m/s (radial) | 25.0 m/s (3-D) |
+
+20 drops with 300 UAVs, UMa-AV, 500 m inter-site distance, 4 GHz, 100 MHz, five UAVs per sector at 25 to 300 m,
+speeds to 180 km/h, RCS model 1. Misses are mostly slow or crossing drones in the clutter notch; tracked 3-D
+velocity is poor because one monostatic site measures only radial speed. Profile, deviations and sources:
+[docs/TR38765_PROFILE.md](docs/TR38765_PROFILE.md).
+
+| Item | What was added | Result |
+|---|---|---|
+| 4.1 TR 38.765 profile and scorecard | `droneisac/tr38765.py`, `scripts/tr38765_scorecard.py` | Above; audit C49 (WARN: 2 objectives not met) |
+| 4.2 TR 38.901 Rel-19 target channel | `droneisac/isac_channel.py`: UMa-AV LOS probability, path loss and shadow fading per leg, RCS model 1 (-12.81 dBsm, 3.74 dB) | Large-scale part only (no clusters and rays, no stochastic background); audit C48 |
+| 4.3 Measurement levels C and D | `droneisac/measurement_levels.py`: delay in 2^k Tc, Doppler as radial velocity in 1 km/h, angles in 0.1 deg; TS 23.032 position and velocity | Level C on the recorded three-site run: RMSE +2.6 %, coverage unchanged; Level D within 1.2 m and 0.5 m/s; audit C50 |
+| 4.4 TS 23.137 procedures | `droneisac/sensing_service.py`: request content, gNB selection by coverage, capability and load, Sensing Measurement ID, modify, release, fulfilment | Audit C51; end-to-end chain E12 |
+| 4.5 Security and privacy (TR 33.777, ETSI GR ISC 004) | `droneisac/sensing_security.py`: signed tokens with scope and area, AES-256-GCM sealed reports with replay protection, exclusion zones, retention | Audit C52; E12: forged token refused, no plaintext report, 6 tracks in an exclusion zone never exposed |
+| 4.6 ETSI compliance matrix | [docs/ETSI_COMPLIANCE.md](docs/ETSI_COMPLIANCE.md): GR ISC 003 and GR ISC 002 clause by clause | 10 met, 8 partly, 1 not met (rain attenuation), 2 not applicable; audit C53 |
+
+Everything new is off by default: the earlier chains run as before (regression G1 to G11 and end-to-end E1 to E11).
+
 ## Running on NVIDIA GPUs
 
 The simulator is written to run on NVIDIA GPUs. Every array operation goes through one backend module
@@ -760,7 +792,8 @@ python scripts/micro_doppler_study.py                          # rotor flag from
 python scripts/neural_mti_drone.py plan                        # drone NeuralMTI: scenes and run plan (trace/train need a GPU)
 python scripts/audit.py                                        # 47 ground-truth checks: PASS / WARN / FAIL
 python scripts/regression_check.py --fast                      # golden checks against the frozen v0.8.0 results
-python scripts/e2e_audit.py --agent <e3agent_standalone>      # 11 end-to-end chains on fresh scenes
+python scripts/e2e_audit.py --agent <e3agent_standalone>      # 12 end-to-end chains on fresh scenes
+python scripts/tr38765_scorecard.py --drops 20 --empty 10   # TR 38.765 drone-sensing scorecard
 pytest -q
 ```
 
@@ -792,6 +825,11 @@ droneisac/
   classify_tracks.py  uplink track classes (drone, pedestrian, car, robot, bird, unknown)
   micro_doppler_raw.py  rotor flag and rate from per-symbol uplink samples
   neural_mti_drone.py  drone scenes, checkpoint check and loader for a drone NeuralMTI
+  isac_channel.py      Rel-19 ISAC target channel, large scale: UMa-AV LOS, path loss, shadow fading, RCS model 1
+  tr38765.py           TR 38.765 drone-sensing profile, drops and scorecard
+  measurement_levels.py  TR 38.765 measurement levels C and D with 3GPP quantisation
+  sensing_service.py   TS 23.137 procedures: request, selection, Sensing Measurement ID, modify, fulfilment
+  sensing_security.py  token authorisation, sealed reports, exclusion zones, retention
   oran_fh.py     O-RAN 7.2x U-plane: generator, reference and batched (CuPy-ready) parsers, BFP, SRS extraction
   fuse_detect.py fuse-then-detect on a position grid (optional detector)
   metrics.py     KPIs aligned with aerial-isac-sdk (3 m gate, false per frame, GOSPA)
@@ -806,7 +844,7 @@ scripts/         run_senf_demo, srs_trace_pipeline, fronthaul_study, band_study,
                  tracker_benchmark, scene_b_benchmark, dataset_benchmark, neural_mti_study, gpu_rd_benchmark,
                  e3_replay_test, fronthaul_parser_benchmark, fuse_detect_study, camera_fusion_study,
                  target_class_study, height_study, micro_doppler_study, neural_mti_drone,
-                 benchmark, gpu_check, audit, audit_record, regression_check;
+                 tr38765_scorecard, e2e_audit, benchmark, gpu_check, audit, audit_record, regression_check;
                  video/ (precompute.py + render.py for the demo video)
 dapp/            droneisac-srs: Triton model, Dockerfile and config for NVIDIA's isac-dapp-002
 media/           demo video (MP4), GIF preview and poster
@@ -822,11 +860,11 @@ The system is checked at four levels. Each level has its own command, and each a
 
 | Level | Command | Question it answers | Result (v0.11.1) |
 |---|---|---|---|
-| Unit and integration tests | `python -m pytest -q` | Does each building block do what its documentation says? | 72 passed |
-| Audit checks | `python scripts/audit.py` | Does the physics and the system match ground truth? | 46 PASS, 1 WARN, 0 FAIL |
-| Regression golden checks | `python scripts/regression_check.py --full` | Did a new feature change any earlier result? | 11 PASS (all identical or within tolerance) |
+| Unit and integration tests | `python -m pytest -q` | Does each building block do what its documentation says? | 87 passed |
+| Audit checks | `python scripts/audit.py` | Does the physics and the system match ground truth? | 51 PASS, 2 WARN, 0 FAIL |
+| Regression golden checks | `python scripts/regression_check.py --full` | Did a new feature change any earlier result? | 11 PASS in v0.12.0 (all identical or within tolerance) |
 | Function-level audit | coverage over all of the above | Was every function actually run and checked? | 506 of 514 functions |
-| End-to-end audit | `python scripts/e2e_audit.py --agent <e3agent>` | Does every complete chain work, from input data to the final output, on scenes it has never seen? | 7 PASS, 3 WARN, 0 FAIL, 1 SKIP (11 chains) |
+| End-to-end audit | `python scripts/e2e_audit.py --agent <e3agent>` | Does every complete chain work, from input data to the final output, on scenes it has never seen? | 8 PASS, 3 WARN, 0 FAIL, 1 SKIP (12 chains) |
 
 A test fails or passes on its own; an audit check reports PASS, WARN (works, but a target figure is not met yet) or
 FAIL with the measured number; a golden check compares against the frozen v0.8.0 results in
@@ -834,7 +872,7 @@ FAIL with the measured number; a golden check compares against the frozen v0.8.0
 
 ### Unit and integration tests (pytest)
 
-72 test cases in 20 files under `tests/`. Tests that need the NVIDIA ISAC SDK or PyTorch skip themselves when those
+87 test cases in 21 files under `tests/`. Tests that need the NVIDIA ISAC SDK or PyTorch skip themselves when those
 are not installed.
 
 | Area | Files | What the test cases check |
@@ -848,12 +886,13 @@ are not installed.
 | Target classes (feature 10) | `test_track_classes.py`, `test_dapp_classifier.py` | Class names; every micro-motion model moves; Doppler-column features; segment time units in seconds; the classifier answers `unknown` below 0.5 and is calibrated; in the dApp the classifier labels tracks and never moves, renames or drops one, and the confidence belongs to the reported class |
 | Drone NeuralMTI (feature 9) | `test_neural_mti.py`, `test_neural_mti_drone.py` | NeuralMTI maps and tiled filter (with the SDK); drone parts keep the rigid-body RCS; trajectories; generated scenes load with the SDK's own `WorldConfig`; checkpoint hash check and model card |
 | Interfaces and packaging | `test_contracts.py`, `test_optional_deps.py`, `test_version.py` | No v0.8.0 field removed or renamed in traces, observations, Triton contract, NDJSON or tracker keys; everything imports without the Tier 3 extras; one version number in three places with a changelog entry |
+| Tier 4: 3GPP and ETSI alignment (v0.12.0) | `test_tier4.py` | UMa-AV LOS probability, path loss and shadow fading; RCS model 1 statistics; one shared draw for the two monostatic legs; drops follow the TR 38.765 profile; metrics follow the TR 38.765 definitions; Level C and D quantisation steps and round trip; Level C keeps tracking accuracy; tokens, sealed link, exclusion and retention; TS 23.137 request, refusals, modify, fulfilment and exposure |
 | Rotor ghost tracks (v0.11.2) | `test_same_path_floor.py` | The same-path floor is off by default; with a rotor drone it cuts ghost tracks by more than half and keeps every target |
 | Function-level audit additions | `test_function_audit.py` | Doppler axis; reference smoothing keeps the carrier offset and removes target Doppler; link profile ignores the notch; downlink classifier save and load; CPU backend; checkpoint download refuses a wrong hash; tracker hybrid rate mode keeps 97.5 % coverage; report saving; U-plane PRB size and pcap packet source; camera class; model card command |
 
 ### Audit checks C01 to C47
 
-`scripts/audit.py` runs 47 checks against analytic ground truth or recorded results and prints the measured value
+`scripts/audit.py` runs 53 checks against analytic ground truth or recorded results and prints the measured value
 next to each verdict (`--only C40` runs one, `--json` saves them). Full table with numbers: [docs/AUDIT.md](docs/AUDIT.md).
 
 | Group | Checks | What is checked |
@@ -866,12 +905,13 @@ next to each verdict (`--only C40` runs one, `--json` saves them). Full table wi
 | O-RAN deployment | C35, C36 | dApp through NVIDIA's E3 agent (no dropped slots, bit exact, same tracks); O-RAN 7.2x U-plane parser equal to the reference |
 | Tier 3 | C38 to C45 | Camera homography and association; camera fusion off or label-only leaves tracks unchanged; uplink classes (C40, WARN: gates close but not all met on synthetic data); downlink classifier unchanged; elevation and grating candidates; drone height at 25 m; rotor flag from raw samples; drone NeuralMTI checkpoint path |
 | Protection of earlier work | C46, C47 | Frozen interfaces; imports without optional extras |
+| Tier 4 | C48 to C53 | Rel-19 target channel and RCS model 1; TR 38.765 scorecard (C49, WARN: missed detection and type-1 false alarm not met); measurement levels C and D; TS 23.137 procedures; security and privacy; ETSI compliance matrix |
 
 ### Regression golden checks G1 to G11
 
 `scripts/regression_check.py` reruns the v0.8.0 workloads on the current code and compares with the frozen results
 (`--fast` runs G1, G2, G3, G10 and G11 in about 15 minutes; `--full` runs all eleven, about an hour on a 2-core CPU).
-Record: [results/regression/v0.11.0.md](results/regression/v0.11.0.md).
+Records: [results/regression/v0.11.0.md](results/regression/v0.11.0.md), [results/regression/v0.12.0.md](results/regression/v0.12.0.md).
 
 | Check | What it reruns | Pass rule |
 |---|---|---|
@@ -916,6 +956,7 @@ numbers in `results/e2e/e2e_audit.json`.
 | E9 | Rotor micro-Doppler from per-symbol uplink samples | WARN | rotors flagged on every drone and no other target; rotor rate within 10 % on 33 % (known open item) |
 | E10 | Drone NeuralMTI release path: run plan, SDK world format, model card, checkpoint hash | PASS | worlds load in the NVIDIA ISAC SDK; wrong checkpoint refused; training needs a GPU |
 | E11 | Measured dataset through the dApp | SKIP | the dataset is not reachable from the build environment |
+| E12 | 3GPP sensing service with security (v0.12.0): signed request, gNB selection, sealed reports, fulfilment, modify mid-session, exclusion zone, retention, NEF | PASS | forged token refused; 30 reports sealed, none in plaintext; 6 tracks inside an exclusion zone and 6 outside the modified area never exposed |
 
 **Finding from E8: rotor lines become ghost tracks in the uplink chain.** Spinning blades spread the drone's echo over
 many Doppler bins at the drone's own path length. The detector reports each bin, and matching them across UEs makes

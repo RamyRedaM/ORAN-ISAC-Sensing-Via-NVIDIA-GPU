@@ -36,6 +36,10 @@ each has a measurable exit gate so results stay comparable with other groups.
 **Done in v0.4.0:** Doppler ambiguity resolution from the intra-CPI range walk (audit C13, C29) and processing of
 the full comb-2 unambiguous range, 2.5 km monostatic (audit C23).
 
+**Done in v0.12.0 (Tier 4, standards alignment):** TR 38.765 profile and scorecard (4 of 6 objectives met in
+simulation; missed detection 14 % and type-1 false alarm open); Rel-19 target channel (large scale) with RCS model 1;
+measurement levels C and D; TS 23.137 procedures; security and privacy; ETSI GR ISC 002 / 003 compliance matrix.
+
 **Done in v0.9.0 to v0.11.0 (Tier 3; A5 in simulation):** regression harness against frozen v0.8.0 results
 (`scripts/regression_check.py`, G1 to G11); camera fusion with the dataset's camera label format; uplink classes
 drone, pedestrian, car, robot, bird; drone height from the gNB array's elevation (A5 gate met in simulation by the

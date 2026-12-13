@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BLOCKED = ["cv2", "sionna", "mitsuba", "drjit", "huggingface_hub"]
+BLOCKED = ["cv2", "sionna", "mitsuba", "drjit", "huggingface_hub", "cryptography"]
 
 PROBE = r'''
 import importlib, importlib.abc, pkgutil, runpy, sys

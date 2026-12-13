@@ -1,0 +1,88 @@
+{
+ "profile": {
+  "isd_m": 500.0,
+  "bs_height_m": 25.0,
+  "sectors_deg": [
+   30.0,
+   150.0,
+   270.0
+  ],
+  "fc_hz": 4000000000.0,
+  "tx_power_dbm": 52.0,
+  "tx_gain_dbi": 17.0,
+  "element_gain_dbi": 11.0,
+  "isolation_db": 80.0,
+  "noise_figure_db": 5.0,
+  "uav_per_sector": 5,
+  "height_range_m": [
+   25.0,
+   300.0
+  ],
+  "speed_range_mps": [
+   0.0,
+   50.0
+  ],
+  "min_dist_m": 10.0,
+  "n_slow": 128,
+  "frames": 6,
+  "background_frames": 5,
+  "frame_dt_s": 0.1,
+  "max_path_m": 1400.0,
+  "gate_m": 20.0
+ },
+ "seed": 0,
+ "association": "Hungarian on 3-D distance, gate 20.0 m",
+ "velocity": {
+  "single_cpi": "radial (projection on the gNB-to-target direction)",
+  "tracked": "3-D"
+ },
+ "single_cpi": {
+  "drops": 20,
+  "target_free_drops": 10,
+  "targets": 300,
+  "associated": 258,
+  "missed_detection": 0.14,
+  "false_alarm_type1": 0.2,
+  "false_alarm_type2": 0.010989010989010988,
+  "horizontal_error_p90_m": 0.26608482234471725,
+  "vertical_error_p90_m": 0.1794628208834526,
+  "velocity_error_p90_mps": 0.3825545079626465,
+  "meets": {
+   "missed_detection": false,
+   "false_alarm_type1": false,
+   "false_alarm_type2": true,
+   "horizontal_error_p90_m": true,
+   "vertical_error_p90_m": true,
+   "velocity_error_p90_mps": true
+  }
+ },
+ "tracked": {
+  "drops": 20,
+  "target_free_drops": 10,
+  "targets": 300,
+  "associated": 259,
+  "missed_detection": 0.1366666666666667,
+  "false_alarm_type1": 0.0,
+  "false_alarm_type2": 0.0035714285714285713,
+  "horizontal_error_p90_m": 5.628855550283077,
+  "vertical_error_p90_m": 3.0388000171542005,
+  "velocity_error_p90_mps": 25.005293323710976,
+  "meets": {
+   "missed_detection": false,
+   "false_alarm_type1": true,
+   "false_alarm_type2": true,
+   "horizontal_error_p90_m": true,
+   "vertical_error_p90_m": true,
+   "velocity_error_p90_mps": false
+  }
+ },
+ "objectives": {
+  "missed_detection": 0.05,
+  "false_alarm_type1": 0.05,
+  "false_alarm_type2": 0.05,
+  "horizontal_error_p90_m": 10.0,
+  "vertical_error_p90_m": 10.0,
+  "velocity_error_p90_mps": 5.0
+ },
+ "wall_s": 759.7
+}

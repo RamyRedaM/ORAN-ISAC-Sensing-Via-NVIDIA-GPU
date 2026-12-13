@@ -2,7 +2,7 @@
 
 <table>
 <tr><td><b>Document</b></td><td>DISAC-LLD-001, Low-Level Design</td></tr>
-<tr><td><b>Issue</b></td><td>2.5, 9 December 2026</td></tr>
+<tr><td><b>Issue</b></td><td>2.6, 13 December 2026</td></tr>
 <tr><td><b>Status</b></td><td>Research prototype</td></tr>
 <tr><td><b>Author</b></td><td>Ramy Reda (Master's research, Electrical Engineering, Electrical Communications)</td></tr>
 <tr><td><b>Parent</b></td><td><a href="HLD.md">DISAC-HLD-001</a>. Link identifiers L1 to L12 are also used in <a href="REQUIREMENTS.md">REQUIREMENTS.md</a></td></tr>
@@ -15,6 +15,7 @@
 | 2.1 | Dec 2026 | Joint multistatic association in `localize.py`; optional Stone Soup trackers; tracker benchmark (v0.5.0) |
 | 2.2 | Dec 2026 | Multi-UE SRS multistatic sensing (section 5.1), UE map, SDK observations exchange; three SRS detector fixes (v0.6.0) |
 | 2.3 | Dec 2026 | Uplink SRS map on CuPy (`srs_gpu.py`); NeuralMTI optional stage, native and range-tiled (`neural_mti.py`) (v0.7.0) |
+| 2.6 | Dec 2026 | Tier 4: `isac_channel.py`, `tr38765.py`, `measurement_levels.py`, `sensing_service.py`, `sensing_security.py`; optional hooks `Target.link_power_factor`, `ArrayCfg.spacing_v_wl`, `replay_three_site(report_transform=)` (v0.12.0) |
 | 2.5 | Dec 2026 | Tier 3: `regression.py`, `camera.py`, `camera_fusion.py`, `micro_motion.py`, `classify_tracks.py`, `micro_doppler_raw.py`, `neural_mti_drone.py`; elevation in `srs_sensing`/`srs_gpu`, height mode and array layouts in `srs_multistatic`, `Tracker.update_only`, camera and classifier options in `dapp_core`, FH IQ rows in `e3_client` (v0.9.0 to v0.11.0) |
 | 2.4 | Dec 2026 | dApp core and E3AP client (`dapp_core.py`, `e3_client.py`); O-RAN 7.2x U-plane parser (`oran_fh.py`); fuse-then-detect (`fuse_detect.py`); vertical-speed check in `localize.velocity_from_rates`; per-link rate updates in `tracker.py` (v0.8.0) |
 
@@ -273,6 +274,11 @@ continuity. The 3 m SDK metric is stricter, and it is the one to quote when comp
 | `e3trace.py` | **New.** E3 replay trace reader/writer, SRS pilot, `network.json` and `targets.json` loaders |
 | `metrics.py` | **New.** SDK-aligned detection and track KPIs |
 | `srs_gpu.py` | **v0.7.0:** uplink SRS map (alignment, band, null, map, CFAR) on NumPy or CuPy, batched over UEs or CPIs |
+| `isac_channel.py` | **v0.12.0:** Rel-19 ISAC target channel, large scale: UMa-AV LOS probability, path loss and shadow fading per leg (TR 36.777 Annex B), RCS model 1; applied as a power factor on the free-space radar equation, only for targets that carry it |
+| `tr38765.py` | **v0.12.0:** TR 38.765 Annex A profile, drops on the centre site, three-sector monostatic run with a learned clutter map, sector merge, Hungarian association, scorecard with the TR 38.765 metric definitions |
+| `measurement_levels.py` | **v0.12.0:** Level C1 (delay 2^k Tc, Doppler as radial velocity in 1 km/h, angles 0.1 deg, power 0.5 dB) and Level D (TS 23.032 position and velocity) encode, decode and bit counts |
+| `sensing_service.py` | **v0.12.0:** TS 23.137 procedures over SenF-C and the NEF: request, selection by coverage / capability / load, Sensing Measurement ID, modify, release, fulfilment, exposure |
+| `sensing_security.py` | **v0.12.0:** HMAC-SHA256 bearer tokens (scope, area, expiry), AES-256-GCM sealed reports with counters, exclusion zones, result retention |
 | `regression.py` | **v0.9.0:** replay of recorded three-site reports through fusion and tracking (golden check G3); snapshot and diff of the frozen interfaces (G10) |
 | `camera.py`, `camera_fusion.py` | **v0.9.0:** dataset camera files, clock lookup, ground homography (DLT and RANSAC) with pixel-noise covariance, synthetic pinhole camera; Hungarian association, modes `off`, `label`, `fused` |
 | `micro_motion.py` | **v0.10.0:** moving parts per class (limbs, car body and wheels, robot wheels, rotor blades, propeller, wings) for synthetic captures |
