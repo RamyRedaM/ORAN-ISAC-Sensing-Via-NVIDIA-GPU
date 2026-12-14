@@ -64,7 +64,7 @@ What the numbers say:
 
 ## Sources
 
-* [3GPP TR 38.765, Study on ISAC for NR (Release 20), draft](https://www.3gpp.org/ftp/Meetings_3GPP_SYNC/RAN1/Inbox/drafts/9.5(FS_Sensing_NR_Ph2)/draft%20TR/R1-260xxxx%20draftTR_38.765%20v0.3.0.docx): metrics, objectives, measurement levels, Annex A
-* [RAN #108 summary of the Rel-19 ISAC channel study](https://www.3gpp.org/ftp/tsg_ran/WG1_Rl1/TSGR1_121/Inbox/drafts/9.7(FS_Sensing_NR)/RP-25xxxx%20SR%20on%20ISAC%20for%20RAN%20%23108.docx): small-UAV RCS components (-12.81 dBsm, 0 dB, 3.74 dB)
+* [3GPP TR 38.765, Study on Integrated Sensing And Communication (ISAC) for NR (Release 20)](https://www.3gpp.org/DynaReport/38765.htm): metrics, objectives, measurement levels, Annex A; this profile was implemented from draft V0.3.0 (Feb. 2026)
+* [3GPP TR 38.901 V19, clause 7.9, ISAC channel model](https://www.3gpp.org/DynaReport/38901.htm) and [R1-2508618, evaluation assumptions for ISAC](https://www.eurecom.edu/publication/8495/download/comsys-publi-8495.pdf): small-UAV RCS components (-12.81 dBsm, 0 dB, 3.74 dB)
 * [Survey of the Rel-19 ISAC channel model](https://arxiv.org/pdf/2512.03506): bistatic RCS term max(sigma_M - 3 sin(beta/2), forward scattering)
 * [Cellular-connected UAV coverage with 3GPP models](https://arxiv.org/pdf/2105.13717): TR 36.777 UMa-AV path loss

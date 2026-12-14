@@ -77,7 +77,7 @@ within 0.5 dB, and it reports the speed-up against the 64 ms real-time budget.
 
 ## 6. Expected performance (to be measured)
 
-CPU reference: 0.5 to 0.9 s per link per CPI. Real time needs under 64 ms per link per CPI; the design target
+CPU reference: about 0.7 to 0.8 s per link per CPI (0.74 to 0.82 s measured on a 2-core cloud CPU, Dec. 2026). Real time needs under 64 ms per link per CPI; the design target
 is under 20 ms per link on a DGX Spark or GH200. No GPU measurement exists yet: please share
 `gpu_check.py` and `benchmark.py` output from your platform.
 

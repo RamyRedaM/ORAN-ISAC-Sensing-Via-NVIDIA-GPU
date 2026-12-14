@@ -1,0 +1,72 @@
+{
+ "label": "v0.12.1",
+ "baseline": "v0.8.0",
+ "checks": [
+  {
+   "check": "G1",
+   "status": "PASS",
+   "detail": "87 passed",
+   "seconds": 136.4
+  },
+  {
+   "check": "G2",
+   "status": "PASS",
+   "detail": "51 PASS of 53; new checks C38, C39, C40, C41, C42, C43, C44, C45, C46, C47, C48, C49, C50, C51, C52, C53",
+   "seconds": 237.6
+  },
+  {
+   "check": "G3",
+   "status": "PASS",
+   "detail": "identical",
+   "seconds": 3.2
+  },
+  {
+   "check": "G4",
+   "status": "PASS",
+   "detail": "wide: false 0.000, min coverage 0.975; sweep: false 0.037, min coverage 0.975",
+   "seconds": 835.8
+  },
+  {
+   "check": "G5",
+   "status": "PASS",
+   "detail": "identical",
+   "seconds": 397.9
+  },
+  {
+   "check": "G6",
+   "status": "PASS",
+   "detail": "identical",
+   "seconds": 404.7
+  },
+  {
+   "check": "G7",
+   "status": "PASS",
+   "detail": "trace identical; 2400/2400 slots, gates {'no_dropped_slots': True, 'bit_exact': True, 'same_tracks_as_offline': True}",
+   "seconds": 34.0
+  },
+  {
+   "check": "G8",
+   "status": "PASS",
+   "detail": "bit exact True; 9b 0.52 Gbit/s, 12b 0.65 Gbit/s, 14b 0.73 Gbit/s, 16b 2.04 Gbit/s",
+   "seconds": 5.7
+  },
+  {
+   "check": "G9",
+   "status": "PASS",
+   "detail": "identical",
+   "seconds": 107.1
+  },
+  {
+   "check": "G10",
+   "status": "PASS",
+   "detail": "no field removed or renamed",
+   "seconds": 0.0
+  },
+  {
+   "check": "G11",
+   "status": "PASS",
+   "detail": "all modules and scripts import without the Tier 3 extras",
+   "seconds": 1.8
+  }
+ ]
+}

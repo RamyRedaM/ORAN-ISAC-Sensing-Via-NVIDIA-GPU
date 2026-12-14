@@ -4,6 +4,17 @@ Every function and method in `droneisac/` and `scripts/` (514), checked for thre
 something that checks its output, does static analysis find a fault in it, and do the system's results stay the same
 after the fixes below. `scripts/video/` (the explainer-video renderer) is outside the scope.
 
+
+## Re-run on v0.12.1 (14 December 2026)
+
+The package (`droneisac/`, now 421 functions with the Tier 4 modules) was traced while the test suite (87 tests),
+the 53 audit checks, the 12 end-to-end chains (with NVIDIA's E3 agent) and short runs of the TR 38.765 scorecard,
+the sweep-beam architecture demo, the link demo and the camera study ran. Result: **410 of 421 functions run and
+checked, 94 % of statements.** The 11 others: nine `E3Client` methods and the dApp worker thread run inside the E3
+replay subprocess of chain E4 and golden check G7 (both bit exact), and `range_azimuth_map` runs only when maps are
+kept for plots. The full regression (G1 to G11) passed 11 of 11. `pyflakes` found 15 unused imports (5 of them
+optional-package availability checks) and no other finding. No code was changed.
+
 ## How it was done
 
 1. **Inventory.** Every `def` in the 54 files, found from the source tree (not from documentation).

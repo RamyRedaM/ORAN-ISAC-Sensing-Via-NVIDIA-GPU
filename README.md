@@ -638,7 +638,7 @@ SenF-P    joint multistatic association + Gauss-Newton fusion -> 3D Kalman track
 
 The GPU path is complete in code and is exercised by `scripts/gpu_check.py`, but the published results were
 produced on a CPU because the development environment had no NVIDIA GPU.
-The CPU reference takes 0.5 to 0.9 s per link per CPI; the GPU target
+The CPU reference takes about 0.7 to 0.8 s per link per CPI (0.74 to 0.82 s measured on a 2-core cloud CPU, Dec. 2026); the GPU target
 is under 20 ms per link. Measured GPU timings will be added here after the first run on a DGX Spark or GH200.
 
 ### Range-Doppler timing against the NVIDIA SDK (v0.7.0)
@@ -861,8 +861,8 @@ The system is checked at five levels. Each level has its own command and answers
 |---|---|---|---|
 | Unit and integration tests | `python -m pytest -q` | Does each building block do what its documentation says? | 87 passed |
 | Audit checks | `python scripts/audit.py` | Does the physics and the system match ground truth? | 51 PASS, 2 WARN, 0 FAIL |
-| Regression golden checks | `python scripts/regression_check.py --full` | Did a new feature change any earlier result? | 11 PASS in v0.12.0 (all identical or within tolerance) |
-| Function-level audit | coverage over all of the above | Was every function actually run and checked? | 506 of 514 functions (v0.11.1) |
+| Regression golden checks | `python scripts/regression_check.py --full` | Did a new feature change any earlier result? | 11 PASS, 0 FAIL (all identical or within tolerance) |
+| Function-level audit | coverage over all of the above | Was every function actually run and checked? | 410 of 421 package functions traced, the other 11 run in a separate process; 94 % of statements |
 | End-to-end audit | `python scripts/e2e_audit.py --agent <e3agent>` | Does every complete chain work, from input data to the final output, on scenes it has never seen? | 8 PASS, 3 WARN, 0 FAIL, 1 SKIP (12 chains) |
 
 A test fails or passes on its own; an audit check reports PASS, WARN (works, but a target figure is not met yet) or
@@ -881,9 +881,9 @@ are not installed.
 | Association and tracking | `test_association.py`, `test_velocity_consistency.py` | Closely spaced drones give no ghost positions and use every link; the GNN tracker runs on fused data; one wrong path rate (a rotor line in the clutter notch) is rejected by the vertical check and by per-link gating |
 | Uplink SRS sensing and E3 traces | `test_e3trace.py`, `test_multiue.py`, `test_srs_gpu.py` | Trace structures match NVIDIA's replay format byte for byte; SRS pilots match the dataset's numerology; trace write and read round trip; clutter band-stop and spatial null; a synthetic SRS link detects a drone; SDK track scoring definitions; multi-UE traces and UE re-attach; CFAR extents; Scene B tracking and SDK exchange; the GPU-ready map equals the NumPy reference |
 | O-RAN deployment | `test_dapp.py`, `test_e3_client.py`, `test_oran_fh.py` | The dApp core tracks a replayed trace; the Triton model contract; E3 shared-memory offsets against a file laid out like the agent's; O-RAN 7.2x U-plane bit packing, batched parser equal to the reference, SRS extraction quality, tracking through the fronthaul path |
-| Camera fusion (Tier 3, feature 8) | `test_camera_fusion.py` | Ground homography exact without noise and consistent with pixel noise; camera clock lookup at gaps and ends; synthetic camera files; label mode never swaps identities or moves tracks; fused mode survives a long radio drop-out and the camera never creates tracks |
-| Target classes (feature 10) | `test_track_classes.py`, `test_dapp_classifier.py` | Class names; every micro-motion model moves; Doppler-column features; segment time units in seconds; the classifier answers `unknown` below 0.5 and is calibrated; in the dApp the classifier labels tracks and never moves, renames or drops one, and the confidence belongs to the reported class |
-| Drone NeuralMTI (feature 9) | `test_neural_mti.py`, `test_neural_mti_drone.py` | NeuralMTI maps and tiled filter (with the SDK); drone parts keep the rigid-body RCS; trajectories; generated scenes load with the SDK's own `WorldConfig`; checkpoint hash check and model card |
+| Camera fusion (Tier 3) | `test_camera_fusion.py` | Ground homography exact without noise and consistent with pixel noise; camera clock lookup at gaps and ends; synthetic camera files; label mode never swaps identities or moves tracks; fused mode survives a long radio drop-out and the camera never creates tracks |
+| Target classes (Tier 3) | `test_track_classes.py`, `test_dapp_classifier.py` | Class names; every micro-motion model moves; Doppler-column features; segment time units in seconds; the classifier answers `unknown` below 0.5 and is calibrated; in the dApp the classifier labels tracks and never moves, renames or drops one, and the confidence belongs to the reported class |
+| NeuralMTI and drone NeuralMTI | `test_neural_mti.py`, `test_neural_mti_drone.py` | NeuralMTI maps and tiled filter (with the SDK); drone parts keep the rigid-body RCS; trajectories; generated scenes load with the SDK's own `WorldConfig`; checkpoint hash check and model card |
 | Interfaces and packaging | `test_contracts.py`, `test_optional_deps.py`, `test_version.py` | No v0.8.0 field removed or renamed in traces, observations, Triton contract, NDJSON or tracker keys; everything imports without the Tier 3 extras; one version number in three places with a changelog entry |
 | Tier 4: 3GPP and ETSI alignment (v0.12.0) | `test_tier4.py` | UMa-AV LOS probability, path loss and shadow fading; RCS model 1 statistics; one shared draw for the two monostatic legs; drops follow the TR 38.765 profile; metrics follow the TR 38.765 definitions; Level C and D quantisation steps and round trip; Level C keeps tracking accuracy; tokens, sealed link, exclusion and retention; TS 23.137 request, refusals, modify, fulfilment and exposure |
 | Rotor ghost tracks (v0.11.2) | `test_same_path_floor.py` | The same-path floor is off by default; with a rotor drone it cuts ghost tracks by more than half and keeps every target |
@@ -910,7 +910,7 @@ next to each verdict (`--only C40` runs one, `--json` saves them). Full table wi
 
 `scripts/regression_check.py` reruns the v0.8.0 workloads on the current code and compares with the frozen results
 (`--fast` runs G1, G2, G3, G10 and G11 in about 15 minutes; `--full` runs all eleven, about an hour on a 2-core CPU).
-Records: [results/regression/v0.11.0.md](results/regression/v0.11.0.md), [results/regression/v0.12.0.md](results/regression/v0.12.0.md).
+Records: [v0.11.0](results/regression/v0.11.0.md), [v0.12.0](results/regression/v0.12.0.md), [v0.12.1](results/regression/v0.12.1.md).
 
 | Check | What it reruns | Pass rule |
 |---|---|---|
@@ -926,20 +926,29 @@ Records: [results/regression/v0.11.0.md](results/regression/v0.11.0.md), [result
 | G10 | Frozen interfaces | no field removed or renamed |
 | G11 | Imports without the Tier 3 extras | all import |
 
-### Function-level audit (v0.11.1)
+### Function-level audit
 
-Every one of the 514 functions in `droneisac/` and `scripts/` was traced while the tests, the audit, the full
+**Latest run (v0.12.1, 14 December 2026).** The package was traced while the tests, the 53 audit checks, the 12
+end-to-end chains and the scorecard, demo and camera scripts ran, and `pyflakes` scanned the package, scripts and
+tests. 410 of the 421 functions in `droneisac/` ran and were checked (94 % of statements). Of the other 11, ten (the
+E3 client and the dApp worker thread) run in the E3 replay subprocess that chain E4 and golden check G7 start, both
+passing bit exact, and one draws range-azimuth maps for plots only. `pyflakes` found no undefined name and no
+unused variable; it lists 15 unused imports, 5 of them deliberate checks for optional packages. Nothing was broken,
+so no code changed.
+
+**First full audit (v0.11.1).** Every one of the 514 functions in `droneisac/` and `scripts/` was traced while the tests, the audit, the full
 regression and every other script ran, and the code was scanned with `pyflakes`. 506 functions ran and were checked
 (350 of 351 in the package, 93 % of all statements inside functions). The other 8 need a GPU, the NVIDIA ISAC SDK,
 the measured dataset or a live fronthaul stream. Findings: one bug fixed (in the dApp the class confidence could
 belong to a different class than the reported one), about ten untested functions now tested and working as
 documented, six unused variables removed; no result changed. Details: [docs/FUNCTION_AUDIT.md](docs/FUNCTION_AUDIT.md).
 
-### End-to-end audit (v0.11.2)
+### End-to-end audit
 
 `scripts/e2e_audit.py` runs each complete chain of the system whole, from input data to the final output, the way it
 would run in service. The scenes are new (seed 23), never used by the golden checks, so this tests the system, not
-its memory of earlier runs. Twelve chains (E12 added in v0.12.0) are scored against ground truth. Record: [results/e2e/e2e_audit.md](results/e2e/e2e_audit.md),
+its memory of earlier runs. Twelve chains (E12 added in v0.12.0) are scored against ground truth; the latest run (v0.12.1) gave every measured
+value identical to the v0.12.0 record. Record: [results/e2e/e2e_audit.md](results/e2e/e2e_audit.md),
 numbers in `results/e2e/e2e_audit.json`.
 
 | Chain | What runs end to end | Result | Measured |
@@ -971,7 +980,7 @@ real target sharing a path with a stronger one. Recommended for drone scenes; th
 | Area | Status |
 |---|---|
 | **GPU execution** | **Not yet run on a GPU.** The development environment had no NVIDIA GPU or CUDA driver, so CuPy could not run and every result used the NumPy (CPU) fallback. The GPU code path is written but untested; `scripts/gpu_check.py` verifies it against the CPU on first run ([GPU_SETUP.md](docs/GPU_SETUP.md)) |
-| Processing speed | CPU: 0.6 to 0.9 s per link per 64 ms CPI. Real time needs about 10 to 15 times more speed; the GPU target is under 20 ms per link. Uplink SRS map: 22 to 51 ms on a 2-thread CPU, comparable with the NVIDIA SDK's own kernel on the same machine |
+| Processing speed | CPU: about 0.7 to 0.8 s per link per 64 ms CPI. Real time needs about 10 to 15 times more speed; the GPU target is under 20 ms per link. Uplink SRS map: 22 to 51 ms on a 2-thread CPU, comparable with the NVIDIA SDK's own kernel on the same machine |
 | NeuralMTI | Stage and range tiling verified with an untrained network only; the study with NVIDIA's trained weights is pending |
 | Data | Simulation only. Synthetic captures are written in the measured dataset's exact layout and accepted by the SDK's tools; the measured Scene B runs are the next step (`scripts/dataset_benchmark.py`), then own recordings |
 | Multi-UE uplink sensing | Ground targets at a height prior by default, like the SDK tracker; `height_mode="elevation"` (v0.10.0) solves drone height from the array's rows, under 3 m in simulation with the 0.145 m arrays (roadmap A5), not yet on measured data. The impairment that separates the two chains, a phase drift per receive chain, is a model assumption |
@@ -981,6 +990,7 @@ real target sharing a path with a stronger one. Recommended for drone scenes; th
 | Monostatic hardware | 95 dB access-to-sensing RU isolation is assumed, not measured |
 | Bistatic in TDD | Assumes the receiving site can listen while the network transmits; needs sensing slots or UE illuminators in practice |
 | Classifier | Downlink and uplink (v0.10.0) classifiers trained and tested on simulated data; the measured data has no drones, so the drone class needs flight data |
+| Rotor ghost tracks, uplink | A rotor drone's blade lines can be matched across UEs into ghost tracks (5.3 per frame in end-to-end chain E8); the optional same-path floor cuts them to 1.1 and is off by default |
 | Camera fusion and rotor micro-Doppler | Camera fusion tested on a synthetic camera in the dataset's layout, not yet on the dataset; rotor flag from per-symbol samples works in simulation, rotor rate does not yet |
 | Drone NeuralMTI | Tooling only; not trained or published (needs a GPU) |
 | Doppler ambiguity | Resolved from the range walk inside each CPI (up to at least 80 m/s radial); needs about 15 dB SNR |
@@ -997,7 +1007,7 @@ Full details per release, and the version matrix, in [CHANGELOG.md](CHANGELOG.md
 |---|---|---|
 | **v0.12.1** | Tier 4 sample outputs; SenF-C builds links only from the gNBs it selected (fix) | No result changed |
 | **v0.12.0** | Tier 4: TR 38.765 profile and scorecard, Rel-19 target channel, measurement levels C and D, TS 23.137 procedures, security and privacy, ETSI compliance matrix | 4 of 6 TR 38.765 objectives met |
-| **v0.11.2** | End-to-end audit of 11 chains; optional same-path floor | Rotor ghost tracks found in the uplink chain and cut 4 to 7 times |
+| **v0.11.2** | End-to-end audit of 11 chains; optional same-path floor | Rotor ghost tracks found in the uplink chain: 5.3 to 1.1 per frame with the floor on |
 | **v0.11.1** | Function-level audit of all 514 functions | One dApp classifier output bug fixed; results unchanged |
 | **v0.11.0** | Drone NeuralMTI tooling | Ready to train; weights not trained yet |
 | **v0.10.0** | Uplink target classes, drone height from elevation, rotor flag from per-symbol samples | 89.6 % drones recognised, 2.0 % false drone calls; height under 3 m |
@@ -1008,7 +1018,8 @@ Full details per release, and the version matrix, in [CHANGELOG.md](CHANGELOG.md
 | **v0.5.0** | Joint multistatic association; Stone Soup tracker benchmark | Three drones 17 m apart: false tracks 1.4 to 0 per frame |
 | **v0.4.0** | Doppler unfolding; full unambiguous range window | 55 m/s reported as 55.8 m/s (was 29.9); coverage 2.0 to 2.5 km |
 | **v0.3.0** | NVIDIA E3 trace reader and writer; uplink SRS bistatic sensing; SDK-aligned KPIs | False alarms 1.5 to 0 per CPI with per-chain alignment |
-| **v0.2.x** | Functional audit of every module | 5 fixes; 33 checks pass |
+| **v0.2.1** | Functional audit of every module and script | 5 bugs fixed; audit 17 pass, 5 fail before, 22 pass, 3 warn after |
+| **v0.1.0** | First release: monostatic and multistatic links, material-aware drone models, processing, fusion, tracking, classification, TS 23.137 roles | Simulator baseline |
 
 **Corrections in v0.6.0.** Testing the multi-UE chain against the NVIDIA SDK exposed three faults in the uplink SRS
 detector that had been in place since v0.3.0. They are fixed, and every SRS figure was re-run afterwards:
@@ -1031,7 +1042,7 @@ Eighteen months to an operator pilot ([ROADMAP.md](docs/ROADMAP.md)). Work packa
 | WP4 Drone flight campaign | Labelled multi-band dataset incl. plastic and foam drones | Drones, flight permits, test range |
 | WP5 Multi-band extension | n41, n77, FR3 cmWave and FR2 mmWave results | Band-specific RUs or channel sounders |
 | WP6 Operator pilot | End-to-end pilot with exposure to a C-UAS application | Sites, spectrum, operations |
-| WP7 Standards and ecosystem alignment | 3GPP Release 19 ISAC channel model, benchmarks against open ISAC baselines, O-RAN dApp packaging, NeuralMTI comparison | Joint research, GPU time, testbed access |
+| WP7 Standards and ecosystem alignment | Full 3GPP Release 19 ISAC channel model (clusters, rays and background; the large-scale part is done in v0.12.0), benchmarks against open ISAC baselines, NeuralMTI comparison | Joint research, GPU time, testbed access |
 
 Sponsors can shape priorities, get early access to results and datasets, and co-author publications.
 
@@ -1160,3 +1171,12 @@ official 3GPP, O-RAN, ITU-T, IEEE and ETSI pages; versions are those current whe
 
 60. NVIDIA, *Aerial ISAC SDK: over-the-air examples* (`examples/ota`: Scene B detection and tracker settings and published results per run), release 1.1.0, Apache-2.0. <https://github.com/NVIDIA/aerial-isac-sdk/tree/main/examples/ota>
 61. NVIDIA, *aerial-isac-neural-mti* model card (NeuralMTI learned clutter suppression, early access), Hugging Face. <https://huggingface.co/nvidia/aerial-isac-neural-mti>
+
+### 3GPP and ETSI documents behind Tier 4 (v0.12.0)
+
+62. 3GPP TR 38.765, *Study on Integrated Sensing And Communication (ISAC) for NR* (Release 20): UAV evaluation profile, metrics, objectives and measurement levels. Implemented from draft V0.3.0 (Feb. 2026). <https://www.3gpp.org/DynaReport/38765.htm>
+63. 3GPP TR 33.777, *Study on security and privacy aspects of integrated sensing and communication* (Release 20), V20.0.0, Sep. 2026. <https://www.3gpp.org/ftp/specs/PDF/2026-09/Rel-20/33_series/33777-k00.pdf>
+64. 3GPP TS 23.032, *Universal Geographical Area Description (GAD)*: position and velocity encodings used at measurement level D. <https://www.3gpp.org/DynaReport/23032.htm>
+65. 3GPP TR 36.777, *Enhanced LTE support for aerial vehicles*: UMa-AV LOS probability, path loss and shadow fading. <https://www.3gpp.org/DynaReport/36777.htm>
+66. ETSI GR ISC 002 V1.1.1, *Integrated Sensing And Communications (ISAC); Channel Modelling, Measurements and Evaluation Methodology*, Aug. 2025. <https://www.etsi.org/deliver/etsi_gr/ISC/001_099/002/01.01.01_60/gr_isc002v010101p.pdf>
+67. ETSI GR ISC 004 V1.1.1, *Integrated Sensing And Communications (ISAC); security, privacy, trustworthiness and sustainability*, Feb. 2026. <https://etsi.org/deliver/etsi_gr/ISC/001_099/004/01.01.01_60/gr_isc004v010101p.pdf>

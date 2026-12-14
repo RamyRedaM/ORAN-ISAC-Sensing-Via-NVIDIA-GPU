@@ -33,7 +33,7 @@ produced it:
 
 | System version | Three-site run: track coverage | Three-site run: false tracks per frame | Multi-UE uplink SRS (synthetic Scene B) |
 |---|---|---|---|
-| 0.9.0 to 0.11.0 | 97.5 % every target (unchanged, regression G4) | 0 | 100 % tracked, 0 false (unchanged, G6); drone height under 3 m with 0.145 m arrays in elevation mode |
+| 0.9.0 to 0.12.1 | 97.5 % every target (unchanged, regression G4) | 0 | 100 % tracked, 0 false (unchanged, G6); drone height under 3 m with 0.145 m arrays in elevation mode |
 | 0.8.0 | 97.5 % every target (PLA quad 0.44 m RMSE) | 0 | 100 % tracked, 0 false; same through NVIDIA's E3 agent (bit exact) |
 | 0.7.0 | 85 to 97.5 % (PLA quad 85 %, 11.5 m RMSE) | 0.59 | 100 % tracked, 0 false |
 | 0.6.0 | 85 to 97.5 % | 0.59 | 100 % tracked, 0 false (first release) |
@@ -41,6 +41,21 @@ produced it:
 | 0.4.0 | 90 to 97.5 % | 0.56 | n/a |
 
 ---
+
+## [Unreleased]
+
+### Checked
+- System audit on 14 December 2026, code unchanged: regression G1 to G11 11 PASS (record
+  `results/regression/v0.12.1.md`); audit 51 PASS, 2 WARN, 0 FAIL; end-to-end 8 PASS, 3 WARN, 0 FAIL, 1 SKIP with
+  every measured value identical to the v0.12.0 record; function-level trace 410 of 421 package functions, 94 % of
+  statements (`docs/FUNCTION_AUDIT.md`); `pyflakes` only unused imports.
+
+### Changed
+- README: release history corrected (v0.11.2 ghost-track figures, v0.2.1 audit result, v0.1.0 row added); test
+  labels follow the six features; test, regression, function-audit and end-to-end rows refreshed; CPU timing
+  re-measured (0.74 to 0.82 s per link per CPI); rotor ghost tracks added to the limitations; references 62 to 67
+  for the Tier 4 standards (TR 38.765, TR 33.777, TS 23.032, TR 36.777, ETSI GR ISC 002 and 004).
+- `docs/TR38765_PROFILE.md`: two placeholder draft links replaced by the 3GPP pages.
 
 ## [0.12.1] - 2026-12-13
 
