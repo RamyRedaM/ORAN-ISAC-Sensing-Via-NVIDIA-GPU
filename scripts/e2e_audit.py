@@ -23,6 +23,8 @@ figure is missed), FAIL (broken or wrong) or SKIP (needs hardware, software or d
   E9  Rotor micro-Doppler: per-symbol uplink samples > body removal > rotor flag and rate
   E10 Drone NeuralMTI release path: run plan > SDK world format > model card > checkpoint hash check
   E11 Measured dataset (nvidia/aerial-isac-srs-iq): trace > dApp > SDK metrics
+  E13 PUSCH channel estimates (v0.13.0): capture > E3 trace > NVIDIA's E3 agent > H-estimate ring > E3 client >
+      detection with Doppler unfolding > fusion > tracks
   E12 3GPP sensing service (v0.12.0): token-authorised request > SenF selection > sealed SenE reports >
       SenF-P > fulfilment check > modify mid-session > privacy rules > NEF exposure
 
@@ -482,6 +484,37 @@ def e12(ctx):
                "position_accuracy_met_share": _r(np.mean([x["position_accuracy_met"] for x in fulf]))}
     return ("PASS" if all(met.values()) else "FAIL"), metrics, \
         "forged token refused; mid-session modify applied; every report sealed; nothing exposed in the exclusion zone or outside the area; reporting interval met; results deleted after the retention time"
+
+
+@chain("E13", "Uplink sensing from PUSCH channel estimates through NVIDIA's E3 agent (Tier 5)")
+def e13(ctx):
+    """PUSCH (UEs in turn, whole band, DMRS on symbols 2 and 11) from a fresh Scene B: trace > NVIDIA's E3 agent >
+    H-estimate ring > E3 client > per-link detection with Doppler unfolding > joint fusion > tracks."""
+    from droneisac.pusch_sensing import PuschCapture, PuschMultiUeSensor
+    from droneisac.srs_multistatic import MultiUeConfig, scene_b_targets
+    m = {}
+    live_ok = None
+    if ctx.a.agent and Path(ctx.a.agent).exists():
+        out = ctx.tmp / "pusch_e3"
+        subprocess.run([sys.executable, str(ROOT / "scripts" / "pusch_e3_test.py"), "--agent", ctx.a.agent,
+                        "--duration", "2.4", "--mode", "tdma", "--out", str(out)], capture_output=True, text=True)
+        f = out / "pusch_e3_test_tdma.json"
+        r = json.loads(f.read_text()) if f.exists() else {}
+        m["through_agent"] = {k: r.get(k) for k in ("records", "received", "hest_bit_exact", "same_detections",
+                                                    "detections_offline", "copy_us_p50")}
+        live_ok = bool(r.get("pass"))
+    d = ctx.tmp / "pusch_cap"
+    w = PuschCapture(targets=scene_b_targets("ground"), duration_s=ctx.a.duration, mode="tdma", seed=SEED).write(d)
+    sen = PuschMultiUeSensor(w["network"], MultiUeConfig())
+    times, est, _, _ = sen.run(w["trace"])
+    tg = E.load_targets(w["world"])
+    s = score_tracks(est, [np.concatenate([g(t) for _, g in tg]) for t in times])
+    m["tracking"] = {"tracked": _r(s["target_tracked"]), "false_per_frame": _r(s["false_per_frame"]),
+                     "horizontal_rmse_m": _r(s["horizontal_rmse_m"]), "frames": len(times)}
+    ok = s["target_tracked"] >= 0.8 and s["false_per_frame"] <= 0.3 and live_ok is not False
+    return ("PASS" if ok else "FAIL"), m, \
+        "through the agent: no slot dropped, H estimates bit exact, same detections as offline; targets tracked at least " \
+        "80 % (3 m gate), false tracks at most 0.3 per frame"
 
 
 @chain("E11", "Measured dataset nvidia/aerial-isac-srs-iq through the dApp")

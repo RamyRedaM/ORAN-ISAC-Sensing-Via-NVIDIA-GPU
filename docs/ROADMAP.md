@@ -36,6 +36,12 @@ each has a measurable exit gate so results stay comparable with other groups.
 **Done in v0.4.0:** Doppler ambiguity resolution from the intra-CPI range walk (audit C13, C29) and processing of
 the full comb-2 unambiguous range, 2.5 km monostatic (audit C23).
 
+**Done in v0.13.0 (Tier 5, the part a CPU-only environment can do):** uplink sensing from PUSCH channel estimates
+through NVIDIA's E3 agent, bit exact, with DMRS-pair Doppler unfolding (5.3); E3 portability to OpenAirInterface's
+shared-memory layout and raw-grid stream on the dApp side (5.4, OAI's agent itself not yet run); camera fusion as a
+Holoscan application (5.5, run on a GPU host); `scripts/tier5_gpu_kit.py` runs 5.1, 5.2, 5.5 and 5.6 on a DGX Spark
+or GH200 and checks their gates. Open: everything that needs an NVIDIA GPU, Hugging Face or NVIDIA's 2027 RU tools.
+
 **Done in v0.12.0 (Tier 4, standards alignment):** TR 38.765 profile and scorecard (4 of 6 objectives met in
 simulation; missed detection 14 % and type-1 false alarm open); Rel-19 target channel (large scale) with RCS model 1;
 measurement levels C and D; TS 23.137 procedures; security and privacy; ETSI GR ISC 002 / 003 compliance matrix.

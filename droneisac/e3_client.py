@@ -33,6 +33,10 @@ import numpy as np
 GRID_SC = 3276
 SHM_NAME = "/e3_ran_buffers"
 SHM_HEADER = struct.Struct("<18I32I")          # SharedMemoryHeader: 18 fields + reserved[32] = 200 B
+# The cuBB v1.0 header (version 1): 9 fields + reserved[7] = 64 B, before the SRS regions were appended. OAI's
+# E3 agent (openair2/E3AP, L1-KPM service model) writes this one; NVIDIA's agent writes v1.1.0 (0x010100).
+SHM_HEADER_V1 = struct.Struct("<9I7I")
+SHM_VERSION_V1, SHM_VERSION_V1_1 = 1, 0x010100
 E3AP_VERSION = "1.0.0"
 RAN_FUNCTION_NVIDIA_KPM = 2
 
@@ -48,11 +52,42 @@ STREAM_BIT = {
     "srs_group_seq_hopping": 83,
 }
 SRS_STREAMS = tuple(k for k in STREAM_BIT if k not in ("iq_samples", "n_rx_ant"))
+# PUSCH path (Tier 5 item 5.3): channel estimates on the DMRS symbols, per-UE allocation and H slice
+PUSCH_BIT = {
+    "h_estimates": 2, "sfn": 4, "slot": 5, "cell_id": 6, "n_bs_ants": 10, "n_layers": 11, "n_subcarriers": 12,
+    "n_dmrs_estimates": 13, "dmrs_symb_pos": 14, "rb_start": 24, "rb_size": 25, "rnti": 32, "n_ue": 33,
+    "h_offset": 36, "h_size": 37, "timing_advance": 39, "cfo_hz": 42, "timestamp_tai": 77, "n_prb_ul_bwp": 79,
+}
+PUSCH_STREAMS = tuple(PUSCH_BIT)
+STREAM_BIT.update({k: v for k, v in PUSCH_BIT.items() if k not in STREAM_BIT})
 FH_STREAMS = ("iq_samples", "n_rx_ant", "cell_id", "timestamp_tai", "sfn", "slot", "n_cells")
 
 
 def telemetry_ids(names=SRS_STREAMS) -> list[int]:
     return sorted(STREAM_BIT[n] + 1 for n in names)
+
+
+@dataclass
+class PuschSlot:
+    """One cell-slot of the PUSCH path: the H-estimate row (complex64, every scheduled UE's slice
+    concatenated, as the trace's ``hest`` blob) and the per-UE allocation metadata."""
+
+    tai_ns: int
+    sfn: int
+    slot: int
+    cell: dict
+    ues: list
+    hest: np.ndarray = field(repr=False)
+
+    def ue_hest(self, rnti: int) -> np.ndarray | None:
+        """``[n_dmrs, n_subcarrier, n_bs_ants]`` of one UE (layer 0), or None when it was not scheduled."""
+        n_ant = int(self.cell.get("n_bs_ants", 4))
+        for u in self.ues:
+            if u.get("rnti") == rnti:
+                o, n = int(u["h_offset"]), int(u["h_size"])
+                nl = max(int(u.get("n_layers", 1)), 1)
+                return self.hest[o:o + n].reshape(int(u["n_dmrs_estimates"]), int(u["n_subcarriers"]), n_ant, nl)[..., 0]
+        return None
 
 
 @dataclass
@@ -99,11 +134,16 @@ class SharedMemoryView:
             time.sleep(0.05)
         self._fd = os.open(path, os.O_RDONLY)
         self.mm = mmap.mmap(self._fd, 0, prot=mmap.PROT_READ)
-        h = SHM_HEADER.unpack_from(self.mm, 0)
-        (self.version, fh, pusch, hest, *_rest) = h[:4]
+        self.version = struct.unpack_from("<I", self.mm, 0)[0]
+        hs = SHM_HEADER_V1 if self.version == SHM_VERSION_V1 else SHM_HEADER
+        self.header_size = hs.size
+        h = hs.unpack_from(self.mm, 0) + (0,) * 9
+        (_v, fh, pusch, hest, *_rest) = h[:4]
         self.fh_buffer_size, self.num_fh_samples = fh, h[4]
+        self.hest_buffer_size, self.max_hest_samples_per_row = hest, h[8]
+        self.hest_base = self.header_size + 2 * (fh + pusch)
         self.srs_iq_buffer_size = h[9]
-        self.srs_iq_base = SHM_HEADER.size + 2 * (fh + pusch + hest)
+        self.srs_iq_base = self.header_size + 2 * (fh + pusch + hest)    # absent in a v1 (OAI) region
 
     def srs_iq_row(self, half: int, byte_offset: int, n_bytes: int) -> np.ndarray:
         a = self.srs_iq_base + half * self.srs_iq_buffer_size + byte_offset
@@ -111,12 +151,19 @@ class SharedMemoryView:
             raise ValueError("SRS IQ row outside the shared memory")
         return np.frombuffer(self.mm, np.int16, n_bytes // 2, a).copy()
 
+    def hest_row(self, half: int, byte_offset: int, n_samples: int) -> np.ndarray:
+        """``n_samples`` complex64 PUSCH channel-estimate samples of one slot row (Tier 5 item 5.3)."""
+        a = self.hest_base + half * self.hest_buffer_size + byte_offset
+        if n_samples > self.max_hest_samples_per_row or a + 8 * n_samples > len(self.mm):
+            raise ValueError("H-estimate row outside the shared memory")
+        return np.frombuffer(self.mm, np.complex64, n_samples, a).copy()
+
     def fh_iq_row(self, half: int, write_index: int) -> np.ndarray:
         """One fronthaul IQ row (int16, ``num_fh_samples`` values) of the PUSCH path: the raw per-symbol
         uplink grid that Tier 3 feature 11b reads micro-Doppler from. Its tensor layout is NVIDIA's
         (``data_representation.md``)."""
         n = self.num_fh_samples * 2
-        a = SHM_HEADER.size + half * self.fh_buffer_size + write_index * n
+        a = self.header_size + half * self.fh_buffer_size + write_index * n
         if a + n > len(self.mm):
             raise ValueError("FH IQ row outside the shared memory")
         return np.frombuffer(self.mm, np.int16, self.num_fh_samples, a).copy()
@@ -209,6 +256,30 @@ class E3Client:
                               cell, cell.get("ues", []), iq)
                 n += 1
 
+    def pusch_slots(self, idle_timeout_s: float = 3.0, max_slots: int | None = None) -> Iterator[PuschSlot]:
+        """Yield every PUSCH cell-slot carrying ``h_estimates`` (subscribe with ``names=PUSCH_STREAMS``);
+        the row is copied out of the H-estimate ring as soon as its indication arrives."""
+        n = 0
+        while max_slots is None or n < max_slots:
+            if not self.sub.poll(int(idle_timeout_s * 1000)):
+                return
+            m = json.loads(self.sub.recv())
+            if m.get("type") != "indicationMessage" or m.get("subscriptionId") != self.subscription_id:
+                continue
+            pd = m.get("protocolData", {})
+            for cell in pd.get("cells", []):
+                ref = cell.get("h_estimates")
+                ues = cell.get("ues", [])
+                if ref is None or not ues:
+                    continue
+                n_samp = max(int(u["h_offset"]) + int(u["h_size"]) for u in ues)
+                t_copy = time.perf_counter()
+                h = self.shm.hest_row(int(ref["hest_buffer_index"]), int(ref["hest_row_byte_offset"]), n_samp)
+                self.copy_us.append((time.perf_counter() - t_copy) * 1e6)
+                yield PuschSlot(int(pd.get("timestamp_tai", 0)), int(pd.get("sfn", 0)), int(pd.get("slot", 0)),
+                                cell, ues, h)
+                n += 1
+
     def fh_slots(self, idle_timeout_s: float = 3.0, max_slots: int | None = None):
         """Yield ``(tai_ns, cell, iq_int16)`` for every PUSCH-path indication carrying ``iq_samples``
         (subscribe with ``names=FH_STREAMS``)."""
@@ -220,11 +291,14 @@ class E3Client:
             if m.get("type") != "indicationMessage" or m.get("subscriptionId") != self.subscription_id:
                 continue
             pd = m.get("protocolData", {})
-            for cell in pd.get("cells", []):
+            # NVIDIA: one entry per cell under "cells"; OAI's L1-KPM SM: one flat object for its one cell
+            cells = pd.get("cells") if "cells" in pd else [pd]
+            tai = int(pd.get("timestamp_tai", pd.get("timestamp", 0)))
+            for cell in cells:
                 ref = cell.get("iq_samples")
                 if ref is None:
                     continue
-                yield int(pd.get("timestamp_tai", 0)), cell, self.shm.fh_iq_row(ref["fh_buffer_index"], ref["fh_write_index"])
+                yield tai, cell, self.shm.fh_iq_row(ref["fh_buffer_index"], ref["fh_write_index"])
                 n += 1
 
     def release(self):
@@ -240,3 +314,19 @@ class E3Client:
                 getattr(self, s).close(0)
         if self.shm is not None:
             self.shm.close()
+
+
+# --------------------------------------------------------------------------- fronthaul grid to SRS row
+FH_ANTS, FH_SYMBOLS = 4, 14
+
+
+def srs_row_from_fh(fh_row: np.ndarray, start_sym: int, n_sym: int, n_ant: int = FH_ANTS) -> np.ndarray:
+    """The SRS symbols of a raw post-FFT uplink grid, as the SRS IQ row a dApp gets from NVIDIA's agent.
+
+    ``fh_row``: one fronthaul row (int16 view of FP16 I/Q, ``[ant=4][sym=14][sc=3276][I,Q]``, the layout NVIDIA's
+    agent and OAI's L1-KPM service model share). Returns the int16 view of ``[n_ant][n_sym][3276]`` FP16 I/Q for
+    symbols ``start_sym .. start_sym + n_sym - 1``, which :meth:`droneisac.dapp_core.SrsDappCore.ingest` takes
+    with the UE table of the cell's SRS configuration. A RAN that streams only the grid (OAI) thus feeds the
+    same uplink chain as one that streams SRS rows (Aerial)."""
+    g = np.asarray(fh_row, np.int16).reshape(FH_ANTS, FH_SYMBOLS, GRID_SC, 2)
+    return np.ascontiguousarray(g[:n_ant, start_sym:start_sym + n_sym]).reshape(-1)

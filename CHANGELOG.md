@@ -12,7 +12,8 @@ release commit; "Audit" is the result of `scripts/audit.py` recorded in [docs/AU
 
 | System version | Date | Commit | HLD issue | LLD issue | Audit | Tests | NVIDIA components tested against |
 |---|---|---|---|---|---|---|---|
-| **0.12.1** | 2026-12-13 | tag `v0.12.1` | 2.5 | 2.6 | 51 PASS, 2 WARN, 0 FAIL (C40, C49) | 87 | as 0.12.0; sample outputs of the Tier 4 features |
+| **0.13.0** | 2026-12-14 | tag `v0.13.0` | 2.6 | 2.7 | 56 PASS, 2 WARN, 0 FAIL (C40, C49) | 100 | NVIDIA E3 agent standalone (PUSCH H-estimate ring, bit exact), E3 trace v1.2.0 PUSCH records; OAI L1-KPM shared-memory layout (header v1); Holoscan 5.1 run kit (not run: no GPU) |
+| 0.12.1 | 2026-12-13 | tag `v0.12.1` | 2.5 | 2.6 | 51 PASS, 2 WARN, 0 FAIL (C40, C49) | 87 | as 0.12.0; sample outputs of the Tier 4 features |
 | 0.12.0 | 2026-12-13 | tag `v0.12.0` | 2.5 | 2.6 | 51 PASS, 2 WARN, 0 FAIL (C40, C49) | 87 | as 0.11.2; TR 38.765 profile, TR 38.901 Rel-19 RCS model 1, TS 23.137 procedures |
 | 0.11.2 | 2026-12-13 | tag `v0.11.2` | 2.4 | 2.5 | 46 PASS, 1 WARN, 0 FAIL (C40) | 72 | as 0.11.1; end-to-end audit 7 PASS, 3 WARN, 0 FAIL, 1 SKIP |
 | 0.11.1 | 2026-12-10 | tag `v0.11.1` | 2.4 | 2.5 | 46 PASS, 1 WARN, 0 FAIL (C40) | 70 | as 0.11.0 |
@@ -42,20 +43,51 @@ produced it:
 
 ---
 
-## [Unreleased]
+## [0.13.0] - 2026-12-14
 
-### Checked
-- System audit on 14 December 2026, code unchanged: regression G1 to G11 11 PASS (record
-  `results/regression/v0.12.1.md`); audit 51 PASS, 2 WARN, 0 FAIL; end-to-end 8 PASS, 3 WARN, 0 FAIL, 1 SKIP with
-  every measured value identical to the v0.12.0 record; function-level trace 410 of 421 package functions, 94 % of
-  statements (`docs/FUNCTION_AUDIT.md`); `pyflakes` only unused imports.
+Tier 5, NVIDIA Aerial Sense and the first GPU run: the items this build environment can run (no NVIDIA GPU; Hugging
+Face, NVIDIA's download server and the OpenAirInterface GitLab not reachable), and a one-command run kit for the rest.
 
-### Changed
-- README: release history corrected (v0.11.2 ghost-track figures, v0.2.1 audit result, v0.1.0 row added); test
-  labels follow the six features; test, regression, function-audit and end-to-end rows refreshed; CPU timing
-  re-measured (0.74 to 0.82 s per link per CPI); rotor ghost tracks added to the limitations; references 62 to 67
-  for the Tier 4 standards (TR 38.765, TR 33.777, TS 23.032, TR 36.777, ETSI GR ISC 002 and 004).
-- `docs/TR38765_PROFILE.md`: two placeholder draft links replaced by the 3GPP pages.
+### Added
+- **5.3 Sensing from PUSCH channel estimates** (`droneisac/pusch_sensing.py`, Aerial Sense level 2). PUSCH records
+  in NVIDIA's E3 replay trace format (`PuschSlotHeader` 34 B, `PuschUeMetrics` 73 B, `hest` blob
+  `[n_dmrs, n_subcarrier, n_bs_ants, n_layers]`, `h_offset`/`h_size` in samples); synthetic Scene B PUSCH captures
+  (`fdma`: band shared every uplink slot, `tdma`: UEs in turn with the whole band; DMRS on symbols 2 and 11, LS on
+  the DMRS subcarriers); a detector that runs the SRS clutter chain on each DMRS position and uses the phase
+  between the two snapshots (0.32 ms apart) to unfold the Doppler beyond the +-200 Hz of a 400 Hz sequence;
+  `PuschMultiUeSensor` (same fusion and tracker as SRS). `E3Client.pusch_slots` reads the H-estimate ring of the
+  agent's shared memory from each indication's `h_estimates` reference (`PUSCH_STREAMS`).
+  - `scripts/pusch_e3_test.py`: through NVIDIA's unmodified E3 agent, 960 of 960 slots, every H estimate bit exact,
+    the same detections as offline (both scheduling modes).
+  - `scripts/pusch_study.py`: against SRS on Scene B and a fast-car scene (`results/pusch/`).
+- **5.4 E3 portability, client side** (`droneisac/e3_client.py`): the cuBB v1.0 shared-memory header (version 1,
+  64 B) that OpenAirInterface's E3 agent writes, besides NVIDIA's v1.1.0 (200 B); OAI's flat L1-KPM indication;
+  `srs_row_from_fh` cuts the SRS symbols out of a raw post-FFT grid so the unchanged dApp core runs on a RAN that
+  streams only the grid. OAI's own agent was not run: building it needs `libe3` and a newer `asn1c`.
+- **5.5 Camera fusion on Holoscan** (`droneisac/holoscan_fusion.py`): slot source, sensing with late camera fusion,
+  frame sink as Holoscan operators; the same stages run without Holoscan (`run_local`) and give track frames
+  identical to the v0.9.0 camera fusion. Holoscan itself needs the NVIDIA driver to import, so it was not run here.
+- **Run kit** `scripts/tier5_gpu_kit.py` for a GPU host: 5.1 (GPU equal to CPU, 20 ms per link per CPI, timing
+  next to NVIDIA's published figures), 5.2 (drone NeuralMTI trace, train, study, card, optional upload),
+  5.5 (Holoscan run, identical frames, latency) and 5.6 (measured dataset, chain E11), each checked against its
+  gate; a missing prerequisite is reported as NOT RUN with its reason.
+- Audit checks C54 to C58, end-to-end chain E13, `tests/test_tier5.py` (13 tests).
+
+### Verified
+- Regression G1 to G11: 11 PASS (`results/regression/v0.13.0.md`); audit 56 PASS, 2 WARN (C40, C49), 0 FAIL; end-to-end
+  9 PASS, 3 WARN, 0 FAIL, 1 SKIP, chains E1 to E12 identical to the v0.12.0 record; 100 tests.
+
+### Not done (needs what this environment lacks)
+- 5.1 first GPU run, 5.2 drone NeuralMTI training, 5.5 the Holoscan run, 5.6 the measured dataset: the run kit does
+  them on a GPU host. 5.4 against OAI's running agent: needs `libe3` and `asn1c` built. 5.7: NVIDIA's RU tools are
+  planned for 2027.
+
+### Checked on 0.12.1, before this release (14 December 2026)
+- Regression G1 to G11 11 PASS (`results/regression/v0.12.1.md`); audit 51 PASS, 2 WARN, 0 FAIL; end-to-end 8 PASS,
+  3 WARN, 0 FAIL, 1 SKIP, every measured value identical to the v0.12.0 record; function-level trace 410 of 421
+  package functions, 94 % of statements; `pyflakes` only unused imports.
+- README corrected (release history, test labels, refreshed counts, CPU timing re-measured, rotor ghost
+  limitation, references 62 to 67); `docs/TR38765_PROFILE.md` placeholder draft links replaced.
 
 ## [0.12.1] - 2026-12-13
 

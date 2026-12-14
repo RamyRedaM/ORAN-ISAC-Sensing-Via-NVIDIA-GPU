@@ -35,6 +35,7 @@ when no GPU is present).
    4. [Deploying on O-RAN: dApp, E3 and fronthaul into the GPU](#4-deploying-on-o-ran-dapp-e3-and-fronthaul-into-the-gpu)
    5. [Camera fusion, target classes, drone height, rotor micro-Doppler](#5-camera-fusion-target-classes-drone-height-rotor-micro-doppler)
    6. [Alignment with 3GPP and ETSI](#6-alignment-with-3gpp-and-etsi) · [Sample outputs](#sample-outputs)
+   7. [NVIDIA Aerial Sense: PUSCH sensing, E3 portability, Holoscan, GPU run kit](#7-nvidia-aerial-sense-pusch-sensing-e3-portability-holoscan-gpu-run-kit)
 3. [System architecture](#system-architecture)
 4. [Running on NVIDIA GPUs](#running-on-nvidia-gpus)
 5. [Getting started](#getting-started): [Quick start](#quick-start) · [Software per network element](#software-per-network-element) · [Hardware and standards](#hardware-and-standards) · [Band roadmap](#band-roadmap) · [Repository layout](#repository-layout)
@@ -48,23 +49,25 @@ when no GPU is present).
 
 ## At a glance
 
-**Current version: 0.12.1** (`droneisac.__version__`). Each release is a git tag; [CHANGELOG.md](CHANGELOG.md) lists
+**Current version: 0.13.0** (`droneisac.__version__`). Each release is a git tag; [CHANGELOG.md](CHANGELOG.md) lists
 the changes and a version matrix (HLD and LLD issue, audit result, test count, NVIDIA components tested against).
 
 What the system does:
 
 * **Senses with the network that is already there.** Downlink monostatic (a receive-only sensing RU beside the access
-  RU), bistatic and multistatic (neighbouring sites), and uplink SRS sensing with phones as illuminators.
+  RU), bistatic and multistatic (neighbouring sites), and uplink sensing with phones as illuminators, from their SRS
+  or from the PUSCH channel estimates the gNB already makes to decode their data.
 * **Sees non-cooperative and plastic drones.** No UE on the drone; plastic, PLA and foam airframes are seen through
   their metal motors, battery and electronics.
 * **Detects, locates, tracks and classifies.** Range-Doppler-beam processing, CFAR with rotor and hover detectors,
   joint multistatic association, 3-D Kalman tracking, micro-Doppler classes.
-* **Plugs into O-RAN and NVIDIA Aerial.** E3 dApp tested against NVIDIA's own E3 agent, O-RAN 7.2x fronthaul parser,
-  NVIDIA E3 trace format and ISAC SDK observations, optional NeuralMTI.
+* **Plugs into O-RAN and NVIDIA Aerial.** E3 dApp tested against NVIDIA's own E3 agent (SRS rows and PUSCH channel
+  estimates, bit exact), O-RAN 7.2x fronthaul parser, NVIDIA E3 trace format and ISAC SDK observations, optional
+  NeuralMTI, camera fusion as a Holoscan application; the dApp side also reads OpenAirInterface's E3 layout.
 * **Speaks 3GPP.** TS 23.137 roles and procedures, TR 38.765 evaluation profile and metrics, Rel-19 target channel,
   measurement levels C and D, TR 33.777 security, ETSI GR ISC compliance matrix.
-* **Is checked at five levels.** 87 tests, 53 audit checks, 11 regression golden checks, a function-level audit
-  and 12 end-to-end chains.
+* **Is checked at five levels.** 100 tests, 58 audit checks, 11 regression golden checks, a function-level audit
+  and 13 end-to-end chains.
 
 Headline results (simulation, CPU):
 
@@ -83,13 +86,16 @@ Headline results (simulation, CPU):
 | TR 38.765 drone-sensing profile, 300 UAVs in 20 drops, single CPI (audit C49) | **4 of 6 objectives met**: position error p90 0.27 m horizontal, 0.18 m vertical; radial velocity 0.38 m/s; type-2 false alarm 1.1 %. Not met: missed detection 14 %, type-1 false alarm 20 % (objectives 5 %) |
 | Report size per CPI on the TR 38.765 profile: Level A (raw IQ, one sector) vs Level C (9 paths, one sector) vs Level D (13 objects, whole site) | **26.8 MB vs 72 bytes vs 190 bytes**; tracking accuracy with Level C reports within 2.6 % of full precision (audit C50) |
 | Sensing service with security, end-to-end chain E12 | forged token refused, every report sealed, **no track inside an exclusion zone ever exposed** |
-| Functional audit (`scripts/audit.py`, 53 checks) | **51 pass, 2 warnings (C40, C49), 0 failures** ([AUDIT.md](docs/AUDIT.md)) |
+| Uplink sensing from PUSCH channel estimates through NVIDIA's E3 agent (audit C56, chain E13) | **960 of 960 slots bit exact**, same detections as offline; Scene B with UEs in turn on the whole band: **tracked 1.00, 0 false tracks, 0.25 m**, as good as SRS every uplink slot |
+| Functional audit (`scripts/audit.py`, 58 checks) | **56 pass, 2 warnings (C40, C49), 0 failures** ([AUDIT.md](docs/AUDIT.md)) |
 
 **Open items.** Not yet run on an NVIDIA GPU or on the measured `aerial-isac-srs-iq` dataset (neither was reachable
 from the build environment); NeuralMTI results wait for the trained weights; the dApp has run against NVIDIA's E3
 agent in replay, not on a live cuBB L1. Simulation gaps: rotor ghost tracks in the uplink chain (reduced by the
 same-path floor), rotor-rate estimation, uplink class gates (C40), and on the TR 38.765 profile missed detection
-(14 %) and single-CPI type-1 false alarm. Full list: [Validation status](#validation-status-and-limitations) and
+(14 %) and single-CPI type-1 false alarm. Tier 5 items that need an NVIDIA GPU, Hugging Face or the Holoscan
+SDK (first GPU run, drone NeuralMTI training, the Holoscan run, the measured dataset) are packaged in one run kit;
+OpenAirInterface's own E3 agent has not been run yet. Full list: [Validation status](#validation-status-and-limitations) and
 [AUDIT.md](docs/AUDIT.md).
 
 ## See it in action
@@ -533,6 +539,97 @@ The same report after opening (first detection shown):
                  "path_rate": 49.174..., "snr_db": 55.02..., "n_lines": 9, ...}], "sync": null, "beam": null}
 ```
 
+### 7. NVIDIA Aerial Sense: PUSCH sensing, E3 portability, Holoscan, GPU run kit
+
+**What it does.** Tier 5 (v0.13.0) lines the system up with NVIDIA Aerial Sense's four sensing levels and prepares
+the first run on NVIDIA hardware. Three items are built and tested here; the items that need an NVIDIA GPU, Hugging
+Face or the Holoscan SDK, which this build environment does not have, run on a GPU host with one command.
+
+| Item | What was done | Status |
+|---|---|---|
+| 5.1 First GPU run and timing | Run kit: GPU against CPU, time per link per CPI (gate 20 ms), range-Doppler timing next to NVIDIA's published 2.4 ms (DGX Spark) and 1.6 ms (GH200) | **needs a GPU**: `tier5_gpu_kit.py --steps gpu` |
+| 5.2 Drone NeuralMTI | Run kit: trace (Sionna RT), train from NVIDIA's v0.1.0 weights, study on held-out drone scenes, model card with SHA-256, upload only on request | **needs a GPU and Hugging Face** |
+| 5.3 Sensing from PUSCH channel estimates | `pusch_sensing.py`; through NVIDIA's E3 agent, bit exact | **done** (C54 to C56, E13) |
+| 5.4 dApp on other E3 implementations | Client side for OpenAirInterface's E3 agent: its shared-memory header and raw-grid stream | **dApp side done** (C57); OAI's agent itself not yet run |
+| 5.5 Camera fusion on Holoscan | `holoscan_fusion.py`: the v0.9.0 fusion as Holoscan operators | **stages verified** (C58); Holoscan run needs a GPU |
+| 5.6 Measured dataset (chain E11) | Run kit: every labelled Scene B run next to NVIDIA's results, and chain E11 | **needs Hugging Face** |
+| 5.7 RU-level raw IQ for rotors | | waits for NVIDIA's RU tools (planned for 2027) |
+
+**Sensing from PUSCH channel estimates** ([`pusch_sensing.py`](droneisac/pusch_sensing.py), Aerial Sense level 2).
+To decode a UE's data the gNB estimates its uplink channel on the PUSCH DMRS symbols. Those estimates carry the
+same echoes as an SRS sounding, so the SRS chain runs on them, with two additions:
+
+* **Two snapshots per slot.** With DMRS on symbols 2 and 11, each uplink slot gives two channel estimates 0.32 ms
+  apart. Each DMRS position forms its own sequence through the clutter chain, and the two maps are summed before
+  CFAR. The phase between the two snapshots at a peak measures the Doppler unambiguously to about ±1.5 kHz. That
+  picks the right alias of a Doppler folded by the 400 Hz slot rate (±16.5 m/s at 3.6 GHz).
+* **Scheduling.** A UE is sensed on the PRBs and in the slots it is given. `fdma` shares the band between the UEs
+  in every uplink slot; `tdma` gives each UE the whole band in turn.
+
+On the wire the estimates travel exactly as NVIDIA's E3 agent carries them: PUSCH records of the E3 replay trace,
+replayed into the agent's H-estimate ring in shared memory and read from each indication's `h_estimates` reference
+([`e3_client.py`](droneisac/e3_client.py), `pusch_slots`). Through NVIDIA's unmodified agent
+(`scripts/pusch_e3_test.py`):
+
+| Scheduling | Slots received | H estimates bit exact | Detections live vs offline | Row copy, median |
+|---|---|---|---|---|
+| FDMA, 4 UEs x 68 PRB | 960 of 960 | 960 of 960 | identical (88) | under 1 ms |
+| TDMA, whole band in turn | 960 of 960 | 960 of 960 | identical (98) | 0.14 ms |
+
+**Result against SRS** (`scripts/pusch_study.py`, synthetic Scene B, four UEs, 2x2 panel, two seeds of 4.8 s):
+
+| Scene | Illuminator | Snapshots per UE | Bandwidth | Tracked | False tracks per frame | RMSE | Rates within 1 m/s |
+|---|---|---|---|---|---|---|---|
+| Ground (Scene B) | SRS every uplink slot (dataset setting) | 400 /s | 98 MHz | 1.00 | 0.00 | 0.30 m | 90 % |
+| | SRS every fourth uplink slot | 100 /s | 98 MHz | 0.93 | 0.14 | 0.80 m | 61 % |
+| | PUSCH FDMA | 800 /s | 24.5 MHz | 0.80 | 0.40 | 1.40 m | 82 % |
+| | **PUSCH TDMA** | 200 /s | 98 MHz | **1.00** | **0.00** | **0.25 m** | **98 %** |
+| Fast car, 15 m/s | SRS every uplink slot | 400 /s | 98 MHz | 0.86 | 1.24 | 0.95 m | 56 % |
+| | PUSCH FDMA, unfolded / folded | 800 /s | 24.5 MHz | 0.29 / 0.29 | 0.33 / 0.33 | 1.27 m | **88 % / 53 %** |
+| | PUSCH TDMA | 200 /s | 98 MHz | 0.53 | 0.48 | 0.42 m | 78 % |
+
+<p align="center"><img src="results/pusch/pusch_study.png" alt="Uplink sensing from SRS and from PUSCH channel estimates" width="100%"/></p>
+
+With the whole band in turn, PUSCH tracks Scene B as well as SRS from every UE in every slot, with one
+illumination fewer to schedule. Sharing the band four ways gives 6 m range cells and tracks less well. The DMRS
+pair corrects most folded rates (53 % to 88 % right). It does not improve the fast car's tracking: in a 0.32 s
+CPI the car moves 4.8 m, which smears its echo over several range cells for every illuminator. Range-walk
+compensation is a Tier 6 item. The gate "tracking at least as good as SRS at a higher update rate" is therefore
+met on Scene B (TDMA) but not at a higher snapshot rate, and NVIDIA's indoor PUSCH dataset has not been scored
+(Hugging Face not reachable).
+
+**dApp on other E3 implementations** (5.4). OpenAirInterface ships an E3 agent (`openair2/E3AP`, on top of the
+WINES Lab `libe3` library) whose L1-KPM service model is meant to be wire compatible with NVIDIA's. Reading its
+source showed three differences a dApp has to handle, now handled in [`e3_client.py`](droneisac/e3_client.py):
+
+| | NVIDIA E3 agent | OpenAirInterface E3 agent | This client |
+|---|---|---|---|
+| Shared-memory header | v1.1.0, 200 B, SRS regions appended | cuBB v1.0 (version 1), 64 B | layout chosen by the version field |
+| Indication | `protocolData.cells[]`, SRS rows by reference | one flat object, raw grid by reference | both |
+| Uplink data | SRS IQ rows, PUSCH H estimates | post-FFT grid `[ant][sym][prb][sc]` FP16 at 1/2048 | `srs_row_from_fh` cuts the SRS symbols out of the grid |
+
+Fed with a grid built the way OAI's producer builds it (int16 samples, FP16 at 1/2048, same layout), the unchanged
+dApp core gives track frames identical to the SRS-row path (audit C57). The run against OAI's agent itself is
+open: it needs `libe3` and a recent `asn1c` built, which was not possible here.
+
+**Camera fusion on Holoscan** (5.5, [`holoscan_fusion.py`](droneisac/holoscan_fusion.py), Aerial Sense level 3).
+The uplink dApp with the v0.9.0 late camera fusion becomes three Holoscan operators: slot source, sensing with
+fusion, frame sink. Each operator's work is a plain class, so the same stages run without Holoscan in the
+scheduler's order and give track frames identical to the v0.9.0 fusion (audit C58). The Holoscan SDK needs the
+NVIDIA driver even to import. On this CPU a track frame takes about 0.45 to 0.6 s against a 0.32 s hop, so the
+latency gate needs the GPU.
+
+**GPU run kit** ([`scripts/tier5_gpu_kit.py`](scripts/tier5_gpu_kit.py)). One command on a DGX Spark, GH200 or
+CUDA workstation runs 5.1, 5.2, 5.5 and 5.6 and checks each against its gate. A missing prerequisite is reported
+as NOT RUN with its reason, never as a pass. It writes `results/tier5/gpu_kit_<host>.md`:
+
+```bash
+pip install -r requirements.txt "cupy-cuda13x[ctk]" holoscan
+python scripts/tier5_gpu_kit.py --steps gpu holoscan
+python scripts/tier5_gpu_kit.py --steps dataset --dataset ~/aerial-isac-srs-iq --download
+python scripts/tier5_gpu_kit.py --steps nmti --work ~/nmti-drone --init-checkpoint checkpoints/neural_mti_v0.1.0.pt
+```
+
 ---
 
 ## System architecture
@@ -567,13 +664,13 @@ Every link is labelled with its LLD identifier (L1 to L12) and its interface or 
 
 Full documents:
 
-* **[HLD.md](docs/HLD.md)** (DISAC-HLD-001, Issue 2.5): goals, system context, TS 23.137 mapping, sensing modes, deployment, NVIDIA Aerial interoperability, data flow, design decisions, performance, risks, glossary
-* **[LLD.md](docs/LLD.md)** (DISAC-LLD-001, Issue 2.6): interface catalogue L1 to L12, waveforms, downlink GPU pipeline, uplink SRS pipeline, E3 trace format, message schemas, KPI definitions, timing budget, failure handling, module map, verification matrix
+* **[HLD.md](docs/HLD.md)** (DISAC-HLD-001, Issue 2.6): goals, system context, TS 23.137 mapping, sensing modes, deployment, NVIDIA Aerial interoperability, data flow, design decisions, performance, risks, glossary
+* **[LLD.md](docs/LLD.md)** (DISAC-LLD-001, Issue 2.7): interface catalogue L1 to L12, waveforms, downlink GPU pipeline, uplink SRS and PUSCH pipelines, E3 trace format, message schemas, KPI definitions, timing budget, failure handling, module map, verification matrix
 * **[REQUIREMENTS.md](docs/REQUIREMENTS.md)**: minimum hardware, per-link requirements, standards per link, software stack, KPIs
 * **[ROADMAP.md](docs/ROADMAP.md)**: phases, multi-band plan, engineering backlog
 * **[TR38765_PROFILE.md](docs/TR38765_PROFILE.md)** and **[ETSI_COMPLIANCE.md](docs/ETSI_COMPLIANCE.md)**: the 3GPP evaluation profile and the ETSI clause-by-clause matrix
 * **[GPU_SETUP.md](docs/GPU_SETUP.md)**: driver, CUDA and CuPy requirements, install and verification on NVIDIA GPUs
-* **[AUDIT.md](docs/AUDIT.md)** and **[FUNCTION_AUDIT.md](docs/FUNCTION_AUDIT.md)**: audit checks C01 to C53, bugs found and fixed, open issues, function-level coverage
+* **[AUDIT.md](docs/AUDIT.md)** and **[FUNCTION_AUDIT.md](docs/FUNCTION_AUDIT.md)**: audit checks C01 to C58, bugs found and fixed, open issues, function-level coverage
 
 ## Running on NVIDIA GPUs
 
@@ -673,7 +770,7 @@ cd ORAN-ISAC-Sensing-Via-NVIDIA-GPU
 pip install -r requirements.txt
 pip install "cupy-cuda13x[ctk]"          # optional: NVIDIA GPU, driver 580+ (cupy-cuda12x[ctk] for CUDA 12)
 python scripts/gpu_check.py              # verifies the GPU path against the CPU, prints the speed-up
-pytest -q                                # 87 tests
+pytest -q                                # 100 tests
 ```
 
 Run each feature (outputs go to `out/`; sample outputs of every script are in [`results/`](results)):
@@ -712,12 +809,17 @@ python scripts/neural_mti_drone.py plan                        # drone NeuralMTI
 python scripts/tr38765_scorecard.py --drops 20 --empty 10      # TR 38.765 drone-sensing scorecard
 python scripts/tier4_samples.py                                # sample outputs of the Tier 4 features
 
+# 7. NVIDIA Aerial Sense (Tier 5)
+python scripts/pusch_e3_test.py --agent build/e3agent_standalone   # PUSCH H estimates through NVIDIA's E3 agent
+python scripts/pusch_study.py                                  # uplink sensing from PUSCH against SRS
+python scripts/tier5_gpu_kit.py --steps gpu holoscan           # GPU host: the items that need a GPU
+
 # Timing and checks
 python scripts/benchmark.py                                    # per-CPI timing on the active device
 python scripts/gpu_rd_benchmark.py                             # range-Doppler timing vs the NVIDIA SDK
-python scripts/audit.py                                        # 53 ground-truth checks: PASS / WARN / FAIL
+python scripts/audit.py                                        # 58 ground-truth checks: PASS / WARN / FAIL
 python scripts/regression_check.py --fast                      # golden checks against frozen v0.8.0 results
-python scripts/e2e_audit.py --agent <e3agent_standalone>       # 12 end-to-end chains on fresh scenes
+python scripts/e2e_audit.py --agent <e3agent_standalone>       # 13 end-to-end chains on fresh scenes
 ```
 
 `DRONEISAC_GPU=0` forces the CPU. GPU requirements and troubleshooting: **[GPU_SETUP.md](docs/GPU_SETUP.md)**.
@@ -827,6 +929,8 @@ droneisac/
   measurement_levels.py  TR 38.765 measurement levels C and D with 3GPP quantisation
   sensing_service.py   TS 23.137 procedures: request, selection, Sensing Measurement ID, modify, fulfilment
   sensing_security.py  token authorisation, sealed reports, exclusion zones, retention
+  pusch_sensing.py     PUSCH channel estimates: E3 trace records, synthetic captures, DMRS-pair detector, multi-UE sensor
+  holoscan_fusion.py   camera fusion as Holoscan operators (and the same stages without Holoscan)
   oran_fh.py     O-RAN 7.2x U-plane: generator, reference and batched (CuPy-ready) parsers, BFP, SRS extraction
   fuse_detect.py fuse-then-detect on a position grid (optional detector)
   metrics.py     KPIs aligned with aerial-isac-sdk (3 m gate, false per frame, GOSPA)
@@ -841,7 +945,7 @@ scripts/         run_senf_demo, srs_trace_pipeline, fronthaul_study, band_study,
                  tracker_benchmark, scene_b_benchmark, dataset_benchmark, neural_mti_study, gpu_rd_benchmark,
                  e3_replay_test, fronthaul_parser_benchmark, fuse_detect_study, camera_fusion_study,
                  target_class_study, height_study, micro_doppler_study, neural_mti_drone,
-                 tr38765_scorecard, tier4_samples, e2e_audit, benchmark, gpu_check, audit, audit_record, regression_check;
+                 tr38765_scorecard, tier4_samples, pusch_e3_test, pusch_study, tier5_gpu_kit, e2e_audit, benchmark, gpu_check, audit, audit_record, regression_check;
                  video/ (precompute.py + render.py for the demo video)
 dapp/            droneisac-srs: Triton model, Dockerfile and config for NVIDIA's isac-dapp-002
 media/           demo video (MP4), GIF preview and poster
@@ -857,13 +961,13 @@ tests/           unit tests
 
 The system is checked at five levels. Each level has its own command and answers a different question:
 
-| Level | Command | Question it answers | Result (v0.12.1) |
+| Level | Command | Question it answers | Result (v0.13.0) |
 |---|---|---|---|
-| Unit and integration tests | `python -m pytest -q` | Does each building block do what its documentation says? | 87 passed |
-| Audit checks | `python scripts/audit.py` | Does the physics and the system match ground truth? | 51 PASS, 2 WARN, 0 FAIL |
+| Unit and integration tests | `python -m pytest -q` | Does each building block do what its documentation says? | 100 passed |
+| Audit checks | `python scripts/audit.py` | Does the physics and the system match ground truth? | 56 PASS, 2 WARN, 0 FAIL |
 | Regression golden checks | `python scripts/regression_check.py --full` | Did a new feature change any earlier result? | 11 PASS, 0 FAIL (all identical or within tolerance) |
-| Function-level audit | coverage over all of the above | Was every function actually run and checked? | 410 of 421 package functions traced, the other 11 run in a separate process; 94 % of statements |
-| End-to-end audit | `python scripts/e2e_audit.py --agent <e3agent>` | Does every complete chain work, from input data to the final output, on scenes it has never seen? | 8 PASS, 3 WARN, 0 FAIL, 1 SKIP (12 chains) |
+| Function-level audit | coverage over all of the above | Was every function actually run and checked? | 410 of 421 package functions traced, the other 11 run in a separate process; 94 % of statements (v0.12.1, before the Tier 5 modules) |
+| End-to-end audit | `python scripts/e2e_audit.py --agent <e3agent>` | Does every complete chain work, from input data to the final output, on scenes it has never seen? | 9 PASS, 3 WARN, 0 FAIL, 1 SKIP (13 chains) |
 
 A test fails or passes on its own; an audit check reports PASS, WARN (works, but a target figure is not met yet) or
 FAIL with the measured number; a golden check compares against the frozen v0.8.0 results in
@@ -871,7 +975,7 @@ FAIL with the measured number; a golden check compares against the frozen v0.8.0
 
 ### Unit and integration tests (pytest)
 
-87 test cases in 21 files under `tests/`. Tests that need the NVIDIA ISAC SDK or PyTorch skip themselves when those
+100 test cases in 22 files under `tests/`. Tests that need the NVIDIA ISAC SDK or PyTorch skip themselves when those
 are not installed.
 
 | Area | Files | What the test cases check |
@@ -886,12 +990,13 @@ are not installed.
 | NeuralMTI and drone NeuralMTI | `test_neural_mti.py`, `test_neural_mti_drone.py` | NeuralMTI maps and tiled filter (with the SDK); drone parts keep the rigid-body RCS; trajectories; generated scenes load with the SDK's own `WorldConfig`; checkpoint hash check and model card |
 | Interfaces and packaging | `test_contracts.py`, `test_optional_deps.py`, `test_version.py` | No v0.8.0 field removed or renamed in traces, observations, Triton contract, NDJSON or tracker keys; everything imports without the Tier 3 extras; one version number in three places with a changelog entry |
 | Tier 4: 3GPP and ETSI alignment (v0.12.0) | `test_tier4.py` | UMa-AV LOS probability, path loss and shadow fading; RCS model 1 statistics; one shared draw for the two monostatic legs; drops follow the TR 38.765 profile; metrics follow the TR 38.765 definitions; Level C and D quantisation steps and round trip; Level C keeps tracking accuracy; tokens, sealed link, exclusion and retention; TS 23.137 request, refusals, modify, fulfilment and exposure |
+| Tier 5: NVIDIA Aerial Sense (v0.13.0) | `test_tier5.py` | PUSCH trace structs equal NVIDIA's (34 and 73 B); per-UE H-estimate slices round trip; the agent's row cap enforced; DMRS-pair unfolding picks the right alias; a car receding at 15 m/s keeps its true 22 m/s rate (folded without the pair); OAI's 64-byte shared-memory header read right; SRS symbols cut from a raw grid; PUSCH streams leave the SRS subscription unchanged; Holoscan stages equal the dApp replay; the GPU kit reports missing prerequisites as NOT RUN |
 | Rotor ghost tracks (v0.11.2) | `test_same_path_floor.py` | The same-path floor is off by default; with a rotor drone it cuts ghost tracks by more than half and keeps every target |
 | Function-level audit additions | `test_function_audit.py` | Doppler axis; reference smoothing keeps the carrier offset and removes target Doppler; link profile ignores the notch; downlink classifier save and load; CPU backend; checkpoint download refuses a wrong hash; tracker hybrid rate mode keeps 97.5 % coverage; report saving; U-plane PRB size and pcap packet source; camera class; model card command |
 
-### Audit checks C01 to C53
+### Audit checks C01 to C58
 
-`scripts/audit.py` runs 53 checks against analytic ground truth or recorded results and prints the measured value
+`scripts/audit.py` runs 58 checks against analytic ground truth or recorded results and prints the measured value
 next to each verdict (`--only C40` runs one, `--json` saves them). Full table with numbers: [docs/AUDIT.md](docs/AUDIT.md).
 
 | Group | Checks | What is checked |
@@ -904,13 +1009,14 @@ next to each verdict (`--only C40` runs one, `--json` saves them). Full table wi
 | O-RAN deployment | C35, C36 | dApp through NVIDIA's E3 agent (no dropped slots, bit exact, same tracks); O-RAN 7.2x U-plane parser equal to the reference |
 | Tier 3 | C38 to C45 | Camera homography and association; camera fusion off or label-only leaves tracks unchanged; uplink classes (C40, WARN: gates close but not all met on synthetic data); downlink classifier unchanged; elevation and grating candidates; drone height at 25 m; rotor flag from raw samples; drone NeuralMTI checkpoint path |
 | Protection of earlier work | C46, C47 | Frozen interfaces; imports without optional extras |
+| Tier 5 | C54 to C58 | PUSCH trace format; DMRS-pair Doppler unfolding; PUSCH estimates through NVIDIA's E3 agent; OAI shared-memory layout and grid-to-SRS path; Holoscan camera fusion stages |
 | Tier 4 | C48 to C53 | Rel-19 target channel and RCS model 1; TR 38.765 scorecard (C49, WARN: missed detection and type-1 false alarm not met); measurement levels C and D; TS 23.137 procedures; security and privacy; ETSI compliance matrix |
 
 ### Regression golden checks G1 to G11
 
 `scripts/regression_check.py` reruns the v0.8.0 workloads on the current code and compares with the frozen results
 (`--fast` runs G1, G2, G3, G10 and G11 in about 15 minutes; `--full` runs all eleven, about an hour on a 2-core CPU).
-Records: [v0.11.0](results/regression/v0.11.0.md), [v0.12.0](results/regression/v0.12.0.md), [v0.12.1](results/regression/v0.12.1.md).
+Records: [v0.11.0](results/regression/v0.11.0.md), [v0.12.0](results/regression/v0.12.0.md), [v0.12.1](results/regression/v0.12.1.md), [v0.13.0](results/regression/v0.13.0.md).
 
 | Check | What it reruns | Pass rule |
 |---|---|---|
@@ -947,8 +1053,8 @@ documented, six unused variables removed; no result changed. Details: [docs/FUNC
 
 `scripts/e2e_audit.py` runs each complete chain of the system whole, from input data to the final output, the way it
 would run in service. The scenes are new (seed 23), never used by the golden checks, so this tests the system, not
-its memory of earlier runs. Twelve chains (E12 added in v0.12.0) are scored against ground truth; the latest run (v0.12.1) gave every measured
-value identical to the v0.12.0 record. Record: [results/e2e/e2e_audit.md](results/e2e/e2e_audit.md),
+its memory of earlier runs. Thirteen chains (E12 added in v0.12.0, E13 in v0.13.0) are scored against ground truth.
+On v0.13.0 every measured value of chains E1 to E12 is identical to the v0.12.0 record. Record: [results/e2e/e2e_audit.md](results/e2e/e2e_audit.md),
 numbers in `results/e2e/e2e_audit.json`.
 
 | Chain | What runs end to end | Result | Measured |
@@ -965,6 +1071,7 @@ numbers in `results/e2e/e2e_audit.json`.
 | E10 | Drone NeuralMTI release path: run plan, SDK world format, model card, checkpoint hash | PASS | worlds load in the NVIDIA ISAC SDK; wrong checkpoint refused; training needs a GPU |
 | E11 | Measured dataset through the dApp | SKIP | the dataset is not reachable from the build environment |
 | E12 | 3GPP sensing service with security (v0.12.0): signed request, gNB selection, sealed reports, fulfilment, modify mid-session, exclusion zone, retention, NEF | PASS | forged token refused; 30 reports sealed, none in plaintext; 6 tracks inside an exclusion zone and 6 outside the modified area never exposed |
+| E13 | Uplink sensing from PUSCH channel estimates (v0.13.0): Scene B capture, E3 trace PUSCH records, NVIDIA's E3 agent, H-estimate ring, E3 client, DMRS-pair detection, fusion, tracking | PASS | 960 of 960 slots, H estimates bit exact, same detections as offline; tracked 1.00, 0 false tracks, 0.24 m RMSE |
 
 **Finding from E8: rotor lines become ghost tracks in the uplink chain.** Spinning blades spread the drone's echo over
 many Doppler bins at the drone's own path length. The detector reports each bin, and matching them across UEs makes
@@ -987,6 +1094,9 @@ real target sharing a path with a stronger one. Recommended for drone scenes; th
 | Target and clutter models | Engineering assumptions; to be calibrated against measured data. The TR 38.765 profile uses the TR 38.901 Rel-19 large-scale target channel (UMa-AV LOS probability, path loss, shadow fading, RCS model 1); clusters and rays and the stochastic background are not modelled yet, and rain attenuation is not modelled |
 | 3GPP TR 38.765 objectives | 4 of 6 met with single-CPI detection; missed detection (14 %) and type-1 false alarm (20 %, 2 of 10 target-free drops) are above the 5 % objectives; tracked 3-D velocity from one monostatic site is 25 m/s at the 90th percentile (objective 5 m/s). One seed, 20 drops: confidence intervals are wide |
 | 3GPP procedures and security | TS 23.137 procedures and TR 33.777 security follow the published Stage 2 and study texts as a model inside one process, not a networked 5G core; keys are generated locally, not from a key-management service |
+| PUSCH sensing (v0.13.0) | Synthetic estimates (LS on the DMRS subcarriers, linear in between), one layer, a fixed allocation per UE; bit exact through NVIDIA's E3 agent in replay; not yet on a live cuBB L1 or NVIDIA's indoor PUSCH dataset. Sharing the band between UEs costs range resolution |
+| Other E3 implementations | The dApp side reads OpenAirInterface's shared-memory layout and raw-grid stream (tested on a grid built as OAI's producer builds it); OAI's agent itself not yet run |
+| Holoscan | Camera fusion stages verified without Holoscan; the Holoscan run needs the NVIDIA driver |
 | Monostatic hardware | 95 dB access-to-sensing RU isolation is assumed, not measured |
 | Bistatic in TDD | Assumes the receiving site can listen while the network transmits; needs sensing slots or UE illuminators in practice |
 | Classifier | Downlink and uplink (v0.10.0) classifiers trained and tested on simulated data; the measured data has no drones, so the drone class needs flight data |
@@ -1005,6 +1115,7 @@ Full details per release, and the version matrix, in [CHANGELOG.md](CHANGELOG.md
 
 | Release | Main change | Effect |
 |---|---|---|
+| **v0.13.0** | Tier 5: sensing from PUSCH channel estimates through NVIDIA's E3 agent with DMRS-pair Doppler unfolding; dApp side of OpenAirInterface's E3 layout; camera fusion as Holoscan operators; GPU run kit | PUSCH bit exact through the agent; Scene B as good as SRS (tracked 1.00, 0 false tracks) |
 | **v0.12.1** | Tier 4 sample outputs; SenF-C builds links only from the gNBs it selected (fix) | No result changed |
 | **v0.12.0** | Tier 4: TR 38.765 profile and scorecard, Rel-19 target channel, measurement levels C and D, TS 23.137 procedures, security and privacy, ETSI compliance matrix | 4 of 6 TR 38.765 objectives met |
 | **v0.11.2** | End-to-end audit of 11 chains; optional same-path floor | Rotor ghost tracks found in the uplink chain: 5.3 to 1.1 per frame with the floor on |
@@ -1054,7 +1165,7 @@ no earlier result changed.
 | Tier | Theme | Release | Effort (weeks) | Status | Main items |
 |---|---|---|---|---|---|
 | 4 | Alignment with 3GPP and ETSI | v0.12.x | 16 | **Done** (v0.12.0, v0.12.1) | TR 38.765 profile and scorecard; Rel-19 target channel; measurement levels C and D; TS 23.137 procedures; security and privacy; ETSI compliance matrix |
-| 5 | NVIDIA Aerial Sense and the first GPU run | v0.13.x | 13 + NVIDIA tools | Needs an NVIDIA GPU and Hugging Face access | first GPU run and timing; train and publish the drone NeuralMTI; sensing from PUSCH channel estimates; dApp on other E3 implementations; camera fusion on Holoscan; measured dataset (chain E11); RU-level raw IQ for rotors |
+| 5 | NVIDIA Aerial Sense and the first GPU run | v0.13.x | 13 + NVIDIA tools | **Partly done** (v0.13.0): PUSCH sensing, OAI dApp side, Holoscan stages; GPU items in the run kit | first GPU run and timing; train and publish the drone NeuralMTI; sensing from PUSCH channel estimates; dApp on other E3 implementations; camera fusion on Holoscan; measured dataset (chain E11); RU-level raw IQ for rotors |
 | 6 | Detection, classification, fusion, scheduling | v0.14.x | 22 | Planned | micro-Doppler-aware detection (replaces the same-path floor); classifier upgrade; rotor-rate fix; soft fusion across sites; track-before-detect; sensing scheduler with communication cost; three sectors pooled to 360 deg; long-range and high-altitude cases |
 | 7 | Integration for counter-drone operations | v0.15.x | 12 | Planned | track output in SAPIENT (BSI Flex 335); identity cross-check against TS 23.256 UAV identity and Remote ID; fusion with passive RF sensors; no-fly-zone alerts and an operator view; latency and continuity figures; one non-drone TR 22.837 use case; drone flight campaign |
 
@@ -1180,3 +1291,10 @@ official 3GPP, O-RAN, ITU-T, IEEE and ETSI pages; versions are those current whe
 65. 3GPP TR 36.777, *Enhanced LTE support for aerial vehicles*: UMa-AV LOS probability, path loss and shadow fading. <https://www.3gpp.org/DynaReport/36777.htm>
 66. ETSI GR ISC 002 V1.1.1, *Integrated Sensing And Communications (ISAC); Channel Modelling, Measurements and Evaluation Methodology*, Aug. 2025. <https://www.etsi.org/deliver/etsi_gr/ISC/001_099/002/01.01.01_60/gr_isc002v010101p.pdf>
 67. ETSI GR ISC 004 V1.1.1, *Integrated Sensing And Communications (ISAC); security, privacy, trustworthiness and sustainability*, Feb. 2026. <https://etsi.org/deliver/etsi_gr/ISC/001_099/004/01.01.01_60/gr_isc004v010101p.pdf>
+
+### Software behind Tier 5 (v0.13.0)
+
+68. NVIDIA, *E3 agent standalone* (`cuPHY-CP/e3agent-standalone`: replay of PUSCH records into the H-estimate ring, `replay_format.hpp`, `e3_types.hpp`), Aerial CUDA-Accelerated RAN, Apache-2.0. <https://github.com/NVIDIA/aerial-cuda-accelerated-ran>
+69. OpenAirInterface Software Alliance, *E3 Agent for dApps* (`openair2/E3AP`, L1-KPM service model, `e3_ran_buffers`), openairinterface5g. <https://github.com/OpenAirInterface/openairinterface5g>
+70. WINES Lab, *libe3: vendor-neutral E3AP library* (JSON and ASN.1 encodings, interoperability notes for OAI, Aerial and OCUDU). <https://github.com/wineslab/libe3>
+71. NVIDIA, *Holoscan SDK User Guide*. <https://docs.nvidia.com/holoscan/sdk-user-guide/>

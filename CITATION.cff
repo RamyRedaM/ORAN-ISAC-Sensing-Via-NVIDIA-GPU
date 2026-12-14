@@ -7,8 +7,8 @@ authors:
     given-names: "Ramy"
 repository-code: "https://github.com/RamyRedaM/ORAN-ISAC-Sensing-Via-NVIDIA-GPU"
 license: Apache-2.0
-version: "0.12.1"
-date-released: "2026-12-13"
+version: "0.13.0"
+date-released: "2026-12-14"
 keywords:
   - ISAC
   - integrated sensing and communication

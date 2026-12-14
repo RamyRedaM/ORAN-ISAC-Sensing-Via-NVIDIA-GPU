@@ -10,7 +10,7 @@ Function-level audit of every function (coverage, static analysis, targeted chec
 
 ## 1. Result after fixes
 
-**51 PASS · 2 WARN · 0 FAIL** in v0.12.0 (C40 WARN: the uplink class gates are close but not all met on synthetic data; C49 WARN: TR 38.765 missed detection and type-1 false alarm not met). History: checks C01 to C25 before fixes: 17 PASS · 1 WARN · 5 FAIL; C26 to C28 added in v0.3.0; C13 and C23 fixed and C29 added in v0.4.0; C24 fixed and C30 added in v0.5.0; C31 and C32 added in v0.6.0; C33 in v0.7.0; C34 to C37 in v0.8.0; C38, C39, C46, C47 in v0.9.0; C40 to C44 in v0.10.0; C45 in v0.11.0; C48 to C53 in v0.12.0
+**56 PASS · 2 WARN · 0 FAIL** in v0.13.0 (C40 WARN: the uplink class gates are close but not all met on synthetic data; C49 WARN: TR 38.765 missed detection and type-1 false alarm not met). History: checks C01 to C25 before fixes: 17 PASS · 1 WARN · 5 FAIL; C26 to C28 added in v0.3.0; C13 and C23 fixed and C29 added in v0.4.0; C24 fixed and C30 added in v0.5.0; C31 and C32 added in v0.6.0; C33 in v0.7.0; C34 to C37 in v0.8.0; C38, C39, C46, C47 in v0.9.0; C40 to C44 in v0.10.0; C45 in v0.11.0; C48 to C53 in v0.12.0; C54 to C58 in v0.13.0
 
 | # | Check | Result | Measured |
 |---|---|---|---|
@@ -61,6 +61,11 @@ Function-level audit of every function (coverage, static analysis, targeted chec
 | C51 | TS 23.137 procedures: authorise, select by coverage, capability and load, refuse with reason, modify | PASS | SM-000001 on ['A', 'B']; untrusted direct refused (an AF outside the trusted domain must use the NEF); too-fine accuracy refused (cannot meet the request: A: position accuracy 10.0 m > reque...); modify to version 2 |
 | C52 | Security and privacy: tokens, sealed reports, replay, exclusion zones, retention | PASS | 3 of 3 bad tokens refused; sealed report opened, replay refused, no plaintext; exclusion zone and retention applied |
 | C53 | ETSI GR ISC 002 / 003 compliance matrix complete | PASS | 21 rows: partly 8, met 10, n/a 2, not met 1 |
+| C54 | PUSCH channel estimates in NVIDIA's E3 trace format | PASS | `PuschSlotHeader` 34 B and `PuschUeMetrics` 73 B as NVIDIA's static_asserts; per-UE H estimates exact after the round trip; `h_offset` in samples |
+| C55 | PUSCH DMRS-pair Doppler unfolding | PASS | +30.0 m/s (folded to -3.1 at 400 Hz) and -24.0 m/s (folded to +9.1) recovered exactly; +9.0 m/s unchanged |
+| C56 | PUSCH H estimates through NVIDIA's E3 agent (result files) | PASS | FDMA and TDMA: 960 of 960 slots, every H estimate bit exact, the same detections as offline (88 and 98) |
+| C57 | E3 portability: cuBB v1.0 (OAI) shared-memory header; SRS cut from a raw post-FFT grid | PASS | 64-byte header and FH row offsets read right; tracks from a grid built as OAI's producer builds it (int16, FP16 at 1/2048) identical to the SRS-row path. OAI's own agent not run |
+| C58 | Holoscan camera fusion stages (local scheduler) | PASS | fused track frames identical to the v0.9.0 camera fusion; the Holoscan run itself needs the NVIDIA driver |
 | C31 | Multi-UE E3 trace: four UEs on SRS symbols 8 to 11, UE map, read back by this reader and by the SDK's `SrsTrace` | PASS | fp16 round trip max error 6.2e-4 in both readers |
 | C32 | Multi-UE SRS multistatic tracking on a synthetic Scene B capture with impairments (pedestrian and car, 3.2 s) | PASS | tracked 0.95, 0.10 false tracks per frame, horizontal RMSE 1.16 m over 10 frames; gate: tracked ≥ 0.85, false ≤ 0.2, RMSE < 1.5 m (the SDK's measured Scene B results: 0.85 to 1.37 m) |
 | C30 | Association ablation on the C24 frames: greedy vs joint association, each with GNN, Stone Soup JPDA and GM-PHD | PASS | greedy: 0.18 tracked, 2.1 to 2.5 false tracks per frame at the 3 m SDK gate; joint: 0.87 to 0.93 tracked, 0.00 false tracks for all three trackers |
@@ -126,6 +131,10 @@ Function-level audit of every function (coverage, static analysis, targeted chec
 | TR 38.765 profile (C49 WARN) | single CPI: missed detection 14.0 % and type-1 false alarm 20 % (2 of 10 drops) against 5 %; tracked 3-D velocity 25 m/s against 5 m/s | change detector for slow and crossing drones; multistatic links for 3-D velocity (Tier 6, items 6.4 and 6.7); the full Rel-19 channel |
 | Drone NeuralMTI | tooling only; not traced, trained or published | NVIDIA GPU with Sionna RT; user's Hugging Face token |
 | Camera fusion on measured data | synthetic camera only; dataset ground truth comes from the camera | run on the dataset, score on camera-withheld segments |
+| PUSCH sensing with a shared band (v0.13.0) | with the band split four ways (68 PRB, 24.5 MHz) range resolution is 6 m: Scene B tracked 0.80, 0.40 false tracks per frame against 1.00 and 0 for full-band turns | schedule sensing UEs on wide allocations; combine PUSCH with SRS; super-resolution in range |
+| Fast targets in the uplink chains | a car at 15 m/s moves 4.8 m in a 0.32 s CPI: every illuminator tracks it under 90 % of frames; DMRS unfolding fixes the rate (88 % right) but not the range migration | keystone or range-walk compensation in the uplink chain; shorter CPIs for fast tracks (Tier 6) |
+| OAI E3 agent not run (5.4) | client side done and tested on OAI's documented layout; the agent itself not built | build `libe3` (needs asn1c 1.5.1 or newer) and OAI's L1-KPM service model; run one trace through both agents |
+| Tier 5 GPU items | 5.1, 5.2, 5.5 and 5.6 need an NVIDIA GPU, Hugging Face or the Holoscan SDK | `python scripts/tier5_gpu_kit.py` on a DGX Spark or GH200 |
 
 ## 5. GPU compatibility review (static)
 

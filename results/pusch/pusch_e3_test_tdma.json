@@ -1,0 +1,23 @@
+{
+ "mode": "tdma",
+ "duration_s": 2.4,
+ "records": 960,
+ "received": 960,
+ "missing": 0,
+ "tai_gaps": 0,
+ "hest_bit_exact": 960,
+ "metadata_exact": 960,
+ "row_bytes_mean": 209664.0,
+ "copy_us_p50": 142.98599990070215,
+ "copy_us_p99": 938.2935399412416,
+ "slots_per_s_received": 397.9498096712968,
+ "detections_offline": 98,
+ "detections_live": 98,
+ "same_detections": true,
+ "gates": {
+  "no_dropped_slots": true,
+  "bit_exact": true,
+  "same_detections_as_offline": true
+ },
+ "pass": true
+}

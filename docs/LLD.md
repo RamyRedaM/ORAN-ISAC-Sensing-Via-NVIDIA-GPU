@@ -2,7 +2,7 @@
 
 <table>
 <tr><td><b>Document</b></td><td>DISAC-LLD-001, Low-Level Design</td></tr>
-<tr><td><b>Issue</b></td><td>2.6, 13 December 2026</td></tr>
+<tr><td><b>Issue</b></td><td>2.7, 14 December 2026</td></tr>
 <tr><td><b>Status</b></td><td>Research prototype</td></tr>
 <tr><td><b>Author</b></td><td>Ramy Reda (Master's research, Electrical Engineering, Electrical Communications)</td></tr>
 <tr><td><b>Parent</b></td><td><a href="HLD.md">DISAC-HLD-001</a>. Link identifiers L1 to L12 are also used in <a href="REQUIREMENTS.md">REQUIREMENTS.md</a></td></tr>
@@ -15,6 +15,7 @@
 | 2.1 | Dec 2026 | Joint multistatic association in `localize.py`; optional Stone Soup trackers; tracker benchmark (v0.5.0) |
 | 2.2 | Dec 2026 | Multi-UE SRS multistatic sensing (section 5.1), UE map, SDK observations exchange; three SRS detector fixes (v0.6.0) |
 | 2.3 | Dec 2026 | Uplink SRS map on CuPy (`srs_gpu.py`); NeuralMTI optional stage, native and range-tiled (`neural_mti.py`) (v0.7.0) |
+| 2.7 | Dec 2026 | Tier 5: `pusch_sensing.py` (PUSCH records, synthetic captures, DMRS-pair detector, `PuschMultiUeSensor`), `holoscan_fusion.py`; `e3_client.py` PUSCH H-estimate path, cuBB v1.0 header, flat indications, `srs_row_from_fh`; section 5.2 and the PUSCH rows of section 6 (v0.13.0) |
 | 2.6 | Dec 2026 | Tier 4: `isac_channel.py`, `tr38765.py`, `measurement_levels.py`, `sensing_service.py`, `sensing_security.py`; optional hooks `Target.link_power_factor`, `ArrayCfg.spacing_v_wl`, `replay_three_site(report_transform=)` (v0.12.0) |
 | 2.5 | Dec 2026 | Tier 3: `regression.py`, `camera.py`, `camera_fusion.py`, `micro_motion.py`, `classify_tracks.py`, `micro_doppler_raw.py`, `neural_mti_drone.py`; elevation in `srs_sensing`/`srs_gpu`, height mode and array layouts in `srs_multistatic`, `Tracker.update_only`, camera and classifier options in `dapp_core`, FH IQ rows in `e3_client` (v0.9.0 to v0.11.0) |
 | 2.4 | Dec 2026 | dApp core and E3AP client (`dapp_core.py`, `e3_client.py`); O-RAN 7.2x U-plane parser (`oran_fh.py`); fuse-then-detect (`fuse_detect.py`); vertical-speed check in `localize.velocity_from_rates`; per-link rate updates in `tracker.py` (v0.8.0) |
@@ -167,6 +168,24 @@ UE-to-gNB pair is a bistatic link; `droneisac/srs_multistatic.py` fuses them.
 detectors and the two trackers on synthetic Scene B captures, scored by the SDK's `score_tracks`;
 `scripts/dataset_benchmark.py` runs the chain on the measured runs.
 
+### 5.2 Uplink sensing from PUSCH channel estimates (v0.13.0)
+
+The gNB estimates each scheduled UE's channel on the PUSCH DMRS symbols to decode its data; `droneisac/pusch_sensing.py`
+senses from those estimates as NVIDIA's E3 agent carries them (Aerial Sense level 2).
+
+| Step | Operation | Default | Function |
+|---|---|---|---|
+| 1 | Per uplink slot, the agent's H-estimate row: every scheduled UE's `[n_dmrs, n_subcarrier, n_bs_ants, n_layers]` float32 complex block at `h_offset` (samples), announced by the `h_estimates` reference (buffer half, row, byte offset) | DMRS on symbols 2 and 11 (`dmrs_symb_pos` 0x0804) | `E3Client.pusch_slots`, `PuschTrace`, `collect_hest` |
+| 2 | One UE's estimates on its DMRS subcarriers (type 1, every other subcarrier: independent noise, 60 kHz spacing), one sequence per DMRS position, at the UE's scheduling rate | most common allocation kept | `collect_hest` |
+| 3 | Each sequence through the SRS chain: direct-path alignment per chain, zero-Doppler band stop, spatial null, range-Doppler map | as section 5 | `detect_pusch` |
+| 4 | Maps of the DMRS positions summed; CFAR, peaks, grouping as section 5 | | `detect_pusch` |
+| 5 | Doppler unfolding: phase of `sum conj(X_a) X_b` at the peak over the 0.32 ms between the two DMRS snapshots, unambiguous to +-1.5 kHz, picks the alias of the folded Doppler | up to 4 windows each side | `unfold_rate` |
+| 6 | Joint fusion and tracking as section 5.1 | 0.32 s CPI, 0.16 s hop | `PuschMultiUeSensor` |
+
+Scheduling sets the trade-off (`scripts/pusch_study.py`, synthetic Scene B): UEs in turn with the whole band
+(98 MHz, 200 snapshots per second per UE) tracked as well as SRS every uplink slot (1.00, no false tracks, 0.25 m);
+the band split four ways (24.5 MHz, 800 snapshots per second) gives 6 m range cells and tracks less (0.80).
+
 ## 6. E3 replay trace format
 
 This format is implemented byte for byte in `droneisac/e3trace.py`, following [R6]. All fields are
@@ -176,6 +195,8 @@ little-endian and packed.
 |---|---|---|
 | FileHeader | 16 B | `magic` = "E3RT", `version` = 0x010200, `shm_layout_version`, reserved |
 | RecordHeader | 8 B | `tag` (1 PUSCH, 2 SRS), reserved, `payload_len` |
+| PuschSlotHeader | 34 B | `timestamp_ns`, `timestamp_tai_ns`, `sfn`, `slot`, `cell_id`, `n_rx_ant`, `n_rx_ant_srs`, `n_cells`, `n_bs_ants`, reserved, `n_ue`, `n_prb_ul_bwp` (v0.13.0) |
+| PuschUeMetrics | 73 B | `rnti`, ..., `rb_start`, `rb_size`, ..., `n_layers`, ..., `h_offset`, `h_size` (samples), `n_subcarriers`, `n_dmrs_estimates`, `dmrs_symb_pos`, `timing_advance`, `cfo_hz`, ... (31 fields). Body: slot header, UE metrics, `fh` blob, `hest` blob (v0.13.0) |
 | SrsSlotHeader | 32 B | `timestamp_ns`, `timestamp_tai_ns`, `sfn`, `slot`, `cell_id`, `n_cells`, `n_rx_ant_srs`, `srs_cell_start_sym`, `srs_cell_n_srs_sym`, `n_srs_ue`, `n_prb_ul_bwp` |
 | SrsUeMetrics | 74 B | `rnti`, `wideband_snr`, ..., `toa_us`, `comb_size`, `comb_offset`, `start_sym`, `cyclic_shift`, ..., `sequence_id`, `config_idx`, ... (34 fields) |
 | Blob | 4 B + len | IQ grid `[n_rx, n_sym, 3276]`, fp16 interleaved I/Q, subcarrier fastest. Then per UE: `srs_hest`, `srs_rb_snr` (len 0 = absent) |
@@ -286,7 +307,9 @@ continuity. The 3 m SDK metric is stricter, and it is the one to quote when comp
 | `micro_doppler_raw.py` | **v0.10.0:** per-symbol samples in uplink slots, body removal, rotor flag (relative to body and floor), rotor-rate matched filter |
 | `neural_mti_drone.py` | **v0.11.0:** library drones as SDK point targets per rigid part, run planning, checkpoint SHA-256 check, Hugging Face loader, model card |
 | `dapp_core.py` | **v0.8.0:** `SrsDappCore`: slot-by-slot ingest of the E3 SRS row (fp16 IQ, UE table, ToA), per-UE despreading, CPI clock, batched maps and detections, UE-link fusion and tracking; `replay_trace` emulates the E3 replay |
-| `e3_client.py` | **v0.8.0:** E3AP client for NVIDIA's E3 agent: setup (REQ/REP 5555), subscription (PUB/SUB 5557/5556, NVIDIA KPM ran function 2, telemetry ID = stream bit + 1), SRS IQ rows copied from `/e3_ran_buffers` (200-byte header, then FH, PUSCH, H-est, SRS-IQ halves) |
+| `pusch_sensing.py` | **v0.13.0:** PUSCH records of the E3 trace (writer, reader, per-UE slices), synthetic Scene B PUSCH captures (FDMA, TDMA), DMRS-pair detector with Doppler unfolding, `PuschMultiUeSensor` |
+| `holoscan_fusion.py` | **v0.13.0:** slot source, sensing with late camera fusion and frame sink as plain stages and as Holoscan operators; `run_local` without Holoscan |
+| `e3_client.py` | **v0.13.0:** PUSCH H-estimate rows (`pusch_slots`, `PUSCH_STREAMS`); the cuBB v1.0 header (version 1, 64 B) that OpenAirInterface writes; flat L1-KPM indications; `srs_row_from_fh`. **v0.8.0:** E3AP client for NVIDIA's E3 agent: setup (REQ/REP 5555), subscription (PUB/SUB 5557/5556, NVIDIA KPM ran function 2, telemetry ID = stream bit + 1), SRS IQ rows copied from `/e3_ran_buffers` (200-byte header, then FH, PUSCH, H-est, SRS-IQ halves) |
 | `oran_fh.py` | **v0.8.0:** O-RAN 7.2x U-plane: packet generator, field-by-field reference parser, batched parser (NumPy or CuPy, three-byte window bit unpack), BFP per PRB, grid assembly, SRS extraction, pcap I/O, CPU receive path, DOCA GPUNetIO contract |
 | `fuse_detect.py` | **v0.8.0:** fuse-then-detect on a position grid: robust z-score per link along range, trimmed-mean fusion, k_min links, successive cancellation, path-sum refinement, velocity-consistency ghost filter |
 | `neural_mti.py` | **v0.7.0:** NVIDIA NeuralMTI v0.1.0 as an optional stage on 40-slot CPIs (128 x 4096 FFT): `native` (0 to 129 m) or `tiled` (overlapping 107-bin tiles, own history per tile) |
@@ -313,3 +336,8 @@ continuity. The 3 m SDK metric is stricter, and it is the one to quote when comp
 | SRS map on the GPU backend | Audit C33, `tests/test_srs_gpu.py` |
 | NeuralMTI stage plumbing | `tests/test_neural_mti.py` (SDK installed) |
 | Multi-UE SRS multistatic tracking | Audit C32, `test_scene_b_tracking_and_sdk_exchange`, `scripts/scene_b_benchmark.py` |
+| PUSCH trace layout (34 and 73 B), round trip, agent row cap | Audit C54, `tests/test_tier5.py` |
+| PUSCH Doppler unfolding | Audit C55, `test_unfold_picks_the_right_alias`, `test_pusch_link_detects_the_fast_car_with_its_true_rate` |
+| PUSCH H estimates through NVIDIA's E3 agent | Audit C56, end-to-end chain E13, `scripts/pusch_e3_test.py` |
+| OAI shared-memory layout and grid-to-SRS path | Audit C57, `test_client_reads_the_v1_header_that_oai_writes`, `test_srs_row_from_fh_slices_the_srs_symbols` |
+| Holoscan camera fusion stages | Audit C58, `test_holoscan_stages_equal_the_dapp_replay`; on a GPU host `scripts/tier5_gpu_kit.py --steps holoscan` |

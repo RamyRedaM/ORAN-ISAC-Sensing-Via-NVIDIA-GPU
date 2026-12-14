@@ -1006,6 +1006,142 @@ def _():
     return ("PASS" if ok else "FAIL"), f"{len(st)} rows: " + ", ".join(f"{k} {v}" for k, v in Counter(x.split(',')[0].split(' (')[0] for x in st).items())
 
 
+# ------------------------------------------------------------------ Tier 5 (v0.13.0)
+@check("C54 PUSCH channel estimates in NVIDIA's E3 trace format: struct sizes, round trip, h_offset in samples")
+def _():
+    import tempfile
+    from droneisac import pusch_sensing as PS
+    rng = np.random.default_rng(3)
+    with tempfile.TemporaryDirectory() as td:
+        hs = {u: (rng.normal(size=(2, 816, 4)) + 1j * rng.normal(size=(2, 816, 4))).astype(np.complex64) for u in range(3)}
+        n = PS.write_pusch_trace(Path(td) / "t.trace", lambda s: [(dict(rnti=0x4601 + u, rb_start=68 * u, rb_size=68), hs[u])
+                                                                  for u in range(3)], 4, 4)
+        tr = PS.PuschTrace(Path(td) / "t.trace", ue_map=None)
+        rec = tr.record(2)
+        exact = all(np.array_equal(PS.ue_hest(rec.hest, u, 4), hs[k]) for k, u in enumerate(rec.ues))
+        offs = [u["h_offset"] for u in rec.ues] == [0, hs[0].size, 2 * hs[0].size]
+    ok = PS.PUSCH_SLOT_FMT.size == 34 and PS.PUSCH_UE_FMT.size == 73 and n == 4 and len(tr) == 4 and exact and offs
+    return ("PASS" if ok else "FAIL"), f"PuschSlotHeader {PS.PUSCH_SLOT_FMT.size} B, PuschUeMetrics {PS.PUSCH_UE_FMT.size} B " \
+        f"(NVIDIA static_asserts 34, 73); {n} records, per-UE H exact {exact}, h_offset in samples {offs}"
+
+
+@check("C55 PUSCH DMRS-pair Doppler unfolding: a 30 m/s bistatic rate (folded at 400 Hz) recovered")
+def _():
+    from droneisac import pusch_sensing as PS
+    from droneisac.srs_sensing import C as _C
+    lam = _C / 3.625e9
+    dt = 9 * PS.SYMBOL_S
+    out = []
+    for true_rate in (30.0, -24.0, 9.0):
+        fd = -true_rate / lam
+        x = np.exp(2j * np.pi * np.arange(4) * 0.3)
+        folded = -(((fd + 200) % 400) - 200) * lam
+        got = PS.unfold_rate(folded, x, x * np.exp(2j * np.pi * fd * dt), dt, lam, 400.0, 4)
+        out.append((true_rate, folded, got))
+    ok = all(abs(g - t) < 1e-6 for t, _, g in out)
+    return ("PASS" if ok else "FAIL"), "; ".join(f"true {t:+.1f} folded {f:+.1f} unfolded {g:+.1f} m/s" for t, f, g in out)
+
+
+@check("C56 PUSCH channel estimates through NVIDIA's E3 agent: result files (no dropped slots, bit exact, same detections)")
+def _():
+    import json as _js
+    d = Path(__file__).resolve().parents[1] / "results" / "pusch"
+    fs = sorted(d.glob("pusch_e3_test_*.json"))
+    if not fs:
+        return "SKIP", "results/pusch/pusch_e3_test_*.json not present (needs the native e3agent-standalone build)"
+    rs = [_js.loads(f.read_text()) for f in fs]
+    ok = all(r.get("pass") for r in rs)
+    return ("PASS" if ok else "FAIL"), "; ".join(f"{r['mode']}: {r['received']}/{r['records']} slots, H bit exact {r['hest_bit_exact']}, "
+                                                 f"same detections {r['same_detections']} ({r['detections_offline']})" for r in rs)
+
+
+@check("C57 E3 portability: cuBB v1.0 (OAI) shared-memory header, SRS cut from a raw post-FFT grid gives the same tracks")
+def _():
+    import json as _js
+    import mmap as _mm
+    import os as _os
+    import tempfile
+    from droneisac import e3_client as EC
+    from droneisac import e3trace as E
+    from droneisac.dapp_core import SrsDappCore, replay_trace, ue_params_row
+    from droneisac.srs_multistatic import SyntheticCapture, scene_b_targets
+    # 1. an OAI-layout region (version 1, 64-byte header, then two FH buffers of 16 rows)
+    name = f"/droneisac_audit_{_os.getpid()}"
+    row = 4 * 14 * 3276 * 2
+    hdr = EC.SHM_HEADER_V1.pack(1, row * 2 * 16, 80000, 8192, row, 16, 1, 1, 1024, *([0] * 7))
+    data = np.arange(2 * 16 * row, dtype=np.int64).astype(np.int16)
+    path = "/dev/shm" + name
+    with open(path, "wb") as f:
+        f.write(hdr + data.tobytes())
+    try:
+        v = EC.SharedMemoryView(name, wait_s=1.0)
+        r = v.fh_iq_row(1, 5)
+        hdr_ok = v.header_size == 64 and np.array_equal(r, data[(16 + 5) * row:(16 + 6) * row])
+        v.close()
+    finally:
+        _os.unlink(path)
+    # 2. SRS cut from a grid made as OAI's producer makes it (int16 rxdataF, FP16 at 1/2048) gives the same tracks
+    beta = 1 / 2048
+    with tempfile.TemporaryDirectory() as td:
+        d = Path(td)
+        SyntheticCapture(targets=scene_b_targets("ground"), duration_s=1.6).write(d)
+        ref = replay_trace(SrsDappCore(d / "network.json", ue_map=d / "ue_map.csv", device="cpu"), d / "srs_iq.trace")[1]
+        core = SrsDappCore(d / "network.json", ue_map=d / "ue_map.csv", device="cpu")
+        tr = E.E3Trace(d / "srs_iq.trace", ue_map=None)
+        frames = []
+        for rec in tr:
+            s = rec.slot
+            raw = np.frombuffer(rec._buf[rec.iq_offset:rec.iq_offset + rec.iq_len], np.int16)
+            c0, ns, na = int(s["srs_cell_start_sym"]), int(s["srs_cell_n_srs_sym"]), int(s["n_rx_ant_srs"])
+            vv = raw.view(np.float16).astype(np.float32).reshape(na, ns, 3276, 2)
+            rx = np.clip(np.round(vv / beta), -32768, 32767).astype(np.int16)
+            grid = np.zeros((4, 14, 3276, 2), np.float16)
+            grid[:na, c0:c0 + ns] = (rx.astype(np.float32) * beta).astype(np.float16)
+            srs = EC.srs_row_from_fh(grid.view(np.int16).reshape(-1), c0, ns, na)
+            rows = np.array([ue_params_row(u, s["cell_id"], c0) for u in rec.ues], np.int32)
+            core.ingest(srs, na, int(s["timestamp_tai_ns"]), rows, np.array([u["toa_us"] for u in rec.ues], np.float32))
+            core.take_results(64)
+            f = core.take_frames()
+            if f is not None:
+                frames += _js.loads(bytes(f))["track_frames"]
+        tr.close()
+        core.close()
+        core.take_results(10 ** 6)
+        f = core.take_frames()
+        if f is not None:
+            frames += _js.loads(bytes(f))["track_frames"]
+    same = frames == ref and len(ref) > 0
+    return ("PASS" if hdr_ok and same else "FAIL"), f"v1 header 64 B and FH row offsets read right: {hdr_ok}; " \
+        f"tracks from the grid identical to the SRS-row path: {same} ({len(ref)} frames). OAI's own agent not run here"
+
+
+@check("C58 Holoscan camera fusion stages: track frames identical to the v0.9.0 camera fusion (local scheduler)")
+def _():
+    import tempfile
+    from droneisac import e3trace as E
+    from droneisac.camera import CameraLabels, GroundHomography, PinholeCamera, SyntheticCameraRun, pairs_from_run
+    from droneisac.camera_fusion import CameraFusion
+    from droneisac.dapp_core import SrsDappCore, replay_trace
+    from droneisac.holoscan_fusion import holoscan_available, run_local
+    from droneisac.srs_multistatic import SyntheticCapture, scene_b_targets
+    names = {"pedestrian": "person", "car": "car"}
+    with tempfile.TemporaryDirectory() as td:
+        d = Path(td)
+        SyntheticCapture(targets=scene_b_targets("ground"), duration_s=1.6).write(d)
+        truth = [(names.get(n, n), g) for n, g in E.load_targets(d / "world.json")]
+        SyntheticCameraRun(camera=PinholeCamera(position=(0.0, 10.0, 6.0), yaw_deg=90.0, pitch_deg=-11.0), seed=23).write(
+            d, truth, 0.0, 1.6, 0.0)
+        labels = CameraLabels.from_run(d)
+        px, gr = pairs_from_run(labels, truth)
+        H = GroundHomography.fit(px, gr)
+        ref = replay_trace(SrsDappCore(d / "network.json", ue_map=d / "ue_map.csv", device="cpu",
+                                       camera=CameraFusion(labels, H, mode="fused")), d / "srs_iq.trace")[1]
+        got, ms = run_local(d / "srs_iq.trace", d / "network.json", d / "ue_map.csv", camera=CameraFusion(labels, H, mode="fused"))
+    same = got == ref and len(ref) > 0
+    return ("PASS" if same else "FAIL"), f"fused frames identical: {same} ({len(ref)} frames, {np.median(ms):.0f} ms per frame on CPU); " \
+        f"Holoscan SDK here: {holoscan_available()} (the Holoscan run is in scripts/tier5_gpu_kit.py)"
+
+
 def main(argv=None):
     import argparse
     import json
