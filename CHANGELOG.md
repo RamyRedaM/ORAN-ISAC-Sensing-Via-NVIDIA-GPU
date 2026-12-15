@@ -43,6 +43,17 @@ produced it:
 
 ---
 
+## [Unreleased]
+
+### Changed
+- Tier 5 closed on CPU. The GPU run (5.1), drone NeuralMTI (5.2), Holoscan run (5.5), measured dataset (5.6), OAI's own
+  agent (5.4) and RU-level IQ (5.7) are carried over, each with its unblocker, in `docs/ROADMAP.md`.
+- Roadmap: Tiers 8 to 10 added from the December 2026 review (14 items, about 53 person-weeks).
+
+### Verified (15 December 2026, no code change since v0.13.0)
+- Unit tests 100 passed; audit 56 PASS, 2 WARN (C40, C49), 0 FAIL; regression (fast) G1, G2, G3, G10, G11 PASS;
+  end-to-end 9 PASS, 3 WARN (E1, E8, E9), 0 FAIL, 1 SKIP (E11), the same as the v0.13.0 record.
+
 ## [0.13.0] - 2026-12-14
 
 Tier 5, NVIDIA Aerial Sense and the first GPU run: the items this build environment can run (no NVIDIA GPU; Hugging

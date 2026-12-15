@@ -67,7 +67,11 @@ agreed between allied governments and SAPIENT is already a national standard.
 through NVIDIA's E3 agent, bit exact, with DMRS-pair Doppler unfolding (5.3); E3 portability to OpenAirInterface's
 shared-memory layout and raw-grid stream on the dApp side (5.4, OAI's agent itself not yet run); camera fusion as a
 Holoscan application (5.5, run on a GPU host); `scripts/tier5_gpu_kit.py` runs 5.1, 5.2, 5.5 and 5.6 on a DGX Spark
-or GH200 and checks their gates. Open: everything that needs an NVIDIA GPU, Hugging Face or NVIDIA's 2027 RU tools.
+or GH200 and checks their gates. Open: everything that needs an NVIDIA GPU, Hugging Face or NVIDIA's 2027 RU tools. **Tier 5 closed on CPU (15 December 2026).** Carried
+over, each with its unblocker: 5.1 first GPU run and timing, 5.2 drone NeuralMTI training and 5.5 Holoscan run (an
+NVIDIA GPU host with CuPy, Holoscan and Sionna RT); 5.6 measured dataset and chain E11 (Hugging Face access); 5.4
+OAI's own agent (libe3 with asn1c 1.5.1 or newer); 5.7 RU-level raw IQ (NVIDIA's 2027 RU tools).
+`scripts/tier5_gpu_kit.py` runs 5.1, 5.2, 5.5 and 5.6 and checks their gates in one command.
 
 **Done in v0.12.0 (Tier 4, standards alignment):** TR 38.765 profile and scorecard (4 of 6 objectives met in
 simulation; missed detection 14 % and type-1 false alarm open); Rel-19 target channel (large scale) with RCS model 1;
