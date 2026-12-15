@@ -140,6 +140,7 @@ class SharedMemoryView:
         h = hs.unpack_from(self.mm, 0) + (0,) * 9
         (_v, fh, pusch, hest, *_rest) = h[:4]
         self.fh_buffer_size, self.num_fh_samples = fh, h[4]
+        self.pusch_buffer_size = pusch
         self.hest_buffer_size, self.max_hest_samples_per_row = hest, h[8]
         self.hest_base = self.header_size + 2 * (fh + pusch)
         self.srs_iq_buffer_size = h[9]

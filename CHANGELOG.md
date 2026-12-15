@@ -77,6 +77,12 @@ Face, NVIDIA's download server and the OpenAirInterface GitLab not reachable), a
 - Regression G1 to G11: 11 PASS (`results/regression/v0.13.0.md`); audit 56 PASS, 2 WARN (C40, C49), 0 FAIL; end-to-end
   9 PASS, 3 WARN, 0 FAIL, 1 SKIP, chains E1 to E12 identical to the v0.12.0 record; 100 tests.
 
+### Added after the tag (README)
+- `scripts/tier5_samples.py` and `results/tier5_samples/`: range-Doppler maps from SRS, PUSCH FDMA and TDMA on one link;
+  Scene B tracks per illuminator; reported against true rate (DMRS-pair unfolding); copy time per slot through
+  NVIDIA's E3 agent; the shared-memory layouts of NVIDIA's and OAI's agents (OAI never writes its PUSCH and
+  H-estimate regions); the Holoscan graph with time per frame; the GPU kit's report on a machine without a GPU.
+
 ### Not done (needs what this environment lacks)
 - 5.1 first GPU run, 5.2 drone NeuralMTI training, 5.5 the Holoscan run, 5.6 the measured dataset: the run kit does
   them on a GPU host. 5.4 against OAI's running agent: needs `libe3` and `asn1c` built. 5.7: NVIDIA's RU tools are

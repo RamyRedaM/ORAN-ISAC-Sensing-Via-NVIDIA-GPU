@@ -35,7 +35,7 @@ when no GPU is present).
    4. [Deploying on O-RAN: dApp, E3 and fronthaul into the GPU](#4-deploying-on-o-ran-dapp-e3-and-fronthaul-into-the-gpu)
    5. [Camera fusion, target classes, drone height, rotor micro-Doppler](#5-camera-fusion-target-classes-drone-height-rotor-micro-doppler)
    6. [Alignment with 3GPP and ETSI](#6-alignment-with-3gpp-and-etsi) · [Sample outputs](#sample-outputs)
-   7. [NVIDIA Aerial Sense: PUSCH sensing, E3 portability, Holoscan, GPU run kit](#7-nvidia-aerial-sense-pusch-sensing-e3-portability-holoscan-gpu-run-kit)
+   7. [NVIDIA Aerial Sense: PUSCH sensing, E3 portability, Holoscan, GPU run kit](#7-nvidia-aerial-sense-pusch-sensing-e3-portability-holoscan-gpu-run-kit) · [Tier 5 sample outputs](#tier-5-sample-outputs)
 3. [System architecture](#system-architecture)
 4. [Running on NVIDIA GPUs](#running-on-nvidia-gpus)
 5. [Getting started](#getting-started): [Quick start](#quick-start) · [Software per network element](#software-per-network-element) · [Hardware and standards](#hardware-and-standards) · [Band roadmap](#band-roadmap) · [Repository layout](#repository-layout)
@@ -607,6 +607,7 @@ source showed three differences a dApp has to handle, now handled in [`e3_client
 | Shared-memory header | v1.1.0, 200 B, SRS regions appended | cuBB v1.0 (version 1), 64 B | layout chosen by the version field |
 | Indication | `protocolData.cells[]`, SRS rows by reference | one flat object, raw grid by reference | both |
 | Uplink data | SRS IQ rows, PUSCH H estimates | post-FFT grid `[ant][sym][prb][sc]` FP16 at 1/2048 | `srs_row_from_fh` cuts the SRS symbols out of the grid |
+| PUSCH and H-estimate regions | written every uplink slot | one row each, kept for header parity and never written | PUSCH sensing (5.3) needs NVIDIA's agent; on OAI the dApp senses from SRS |
 
 Fed with a grid built the way OAI's producer builds it (int16 samples, FP16 at 1/2048, same layout), the unchanged
 dApp core gives track frames identical to the SRS-row path (audit C57). The run against OAI's agent itself is
@@ -628,6 +629,71 @@ pip install -r requirements.txt "cupy-cuda13x[ctk]" holoscan
 python scripts/tier5_gpu_kit.py --steps gpu holoscan
 python scripts/tier5_gpu_kit.py --steps dataset --dataset ~/aerial-isac-srs-iq --download
 python scripts/tier5_gpu_kit.py --steps nmti --work ~/nmti-drone --init-checkpoint checkpoints/neural_mti_v0.1.0.pt
+```
+
+#### Tier 5 sample outputs
+
+From real runs of the v0.13.0 code (`python scripts/tier5_samples.py --agent build/e3agent_standalone`, about
+3 minutes on a 2-core CPU; files in [results/tier5_samples/](results/tier5_samples/), numbers in
+[samples.json](results/tier5_samples/samples.json)). All of it is simulation except the transfer through NVIDIA's
+agent, which is a real run of NVIDIA's code on synthetic data.
+
+**One link, one CPI, three illuminators.** The same pedestrian and car on the UE 1 to gNB link after clutter removal.
+SRS and PUSCH TDMA use the whole band, so their range cells are 1.2 m. PUSCH FDMA has a quarter of the band, so its
+cells are 4.9 m and both targets merge into one wide ridge. TDMA's map spans only ±4.1 m/s because one UE transmits
+in every fourth slot (100 Hz); faster echoes fold into that window, and the DMRS pair unfolds them.
+
+<p align="center"><img src="results/tier5_samples/pusch_maps.png" alt="Range-Doppler maps from SRS, PUSCH FDMA and PUSCH TDMA on one link" width="100%"/></p>
+
+**Tracks from each illuminator.** Synthetic Scene B, 4.8 s, seed 11, every confirmed track position plotted over the
+truth. SRS (RMSE 0.18 m) and PUSCH TDMA (0.30 m) follow both paths closely. PUSCH FDMA also keeps both targets in
+this seed (1.00 tracked, no false tracks) but wanders by more than a metre (1.37 m), the cost of 4.9 m range cells.
+Across two seeds it tracked 0.80 ([results/pusch/](results/pusch/)).
+
+<p align="center"><img src="results/tier5_samples/pusch_tracks.png" alt="Scene B tracks from SRS, PUSCH TDMA and PUSCH FDMA" width="100%"/></p>
+
+**What the DMRS pair fixes.** Fast-car scene: every detection on the four links, matched to its target, plotted as
+reported against true bistatic rate. True rates reach ±30 m/s. A 400 Hz sequence resolves only ±16.5 m/s (shaded),
+so SRS and folded PUSCH put the fast echoes on wrong aliases: the red crosses wrapped back into the band, 55 % and
+54 % right. With the phase between the two DMRS snapshots, PUSCH gets 88 % right, including the ±30 m/s echoes on
+the diagonal.
+
+<p align="center"><img src="results/tier5_samples/pusch_unfolding.png" alt="Reported against true bistatic rate: SRS, PUSCH folded, PUSCH unfolded" width="100%"/></p>
+
+**Through NVIDIA's E3 agent.** 960 slots per scheduling mode replayed by NVIDIA's unmodified agent into its
+H-estimate ring and copied out by this client: every slot bit exact, about 204 KiB per slot. The copy takes a median
+of 51 µs (FDMA) and 109 µs (TDMA), against a 500 µs slot. A few copies on this shared 2-core CPU take longer than a
+slot (99th percentile 0.17 and 0.55 ms); the ring is 140 rows deep, so none was lost.
+
+<p align="center"><img src="results/tier5_samples/pusch_e3_transfer.png" alt="Copy time per slot out of the H-estimate ring, FDMA and TDMA" width="100%"/></p>
+
+**Where a dApp finds its data.** The shared memory as each E3 agent lays it out. NVIDIA's sizes come from its live
+header; OAI's come from its source. NVIDIA writes SRS rows and PUSCH channel estimates. OAI writes the post-FFT grid
+and keeps small PUSCH and H-estimate regions only for header parity. The client reads the version field to pick the
+layout, and cuts the SRS symbols out of OAI's grid for the same dApp core.
+
+<p align="center"><img src="results/tier5_samples/e3_memory_layouts.png" alt="Shared-memory layouts of NVIDIA's and OpenAirInterface's E3 agents" width="100%"/></p>
+
+**Camera fusion as a Holoscan graph.** The three operators, and the time the SensingFusion stage takes per track
+frame on this CPU, run by the local scheduler. All 15 frames are identical to the v0.9.0 fusion. A frame takes a
+median 0.41 s, over the 0.32 s hop, so real time needs the GPU run in the kit.
+
+<p align="center"><img src="results/tier5_samples/holoscan_graph.png" alt="Holoscan camera fusion graph and time per track frame" width="100%"/></p>
+
+**The GPU run kit on a machine without a GPU** reports, rather than passes, what it cannot run
+(`results/tier5/gpu_kit_<host>.md`):
+
+```text
+# Tier 5 GPU run kit, vm
+
+droneisac 0.13.0, 2026-12-15 12:24
+
+| Item | Status | Gates |
+|---|---|---|
+| 5.1 | NOT RUN | no usable NVIDIA GPU (gpu_check.py exit 1): Python 3.13.18 NumPy 2.5.3 CuPy not importable: No module named 'cupy' Install: pip install 'cupy-cuda13x[ctk]' (or cupy-cuda12x[ctk] on CUDA 12) |
+| 5.5 | NOT RUN | Holoscan SDK not importable (pip install holoscan; needs the NVIDIA driver) |
+| 5.6 | NOT RUN | --dataset not given (local copy of nvidia/aerial-isac-srs-iq) |
+| 5.2 | NOT RUN | step trace failed: tracing needs Sionna RT: Python package 'sionna' is not available here |
 ```
 
 ---
@@ -813,6 +879,7 @@ python scripts/tier4_samples.py                                # sample outputs 
 python scripts/pusch_e3_test.py --agent build/e3agent_standalone   # PUSCH H estimates through NVIDIA's E3 agent
 python scripts/pusch_study.py                                  # uplink sensing from PUSCH against SRS
 python scripts/tier5_gpu_kit.py --steps gpu holoscan           # GPU host: the items that need a GPU
+python scripts/tier5_samples.py --agent build/e3agent_standalone  # sample outputs of the Tier 5 features
 
 # Timing and checks
 python scripts/benchmark.py                                    # per-CPI timing on the active device
@@ -945,7 +1012,7 @@ scripts/         run_senf_demo, srs_trace_pipeline, fronthaul_study, band_study,
                  tracker_benchmark, scene_b_benchmark, dataset_benchmark, neural_mti_study, gpu_rd_benchmark,
                  e3_replay_test, fronthaul_parser_benchmark, fuse_detect_study, camera_fusion_study,
                  target_class_study, height_study, micro_doppler_study, neural_mti_drone,
-                 tr38765_scorecard, tier4_samples, pusch_e3_test, pusch_study, tier5_gpu_kit, e2e_audit, benchmark, gpu_check, audit, audit_record, regression_check;
+                 tr38765_scorecard, tier4_samples, pusch_e3_test, pusch_study, tier5_gpu_kit, tier5_samples, e2e_audit, benchmark, gpu_check, audit, audit_record, regression_check;
                  video/ (precompute.py + render.py for the demo video)
 dapp/            droneisac-srs: Triton model, Dockerfile and config for NVIDIA's isac-dapp-002
 media/           demo video (MP4), GIF preview and poster

@@ -1,0 +1,115 @@
+{
+ "maps": {
+  "srs": {
+   "range_cell_m": 1.2198586344401041,
+   "rate_cell_mps": 0.12922088706896417,
+   "rate_span_mps": 32.9513262025862,
+   "detections": 1,
+   "bandwidth_mhz": 98.3
+  },
+  "fdma": {
+   "range_cell_m": 4.8794345377604165,
+   "rate_cell_mps": 0.12922088706896417,
+   "rate_span_mps": 32.9513262025862,
+   "detections": 1,
+   "bandwidth_mhz": 24.5
+  },
+  "tdma": {
+   "range_cell_m": 1.2198586344401041,
+   "rate_cell_mps": 0.12922088706896506,
+   "rate_span_mps": 8.140915885344828,
+   "detections": 1,
+   "bandwidth_mhz": 98.3
+  }
+ },
+ "tracks": {
+  "srs": {
+   "target_tracked": 1.0,
+   "false_per_frame": 0.0,
+   "horizontal_rmse_m": 0.18027841516039572,
+   "gospa_m": 0.22778506518282055
+  },
+  "tdma": {
+   "target_tracked": 1.0,
+   "false_per_frame": 0.0,
+   "horizontal_rmse_m": 0.3024946067052657,
+   "gospa_m": 0.3691158996139422
+  },
+  "fdma": {
+   "target_tracked": 1.0,
+   "false_per_frame": 0.0,
+   "horizontal_rmse_m": 1.3737158946121573,
+   "gospa_m": 1.7345182096554244
+  }
+ },
+ "unfolding": {
+  "srs": {
+   "detections": 209,
+   "rate_within_1mps": 0.5502392344497608,
+   "true_rate_range_mps": [
+    -29.780050245371093,
+    29.75497416772523
+   ]
+  },
+  "fdma_fold": {
+   "detections": 95,
+   "rate_within_1mps": 0.5368421052631579,
+   "true_rate_range_mps": [
+    -29.74178011362858,
+    29.754974141029727
+   ]
+  },
+  "fdma": {
+   "detections": 95,
+   "rate_within_1mps": 0.8842105263157894,
+   "true_rate_range_mps": [
+    -29.74178011362858,
+    29.754974141029727
+   ]
+  }
+ },
+ "transfer": {
+  "nvidia_region_bytes": {
+   "header": 200,
+   "fh": 88058880,
+   "pusch": 28800000,
+   "hest": 234823680,
+   "srs_iq": 12579840
+  },
+  "fdma": {
+   "slots": 960,
+   "bit_exact": 960,
+   "kib_per_slot": 204.0,
+   "copy_us_p50": 50.978999979633954,
+   "copy_us_p99": 168.53252000146261
+  },
+  "tdma": {
+   "slots": 960,
+   "bit_exact": 960,
+   "kib_per_slot": 204.75,
+   "copy_us_p50": 108.85399998983303,
+   "copy_us_p99": 547.751359972038
+  }
+ },
+ "layouts": {
+  "nvidia_bytes": {
+   "header": 200,
+   "FH IQ": 176117760,
+   "PUSCH metrics": 57600000,
+   "H estimates": 469647360,
+   "SRS IQ": 25159680
+  },
+  "oai_bytes": {
+   "header": 64,
+   "FH IQ": 23482368,
+   "PUSCH": 160000,
+   "H est.": 16384
+  }
+ },
+ "holoscan": {
+  "frames": 15,
+  "identical_to_v0.9.0": true,
+  "frame_ms_p50": 410.9641780000288,
+  "frame_ms_p99": 485.43466338003896
+ }
+}
