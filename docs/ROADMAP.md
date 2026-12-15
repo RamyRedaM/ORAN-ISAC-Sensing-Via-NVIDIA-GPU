@@ -36,6 +36,33 @@ each has a measurable exit gate so results stay comparable with other groups.
 **Done in v0.4.0:** Doppler ambiguity resolution from the intra-CPI range walk (audit C13, C29) and processing of
 the full comb-2 unambiguous range, 2.5 km monostatic (audit C23).
 
+### Tiers 8 to 10: planned after Tier 7 (December 2026 review)
+
+A second review of 3GPP Rel-20 and the 6G study, ITU IMT-2030, ETSI ISG ISAC Release 2, O-RAN nGRG, NVIDIA Aerial
+Sense and 2026 research gave 14 more items, about 53 person-weeks. Tier 8 comes first because each item changes
+the reported results. The same release rule applies: audit, regression G1 to G11 and the end-to-end audit show no
+earlier result changed.
+
+| ID | Work item | Effort (weeks) | Test gate |
+|---|---|---|---|
+| 8.1 | Range migration compensation (keystone or range-walk correction) inside the CPI, SRS and PUSCH | 4 | 15 m/s car of the Tier 5 study tracked at 0.9 or better with every illuminator; G4 within 0.005 |
+| 8.2 | Beyond-cyclic-prefix model and multi-target compensation (echoes later than the CP) | 5 | SINR loss within 1 dB of closed form; noise-floor rise below 1 dB with 3 targets after compensation |
+| 8.3 | Trajectory-level false-track filter on multi-frame motion features | 4 | False tracks per frame halved against v0.13.0 at the same detection rate; no drone track lost in E1 to E13 |
+| 8.4 | Self-interference model for monostatic sites (finite isolation, residual leakage) | 4 | Hover and static results at 3 isolation levels; moving targets unchanged within 0.02 |
+| 8.5 | Optional chirp (LFM) sensing symbols beside OFDM for long range | 5 | Maps match theory; range compared with OFDM at equal energy |
+| 9.1 | Rel-20 gNB-to-sensing-function signalling for Levels C and D (after Stage 3 freeze, March 2027) | 3 | Encode and decode against the frozen ASN.1; reports bit exact with Tier 4 output |
+| 9.2 | 6G sensing modes TRP-to-UE and UE-to-TRP; AGV and human classes | 6 | Each mode a new end-to-end chain; detection and position error per class |
+| 9.3 | ITU IMT-2030 ISAC scorecard beside the TR 38.765 one | 3 | Every requirement scored and linked to a result file |
+| 9.4 | ETSI ISAC Release 2 compliance matrix (GR 005 to 009) | 1 | One row per new clause with a code or doc link |
+| 10.1 | Spoofing and replay resistance (fake echoes, replayed slots, metasurface false targets) | 4 | 90 % or more of injected false targets flagged; below 2 % false flags on real drones |
+| 10.2 | UE downlink IQ sensing layer | 6 | Downlink chain agrees with the SRS chain within 0.5 m on shared scenes |
+| 10.3 | E3 messages aligned to the O-RAN nGRG dApp report; benchmark against cuSense | 3 | Fields mapped; latency and detection compared on the same scenes |
+| 10.4 | External validation table against published field results | 2 | Each field result matched to a scenario of ours, the gap explained |
+| 10.5 | Camera-cued beam steering (early fusion) | 3 | Time to first radio detection cut; no rise in false tracks |
+
+Tier 7 item 7.1 (SAPIENT track output) moves to the front of Tier 7: shared counter-drone data standards are being
+agreed between allied governments and SAPIENT is already a national standard.
+
 **Done in v0.13.0 (Tier 5, the part a CPU-only environment can do):** uplink sensing from PUSCH channel estimates
 through NVIDIA's E3 agent, bit exact, with DMRS-pair Doppler unfolding (5.3); E3 portability to OpenAirInterface's
 shared-memory layout and raw-grid stream on the dApp side (5.4, OAI's agent itself not yet run); camera fusion as a

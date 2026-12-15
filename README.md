@@ -1225,7 +1225,9 @@ Eighteen months to an operator pilot ([ROADMAP.md](docs/ROADMAP.md)). Work packa
 Sponsors can shape priorities, get early access to results and datasets, and co-author publications.
 
 **Improvement tiers after Tier 3.** A review of 3GPP Rel-19 and Rel-20, ETSI ISG ISAC, O-RAN, NVIDIA Aerial and
-2026 research gave 28 improvements in four tiers, about 63 person-weeks for one researcher. Each item has an effort
+2026 research gave 28 improvements in four tiers; a second review in December 2026 (3GPP Rel-20 and 6G, ITU
+IMT-2030, ETSI ISAC Release 2, O-RAN nGRG) added 14 more in Tiers 8 to 10. In total 42 improvements, about 116
+person-weeks for one researcher. Each item has an effort
 estimate and a test gate; a release ships only when the audit, regression G1 to G11 and the end-to-end audit show
 no earlier result changed.
 
@@ -1235,6 +1237,9 @@ no earlier result changed.
 | 5 | NVIDIA Aerial Sense and the first GPU run | v0.13.x | 13 + NVIDIA tools | **Partly done** (v0.13.0): PUSCH sensing, OAI dApp side, Holoscan stages; GPU items in the run kit | first GPU run and timing; train and publish the drone NeuralMTI; sensing from PUSCH channel estimates; dApp on other E3 implementations; camera fusion on Holoscan; measured dataset (chain E11); RU-level raw IQ for rotors |
 | 6 | Detection, classification, fusion, scheduling | v0.14.x | 22 | Planned | micro-Doppler-aware detection (replaces the same-path floor); classifier upgrade; rotor-rate fix; soft fusion across sites; track-before-detect; sensing scheduler with communication cost; three sectors pooled to 360 deg; long-range and high-altitude cases |
 | 7 | Integration for counter-drone operations | v0.15.x | 12 | Planned | track output in SAPIENT (BSI Flex 335); identity cross-check against TS 23.256 UAV identity and Remote ID; fusion with passive RF sensors; no-fly-zone alerts and an operator view; latency and continuity figures; one non-drone TR 22.837 use case; drone flight campaign |
+| 8 | Sensing fidelity and signal processing | v0.16.x | 22 | Planned | range migration compensation; beyond-cyclic-prefix model and multi-target compensation; trajectory-level false-track filter; monostatic self-interference model; optional chirp sensing symbols |
+| 9 | Standards alignment, Rel-20 to 6G | v0.17.x | 13 | Planned | Rel-20 gNB-to-sensing-function signalling for levels C and D; 6G TRP-to-UE and UE-to-TRP modes with AGV and human classes; ITU IMT-2030 scorecard; ETSI ISAC Release 2 matrix |
+| 10 | Security, platform and field benchmarks | v0.18.x | 18 | Planned | spoofing and replay resistance; UE downlink IQ sensing layer; O-RAN nGRG dApp alignment and cuSense benchmark; validation against published field results; camera-cued beam steering |
 
 ## Research context
 
