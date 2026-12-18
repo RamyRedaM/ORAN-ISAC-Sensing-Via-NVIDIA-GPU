@@ -2,7 +2,7 @@
 
 <table>
 <tr><td><b>Document</b></td><td>DISAC-LLD-001, Low-Level Design</td></tr>
-<tr><td><b>Issue</b></td><td>2.7, 14 December 2026</td></tr>
+<tr><td><b>Issue</b></td><td>2.8, 18 December 2026</td></tr>
 <tr><td><b>Status</b></td><td>Research prototype</td></tr>
 <tr><td><b>Author</b></td><td>Ramy Reda (Master's research, Electrical Engineering, Electrical Communications)</td></tr>
 <tr><td><b>Parent</b></td><td><a href="HLD.md">DISAC-HLD-001</a>. Link identifiers L1 to L12 are also used in <a href="REQUIREMENTS.md">REQUIREMENTS.md</a></td></tr>
@@ -15,6 +15,7 @@
 | 2.1 | Dec 2026 | Joint multistatic association in `localize.py`; optional Stone Soup trackers; tracker benchmark (v0.5.0) |
 | 2.2 | Dec 2026 | Multi-UE SRS multistatic sensing (section 5.1), UE map, SDK observations exchange; three SRS detector fixes (v0.6.0) |
 | 2.3 | Dec 2026 | Uplink SRS map on CuPy (`srs_gpu.py`); NeuralMTI optional stage, native and range-tiled (`neural_mti.py`) (v0.7.0) |
+| 2.8 | Dec 2026 | Tier 6 (v0.14.0): micro-Doppler-aware grouping (`srs_sensing.merge_lines`, step 7a, in `srs_sensing`, `srs_gpu`, `pusch_sensing`); multi-rotor rate fit in `micro_doppler_raw`; `tbd.py` and step 7b; TBD confirmation rule in `tracker.py`; section 5.3 and verification rows |
 | 2.7 | Dec 2026 | Tier 5: `pusch_sensing.py` (PUSCH records, synthetic captures, DMRS-pair detector, `PuschMultiUeSensor`), `holoscan_fusion.py`; `e3_client.py` PUSCH H-estimate path, cuBB v1.0 header, flat indications, `srs_row_from_fh`; section 5.2 and the PUSCH rows of section 6 (v0.13.0) |
 | 2.6 | Dec 2026 | Tier 4: `isac_channel.py`, `tr38765.py`, `measurement_levels.py`, `sensing_service.py`, `sensing_security.py`; optional hooks `Target.link_power_factor`, `ArrayCfg.spacing_v_wl`, `replay_three_site(report_transform=)` (v0.12.0) |
 | 2.5 | Dec 2026 | Tier 3: `regression.py`, `camera.py`, `camera_fusion.py`, `micro_motion.py`, `classify_tracks.py`, `micro_doppler_raw.py`, `neural_mti_drone.py`; elevation in `srs_sensing`/`srs_gpu`, height mode and array layouts in `srs_multistatic`, `Tracker.update_only`, camera and classifier options in `dapp_core`, FH IQ rows in `e3_client` (v0.9.0 to v0.11.0) |
@@ -117,6 +118,8 @@ The GPU target is under 20 ms per link, so one edge GPU serves three links with 
 | 5 | Project out the strongest spatial signatures of the slow-time mean channel | rank 1 | `srs_sensing.spatial_null` |
 | 6 | Delay IFFT (Hann, 2x oversampled), Doppler FFT (Hann, 2x), power summed over antennas | | `srs_sensing.range_doppler` |
 | 7 | 2D CA-CFAR (training ±3.1 m/s and ±48.9 m, notch rows excluded), local maxima, grouping within 0.77 m/s and 6.1 m | Pfa 1e-10 | `srs_sensing.cfar`, `detect_cpis` |
+| 7a | **v0.14.0:** micro-Doppler-aware grouping: a weaker peak within 1.6 m of a stronger kept peak's path whose antenna snapshot correlates at 0.8 or more becomes a line of it (rates and relative powers kept on the detection) | on | `srs_sensing.merge_lines` |
+| 7b | **v0.14.0, optional:** track-before-detect on the CFAR-normalised map (section 5.3) | off | `tbd.LinkTbd` |
 | 8 | Bartlett DoA on the unprojected cube. Flagged as ambiguous when spacing exceeds λ/2 | | `srs_sensing.bartlett_azimuth` |
 
 **Why per-chain alignment (decision D8).** Each receive chain's phase drift multiplies every path on that chain.
@@ -185,6 +188,33 @@ senses from those estimates as NVIDIA's E3 agent carries them (Aerial Sense leve
 Scheduling sets the trade-off (`scripts/pusch_study.py`, synthetic Scene B): UEs in turn with the whole band
 (98 MHz, 200 snapshots per second per UE) tracked as well as SRS every uplink slot (1.00, no false tracks, 0.25 m);
 the band split four ways (24.5 MHz, 800 snapshots per second) gives 6 m range cells and tracks less (0.80).
+
+### 5.3 Micro-Doppler grouping, rotor rate and track-before-detect (v0.14.0)
+
+**Grouping (step 7a, Tier 6 item 6.1).** After CFAR and the 0.77 m/s by 6.1 m grouping, the kept peaks are visited
+strongest first. A peak whose path is within `md_path_m` (1.6 m) of an earlier host and whose antenna snapshot (cube
+before the null) has a normalised correlation `|a^H b| / (|a| |b|)` of at least `md_corr_min` (0.8) with the host's
+is a micro-Doppler line of that host: it is reported in `SrsDetection.md_rates_mps` and `md_rel_db` instead of as a
+detection. Real targets on one path but in different directions stay apart. `md_path_m=None` restores v0.13.0.
+
+**Rotor rate (Tier 6 item 6.3).** `micro_doppler_raw.fit_rotor_rate`: (1) body Doppler as the strongest single tone
+over all samples of all slots (`body_tone`, +-1 kHz, 0.5 Hz steps), removed once; (2) for each rate on a 0.5 Hz grid
+(20 to 250 rev/s) and tip Doppler (300 to 3600 Hz), least-squares projection on `n_phase` (12) columns
+`sum_b exp(j (D/f) cos(2 pi f t + phi + 2 pi b / n_blades))` plus a constant; (3) octave check: 2, 3 and 4 times
+the best rate replace it when their residual is within `octave_tol` (1.1) of the best; (4) refinement at a fifth of
+the grid step. The rotor flag (off-body band test) is unchanged.
+
+**Track-before-detect (step 7b, Tier 6 item 6.5).** `tbd.LinkTbd` keeps a score map per link:
+`S_k = min(z_k, z_cap) + gamma * T(S_{k-1})`, where `T` takes the maximum over `+-a_max dt` in rate and `+-1` cell in
+path and shifts each rate row by `rate * dt` along the path axis (rate is the derivative of the excess path).
+Defaults: gamma 0.8, a_max 6 m/s^2, z_cap 10, z_min 3, warm-up 3 CPIs, at most 3 declarations per map. Cells within
+3 m of a CFAR detection's or line's path at any rate, and within 7.5 m and 1.6 m/s of one, are blanked before the
+recursion and never declared. The threshold gives `pfa_map` (0.02) declarations per map on noise maps made by the
+detector itself (`sampler`): white noise streamed with the data's CPI length and hop through the same band stop,
+FFTs and CFAR, with the antenna number matched to the data's normalised variance over the first 8 CPIs; cached per
+geometry. Declarations are `SrsDetection(tbd=True)`, exempt from `min_snr_db`; a fused measurement containing one
+carries `tbd`, and `Tracker` then confirms the track only by M-of-N hits, not by link count. Off by default
+(`MultiUeConfig.tbd`).
 
 ## 6. E3 replay trace format
 
@@ -291,7 +321,7 @@ continuity. The 3 m SDK metric is stricter, and it is the one to quote when comp
 | `channel.py` | Clutter, wind, multipath, CPI and burst simulation |
 | `fronthaul.py` | O-RAN BFP compression tap, transport budget |
 | `processing.py` | Downlink Stage 1 and Stage 2 |
-| `srs_sensing.py` | **New.** Uplink SRS chain and synthetic SRS scene |
+| `srs_sensing.py` | Uplink SRS chain and synthetic SRS scene. **v0.14.0:** `merge_lines` (micro-Doppler grouping, also used by `srs_gpu` and `pusch_sensing`), optional `tbd` state in `detect_cpis` |
 | `e3trace.py` | **New.** E3 replay trace reader/writer, SRS pilot, `network.json` and `targets.json` loaders |
 | `metrics.py` | **New.** SDK-aligned detection and track KPIs |
 | `srs_gpu.py` | **v0.7.0:** uplink SRS map (alignment, band, null, map, CFAR) on NumPy or CuPy, batched over UEs or CPIs |
@@ -304,7 +334,8 @@ continuity. The 3 m SDK metric is stricter, and it is the one to quote when comp
 | `camera.py`, `camera_fusion.py` | **v0.9.0:** dataset camera files, clock lookup, ground homography (DLT and RANSAC) with pixel-noise covariance, synthetic pinhole camera; Hungarian association, modes `off`, `label`, `fused` |
 | `micro_motion.py` | **v0.10.0:** moving parts per class (limbs, car body and wheels, robot wheels, rotor blades, propeller, wings) for synthetic captures |
 | `classify_tracks.py` | **v0.10.0:** track features (kinematics, height, per-UE Doppler column), calibrated random forest with an `unknown` answer |
-| `micro_doppler_raw.py` | **v0.10.0:** per-symbol samples in uplink slots, body removal, rotor flag (relative to body and floor), rotor-rate matched filter |
+| `micro_doppler_raw.py` | **v0.14.0:** body tone over the window, multi-rotor dictionary rate fit with octave check (`fit_rotor_rate`). **v0.10.0:** per-symbol samples in uplink slots, body removal, rotor flag (relative to body and floor) |
+| `tbd.py` | **v0.14.0:** track-before-detect per link: score recursion along rate-consistent paths, noise-map calibration, CFAR blanking (section 5.3) |
 | `neural_mti_drone.py` | **v0.11.0:** library drones as SDK point targets per rigid part, run planning, checkpoint SHA-256 check, Hugging Face loader, model card |
 | `dapp_core.py` | **v0.8.0:** `SrsDappCore`: slot-by-slot ingest of the E3 SRS row (fp16 IQ, UE table, ToA), per-UE despreading, CPI clock, batched maps and detections, UE-link fusion and tracking; `replay_trace` emulates the E3 replay |
 | `pusch_sensing.py` | **v0.13.0:** PUSCH records of the E3 trace (writer, reader, per-UE slices), synthetic Scene B PUSCH captures (FDMA, TDMA), DMRS-pair detector with Doppler unfolding, `PuschMultiUeSensor` |
@@ -315,7 +346,7 @@ continuity. The 3 m SDK metric is stricter, and it is the one to quote when comp
 | `neural_mti.py` | **v0.7.0:** NVIDIA NeuralMTI v0.1.0 as an optional stage on 40-slot CPIs (128 x 4096 FFT): `native` (0 to 129 m) or `tiled` (overlapping 107-bin tiles, own history per tile) |
 | `srs_multistatic.py` | **v0.6.0:** multi-UE uplink SRS: synthetic Scene B captures, joint association across UE links, SDK observations exchange |
 | `localize.py` | Multistatic fusion. **v0.8.0:** a fused velocity whose vertical speed exceeds 8 m/s is rejected (one wrong link rate, typically a rotor line while the body sits in the MTI notch, lands mostly in v_z). **v0.5.0:** joint association: every pairing of at most one detection per link is refined and scored on path-sum and angle residuals; the highest-scoring disjoint set is solved exactly per connected component |
-| `tracker.py`, `stonesoup_trackers.py` | Built-in GNN Kalman tracker (**v0.8.0:** optional `rate_update="per_link"` or `"hybrid"`: each link's path rate as a gated scalar measurement); optional Stone Soup JPDA and GM-PHD on the same measurements |
+| `tracker.py`, `stonesoup_trackers.py` | Built-in GNN Kalman tracker (**v0.14.0:** a measurement with TBD detections confirms only by M-of-N hits; **v0.8.0:** optional `rate_update="per_link"` or `"hybrid"`: each link's path rate as a gated scalar measurement); optional Stone Soup JPDA and GM-PHD on the same measurements |
 | `classify.py` | Micro-Doppler classification |
 | `senf.py` | TS 23.137 functions and message bus |
 
@@ -341,3 +372,6 @@ continuity. The 3 m SDK metric is stricter, and it is the one to quote when comp
 | PUSCH H estimates through NVIDIA's E3 agent | Audit C56, end-to-end chain E13, `scripts/pusch_e3_test.py` |
 | OAI shared-memory layout and grid-to-SRS path | Audit C57, `test_client_reads_the_v1_header_that_oai_writes`, `test_srs_row_from_fh_slices_the_srs_symbols` |
 | Holoscan camera fusion stages | Audit C58, `test_holoscan_stages_equal_the_dapp_replay`; on a GPU host `scripts/tier5_gpu_kit.py --steps holoscan` |
+| Rotor lines merged into their target (no ghost tracks) | Audit C59, end-to-end chain E8, `test_lines_from_one_direction_merge_and_other_directions_stay`, `test_merge_and_floor_remove_rotor_ghosts_and_keep_the_targets` |
+| Rotor rate from per-symbol samples | Audit C60, end-to-end chain E9, `test_rotor_rate_resolves_the_400_hz_mirror_pair`, `scripts/micro_doppler_study.py` |
+| Track-before-detect | Audit C61, `test_tbd_*` in `tests/test_tier6.py`, `scripts/tbd_study.py` |

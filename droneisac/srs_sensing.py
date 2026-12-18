@@ -56,6 +56,12 @@ class SrsDetectionConfig:
     align_smooth_slots: int = 0          # low-pass the direct-path reference (0: off); 16-32 for multi-target scenes
     same_path_floor_db: float | None = None  # v0.11.2, off by default: drop a peak more than this many dB below a
                                          # stronger peak at the same path (rotor lines spread over the rate axis)
+    # v0.14.0 (Tier 6 item 6.1): micro-Doppler-aware detection, on by default. A weaker peak within
+    # ``md_path_m`` of a stronger peak's path whose antenna snapshot points the same way (normalised correlation at
+    # least ``md_corr_min``) is a rotor or limb line of that target: it is merged into the stronger detection,
+    # which keeps the lines' rates and relative powers as its micro-Doppler signature. None: off (v0.13.0).
+    md_path_m: float | None = 1.6
+    md_corr_min: float = 0.8
 
 
 @dataclass
@@ -68,6 +74,9 @@ class SrsDetection:
     az_ambiguous: bool = False
     el_sf: float = float("nan")          # sin(elevation) seen by the array's rows, principal value (v0.11.0)
     el_ambiguous: bool = False
+    md_rates_mps: tuple = ()             # merged micro-Doppler lines: rate of each (v0.14.0)
+    md_rel_db: tuple = ()                # their power relative to this detection (dB, <= 0)
+    tbd: bool = False                    # declared by track-before-detect, not by CFAR (v0.14.0, item 6.5)
 
 
 # --------------------------------------------------------------------------- preprocessing
@@ -301,13 +310,49 @@ def azimuth_ambiguous(dh_m: float, wavelength_m: float) -> bool:
 
 
 # --------------------------------------------------------------------------- pipeline
+def snapshot_corr(a: np.ndarray, b: np.ndarray) -> float:
+    """Normalised correlation ``|a^H b| / (|a| |b|)`` of two antenna snapshots (1: same direction)."""
+    return float(abs(np.vdot(a, b)) / max(np.linalg.norm(a) * np.linalg.norm(b), 1e-30))
+
+
+def merge_lines(kept: list, excess_m, snap, cfg) -> dict:
+    """Micro-Doppler-aware grouping (Tier 6 item 6.1). ``kept``: peaks ``(i, j)`` strongest first; ``excess_m``:
+    the path axis; ``snap(i, j)``: the antenna snapshot of a peak (before the spatial null). Returns
+    ``{(i, j): [merged lines]}`` in the order of ``kept``: a weaker peak within ``cfg.md_path_m`` of a stronger
+    kept peak's path, with a snapshot correlation of at least ``cfg.md_corr_min``, becomes a line of that peak
+    instead of a detection of its own. With ``cfg.md_path_m`` None every peak stays (v0.13.0 behaviour)."""
+    if getattr(cfg, "md_path_m", None) is None:
+        return {k: [] for k in kept}
+    out = {}
+    for i, j in kept:
+        host = None
+        for ii, jj in out:
+            if abs(excess_m[j] - excess_m[jj]) <= cfg.md_path_m and snapshot_corr(snap(i, j), snap(ii, jj)) >= cfg.md_corr_min:
+                host = (ii, jj)
+                break
+        if host is None:
+            out[(i, j)] = []
+        else:
+            out[host].append((i, j))
+    return out
+
+
+def merge_micro_doppler(kept: list, P: np.ndarray, X, ax, cfg) -> dict:
+    """:func:`merge_lines` on a cube ``X [antennas, rate, path]``."""
+    if X is None or getattr(X, "ndim", 0) != 3:
+        return {k: [] for k in kept}
+    return merge_lines(kept, ax.excess_m, lambda i, j: X[:, i, j], cfg)
+
+
 def detect_cpis(H: np.ndarray, t_s: np.ndarray, *, tone_spacing_hz: float, slot_rate_hz: float,
                 wavelength_m: float, cfg: SrsDetectionConfig | None = None, array=(2, 2, 0.145, 0.0),
-                keep_maps: bool = False):
+                keep_maps: bool = False, tbd=None):
     """Run the chain over consecutive CPIs of one UE's CSI.
 
     Returns ``(detections, cpi_times_s, maps)``; ``maps`` holds ``(t, P, axes)`` when
-    ``keep_maps`` is set.
+    ``keep_maps`` is set. ``tbd``: an optional :class:`droneisac.tbd.LinkTbd` that carries this link's
+    track-before-detect state from CPI to CPI (and from call to call); its declarations come back as detections
+    with ``tbd=True``.
     """
     cfg = cfg or SrsDetectionConfig()
     if cfg.align:
@@ -348,13 +393,47 @@ def detect_cpis(H: np.ndarray, t_s: np.ndarray, *, tone_spacing_hz: float, slot_
             kept = [(i, j) for i, j in kept
                     if not any(abs(ax.excess_m[j] - ax.excess_m[jj]) <= cfg.group_mps_m[1] and P[i, j] < lim * P[ii, jj]
                                for ii, jj in kept)]
+        md = merge_micro_doppler(kept, P, X, ax, cfg)
+        kept = list(md)
         tc = float(t_s[s0:s0 + cfg.cpi_slots].mean())
         times.append(tc)
         for i, j in kept:
             az = bartlett_azimuth(X[:, i, j], n_rows, n_cols, dh, wavelength_m, yaw) if n_cols > 1 else float("nan")
+            lines = md[(i, j)]
             dets.append(SrsDetection(tc, float(ax.excess_m[j]), float(ax.rate_mps[i]),
                                      float(10 * np.log10(P[i, j] / max(noise[i, j], 1e-30))), az,
-                                     azimuth_ambiguous(dh, wavelength_m)))
+                                     azimuth_ambiguous(dh, wavelength_m),
+                                     md_rates_mps=tuple(float(ax.rate_mps[ii]) for ii, _ in lines),
+                                     md_rel_db=tuple(float(10 * np.log10(P[ii, jj] / P[i, j])) for ii, jj in lines)))
+        if tbd is not None:
+            z = P / np.maximum(noise, 1e-30)
+            z[:, ax.excess_m < cfg.min_excess_m] = 0.0
+            used = [k for k in kept] + [ln for k in kept for ln in md[k]]
+            shp = h.shape
+
+            def sampler(rng, n_ant=None, shp=shp, g=g, tr=tr, notch=notch):
+                """Noise maps from a white-noise stream cut into CPIs of the data's length and hop."""
+                a, n_s, n_k = (n_ant or shp[0]), shp[1], shp[2]
+                hop = max(1, min(cfg.hop_slots, n_s))
+
+                def white(n):
+                    return (rng.standard_normal((a, n, n_k)) + 1j * rng.standard_normal((a, n, n_k))) / np.sqrt(2)
+                buf = white(n_s)
+                while True:
+                    Hn = doppler_band_stop(buf, slot_rate_hz, cfg.clutter_band_hz) if cfg.clutter_band_hz is not None else buf
+                    Pn, _, axn = range_doppler(Hn, tone_spacing_hz, slot_rate_hz, wavelength_m, cfg)
+                    zn = Pn / np.maximum(cfar(Pn, g, tr, cfg.pfa, exclude_rows=notch)[1], 1e-30)
+                    zn[:, axn.excess_m < cfg.min_excess_m] = 0.0
+                    yield zn
+                    buf = np.concatenate([buf[:, hop:], white(hop)], axis=1)
+            skey = ("srs", shp, float(tone_spacing_hz), float(slot_rate_hz), float(wavelength_m), cfg.clutter_band_hz,
+                    cfg.oversample_delay, cfg.oversample_doppler, cfg.max_excess_m, g, tr, cfg.pfa)
+            for i, j, sc in tbd.update(z, ax.rate_mps, ax.excess_m, tc, dt=cfg.hop_slots / slot_rate_hz,
+                                       cfar_cells=used, notch=notch, sampler=sampler, sampler_key=skey,
+                                       n_max=shp[0]):
+                az = bartlett_azimuth(X[:, i, j], n_rows, n_cols, dh, wavelength_m, yaw) if n_cols > 1 else float("nan")
+                dets.append(SrsDetection(tc, float(ax.excess_m[j]), float(ax.rate_mps[i]), float(10 * np.log10(max(z[i, j], 1e-30))),
+                                         az, azimuth_ambiguous(dh, wavelength_m), tbd=True))
         if keep_maps:
             maps.append((tc, P, ax))
     return dets, times, maps

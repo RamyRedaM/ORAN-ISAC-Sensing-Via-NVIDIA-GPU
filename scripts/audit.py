@@ -1142,6 +1142,102 @@ def _():
         f"Holoscan SDK here: {holoscan_available()} (the Holoscan run is in scripts/tier5_gpu_kit.py)"
 
 
+@check("C59 micro-Doppler-aware detection (Tier 6 item 6.1): rotor lines merged into their drone, no ghost tracks")
+def _():
+    import tempfile
+    from droneisac import e3trace as E
+    from droneisac.dapp_core import SrsDappCore, replay_trace
+    from droneisac.metrics import score_tracks
+    from droneisac.micro_motion import MicroMotion
+    from droneisac.srs_multistatic import MultiUeConfig, SimTarget, SyntheticCapture
+    from droneisac.srs_sensing import SrsDetectionConfig
+    person = SimTarget("pedestrian", ((-12.0, 38.5, 1.0), (14.0, 38.5, 1.0)), 1.3, -6.0)
+    drone = SimTarget("drone", ((-10.0, 50.0, 8.0), (8.0, 34.0, 8.0)), 3.5, -11.0,
+                      micro=MicroMotion("multirotor", speed_mps=3.5, rotor_rps=110.0, phase=1.3))
+    res = {}
+    with tempfile.TemporaryDirectory() as td:
+        d = Path(td)
+        SyntheticCapture(targets=[person, drone], duration_s=3.2, seed=23).write(d)
+        tg = E.load_targets(d / "world.json")
+        for name, md in (("off", None), ("merge", 1.6)):
+            cfg = MultiUeConfig(detection=SrsDetectionConfig(cpi_slots=128, hop_slots=128, md_path_m=md), height_mode="elevation")
+            core = SrsDappCore(d / "network.json", ue_map=d / "ue_map.csv", device="cpu", cfg=cfg)
+            fr = replay_trace(core, d / "srs_iq.trace")[1]
+            res[name] = score_tracks([np.array([t["position_m"] for t in f["tracks"]]).reshape(-1, 3) for f in fr],
+                                     [np.concatenate([g(f["time_s"]) for _, g in tg]) for f in fr])
+    ok = res["merge"]["false_per_frame"] <= 0.3 and res["merge"]["target_tracked"] >= res["off"]["target_tracked"] - 0.05
+    return ("PASS" if ok else "FAIL"), (f"pedestrian and 8 m quad with rotors, dApp, elevation mode: false tracks per frame "
+                                        f"{res['off']['false_per_frame']:.2f} (merge off, v0.13.0) -> {res['merge']['false_per_frame']:.2f} "
+                                        f"(default); targets tracked {res['off']['target_tracked']:.2f} -> {res['merge']['target_tracked']:.2f}")
+
+
+@check("C60 rotor rate from per-symbol samples (Tier 6 item 6.3): within 10 % on 80 % of cases, incl. the 400 Hz mirror pair")
+def _():
+    from droneisac.micro_doppler_raw import analyse, sample_times, slot_samples
+    from droneisac.micro_motion import MicroMotion
+    lam, tx, rx = C / 3.625e9, (-11.0, 49.0, 1.4), (19.5, 42.0, 1.2)
+    times = sample_times(40)
+    errs, got = [], []
+    for rps, spd in ((60.0, 2.0), (100.0, 3.0), (140.0, 5.0)):
+        for k in range(2):
+            mm = MicroMotion("multirotor", speed_mps=spd, rotor_rps=rps, phase=0.4 + 2.3 * k)
+            x = slot_samples(lambda t, s=spd: np.array([s * t, 40.0, 8.0]), mm, tx, rx, times, lam, snr_db=40, seed=5 + k)
+            r = analyse(x, times, lam)
+            got.append(round(r.rotor_rate_hz))
+            errs.append(abs(r.rotor_rate_hz - rps) / rps if r.rotor_flag else 1.0)
+    share = float(np.mean(np.array(errs) <= 0.1))
+    return ("PASS" if share >= 0.8 else "FAIL"), (f"DDDSU, 40 dB per sample, true 60/100/140 rev/s x 2 phases: estimates {got}; "
+                                                  f"within 10 %: {share:.0%} (v0.13.0 single-rotor fit: 33 % on chain E9)")
+
+
+@check("C61 track-before-detect (Tier 6 item 6.5): a sub-CFAR drone seen on more links, drone-free tracks unchanged")
+def _():
+    import tempfile
+    from droneisac import e3trace as E
+    from droneisac.micro_motion import MicroMotion
+    from droneisac.srs_multistatic import MultiUeConfig, MultiUeSrsSensor, SimTarget, SyntheticCapture
+    from droneisac.srs_sensing import SrsDetectionConfig
+    from droneisac.tbd import TbdConfig
+    person = SimTarget("pedestrian", ((-12.0, 38.5, 1.0), (14.0, 38.5, 1.0)), 1.3, -6.0)
+    quad = SimTarget("plastic_quad", ((-10.0, 50.0, 10.0), (8.0, 34.0, 10.0)), 4.0, -24.0,
+                     micro=MicroMotion("multirotor", speed_mps=4.0, rotor_rps=120.0, blade_amp=0.03, phase=0.9))
+    out = {}
+    with tempfile.TemporaryDirectory() as td:
+        for name, tg_list in (("drone", [person, quad]), ("free", [person])):
+            d = Path(td) / name
+            SyntheticCapture(targets=tg_list, duration_s=4.8, seed=11).write(d)
+            g = dict(E.load_targets(d / "world.json")).get("plastic_quad")
+            for mode in ("cfar", "tbd"):
+                cfg = MultiUeConfig(detection=SrsDetectionConfig(cpi_slots=128, hop_slots=64), height_mode="elevation",
+                                    tbd=TbdConfig() if mode == "tbd" else None)
+                sen = MultiUeSrsSensor(d / "network.json", cfg)
+                if name == "drone":
+                    per = sen.detect(d / "srs_iq.trace")
+                    n3 = []
+                    for tc in per[0].cpi_times:
+                        k = 0
+                        for ld in per:
+                            lk = ld.link
+                            ex = lambda q: (np.linalg.norm(q - lk.tx_pos) + np.linalg.norm(q - lk.rx_pos)  # noqa: E731
+                                            - np.linalg.norm(lk.tx_pos - lk.rx_pos))
+                            e0 = ex(g(tc)[0])
+                            r0 = (ex(g(tc + 0.05)[0]) - e0) / 0.05
+                            k += any(abs(x.t_s - tc) < 1e-6 and abs(x.excess_path_m - e0) < 2.5 and abs(x.rate_mps - r0) < 1.5
+                                     for x in ld.dets)
+                        n3.append(k >= 2)
+                    out[(name, mode)] = float(np.mean(n3))
+                else:
+                    times, est, _, _ = sen.run(d / "srs_iq.trace")
+                    out[(name, mode)] = [np.round(e, 6).tolist() for e in est]
+    gain = out[("drone", "tbd")] - out[("drone", "cfar")]
+    same = out[("free", "tbd")] == out[("free", "cfar")]
+    ok = gain >= 0.15 and same
+    return ("WARN" if ok else "FAIL"), (f"plastic quad 13 dB weaker than chain E8's drone: frames with the drone (its path and rate) "
+                                        f"detected on 2+ of 4 links {out[('drone', 'cfar')]:.0%} (CFAR) -> {out[('drone', 'tbd')]:.0%} (TBD); drone-free "
+                                        f"tracks identical: {same}. WARN: end to end the gain is small (results/tbd, 3 seeds) because "
+                                        f"weak detections fuse into poor positions on the 2x2 panel; opt-in until soft fusion (6.4)")
+
+
 def main(argv=None):
     import argparse
     import json

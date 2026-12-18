@@ -1,11 +1,11 @@
 {
- "version": "0.13.0",
+ "version": "0.14.0",
  "seed": 23,
  "uplink_capture_s": 4.8,
  "downlink_run_s": 3.0,
  "summary": {
-  "PASS": 9,
-  "WARN": 3,
+  "PASS": 11,
+  "WARN": 1,
   "FAIL": 0,
   "SKIP": 1
  },
@@ -15,7 +15,7 @@
    "title": "Downlink sensing, three sites (radar chain to classified multistatic tracks)",
    "status": "WARN",
    "gate": "every target tracked at least 80 % of frames, RMSE at most 10 m, false tracks at most 0.2 per frame, at most one class wrong",
-   "seconds": 174.2,
+   "seconds": 143.0,
    "metrics": {
     "frames": 30,
     "targets": 8,
@@ -36,7 +36,7 @@
    "title": "3GPP sensing architecture (AF request to NEF exposure)",
    "status": "PASS",
    "gate": "exposure rules hold for both AFs; every target tracked at least 80 %, RMSE at most 10 m, false tracks at most 0.2, at most one class wrong",
-   "seconds": 209.0,
+   "seconds": 149.1,
    "metrics": {
     "frames": 30,
     "illuminator": "C",
@@ -75,13 +75,13 @@
    "title": "Uplink SRS through the dApp core (capture to NDJSON track frames)",
    "status": "PASS",
    "gate": "targets tracked at least 80 % (3 m gate, as the SDK), false tracks at most 0.3 per frame",
-   "seconds": 13.0,
+   "seconds": 10.6,
    "metrics": {
     "frames": 15,
     "tracked": 1.0,
     "false_per_frame": 0.0,
-    "horizontal_rmse_m": 0.24,
-    "gospa_m": 0.32,
+    "horizontal_rmse_m": 0.4,
+    "gospa_m": 0.48,
     "maps": 60,
     "track_fields": [
      "id",
@@ -91,7 +91,7 @@
      "status",
      "velocity_mps"
     ],
-    "cpu_wall_s": 8.0
+    "cpu_wall_s": 7.0
    }
   },
   {
@@ -99,14 +99,14 @@
    "title": "Live O-RAN path through NVIDIA's E3 agent",
    "status": "PASS",
    "gate": "no slot dropped, IQ and UE parameters bit exact, same maps and tracks as offline",
-   "seconds": 29.0,
+   "seconds": 24.2,
    "metrics": {
     "trace_slots": 1920,
     "received_slots": 1920,
     "missing_slots": 0,
     "iq_bit_exact": 1920,
     "ue_params_exact": 1920,
-    "shm_row_copy_us_p50": 624.0,
+    "shm_row_copy_us_p50": 131.4,
     "frames_live": 15,
     "tracks_identical": true,
     "score_live": {
@@ -116,11 +116,11 @@
      "false_per_frame": 0.0,
      "frames_with_false_track": 0.0,
      "false_track_share": 0.0,
-     "horizontal_rmse_m": 0.238,
-     "horizontal_median_m": 0.17,
-     "within_1m": 1.0,
-     "vertical_rmse_m": 0.135,
-     "gospa_m": 0.322,
+     "horizontal_rmse_m": 0.398,
+     "horizontal_median_m": 0.207,
+     "within_1m": 0.933,
+     "vertical_rmse_m": 0.136,
+     "gospa_m": 0.479,
      "match_distance_m": 3.0
     }
    }
@@ -130,28 +130,28 @@
    "title": "O-RAN 7.2x fronthaul into the dApp (U-plane packets, BFP)",
    "status": "PASS",
    "gate": "tracking through the fronthaul within 5 points of the direct path, false tracks within 0.1",
-   "seconds": 43.3,
+   "seconds": 36.3,
    "metrics": {
     "reference_E3": {
      "frames": 15,
      "tracked": 1.0,
      "false_per_frame": 0.0,
-     "horizontal_rmse_m": 0.24,
-     "gospa_m": 0.32
+     "horizontal_rmse_m": 0.4,
+     "gospa_m": 0.48
     },
     "bfp_9": {
      "frames": 15,
      "tracked": 1.0,
      "false_per_frame": 0.0,
-     "horizontal_rmse_m": 0.24,
-     "gospa_m": 0.32
+     "horizontal_rmse_m": 0.4,
+     "gospa_m": 0.48
     },
     "bfp_16": {
      "frames": 15,
      "tracked": 1.0,
      "false_per_frame": 0.0,
-     "horizontal_rmse_m": 0.24,
-     "gospa_m": 0.32
+     "horizontal_rmse_m": 0.4,
+     "gospa_m": 0.48
     }
    }
   },
@@ -160,7 +160,7 @@
    "title": "NVIDIA Triton deployment of the dApp",
    "status": "PASS",
    "gate": "no error response; same number of maps as offline; every track frame equal to offline",
-   "seconds": 8.5,
+   "seconds": 7.7,
    "metrics": {
     "requests": 1920,
     "error_responses": 0,
@@ -172,8 +172,8 @@
      "frames": 15,
      "tracked": 1.0,
      "false_per_frame": 0.0,
-     "horizontal_rmse_m": 0.24,
-     "gospa_m": 0.32
+     "horizontal_rmse_m": 0.4,
+     "gospa_m": 0.48
     }
    }
   },
@@ -182,7 +182,7 @@
    "title": "Camera fusion inside the dApp (off, label, fused)",
    "status": "PASS",
    "gate": "label mode names tracks without moving them; fused mode tracks at least as well as radio only (2 points), no extra false tracks",
-   "seconds": 23.8,
+   "seconds": 21.3,
    "metrics": {
     "homography_fit_rmse_m": 0.346,
     "label_pairs": 96,
@@ -190,24 +190,24 @@
      "frames": 15,
      "tracked": 1.0,
      "false_per_frame": 0.0,
-     "horizontal_rmse_m": 0.24,
-     "gospa_m": 0.32,
+     "horizontal_rmse_m": 0.4,
+     "gospa_m": 0.48,
      "tracks_with_camera": 0
     },
     "label": {
      "frames": 15,
      "tracked": 1.0,
      "false_per_frame": 0.0,
-     "horizontal_rmse_m": 0.24,
-     "gospa_m": 0.32,
+     "horizontal_rmse_m": 0.4,
+     "gospa_m": 0.48,
      "tracks_with_camera": 30
     },
     "fused": {
      "frames": 15,
      "tracked": 1.0,
      "false_per_frame": 0.0,
-     "horizontal_rmse_m": 0.19,
-     "gospa_m": 0.25,
+     "horizontal_rmse_m": 0.23,
+     "gospa_m": 0.3,
      "tracks_with_camera": 30
     },
     "label_positions_equal_off": true,
@@ -217,36 +217,36 @@
   {
    "chain": "E8",
    "title": "Drone height and class through the dApp (elevation mode, uplink classifier)",
-   "status": "WARN",
+   "status": "PASS",
    "gate": "defaults with elevation mode: the 8 m quadcopter tracked at least 60 % of frames, height RMSE under 3 m (gate A5), classed drone in most frames, false tracks at most 0.3 per frame",
-   "seconds": 73.6,
+   "seconds": 35.4,
    "metrics": {
     "prior": {
-     "drone_tracked": 1.0,
-     "height_rmse_m": 7.05,
+     "drone_tracked": 0.133,
+     "height_rmse_m": 7.03,
      "drone_track_classes": {},
-     "tracked": 1.0,
-     "false_per_frame": 7.8
+     "tracked": 0.567,
+     "false_per_frame": 0.0
     },
     "elevation": {
      "drone_tracked": 1.0,
-     "height_rmse_m": 1.54,
+     "height_rmse_m": 1.77,
      "drone_track_classes": {
-      "unknown": 7,
-      "drone": 8
+      "unknown": 2,
+      "drone": 13
      },
      "tracked": 1.0,
-     "false_per_frame": 5.333
+     "false_per_frame": 0.067
     },
     "elevation_same_path_floor_15dB": {
      "drone_tracked": 1.0,
-     "height_rmse_m": 1.99,
+     "height_rmse_m": 1.97,
      "drone_track_classes": {
-      "unknown": 4,
-      "drone": 11
+      "unknown": 2,
+      "drone": 13
      },
-     "tracked": 0.967,
-     "false_per_frame": 1.133
+     "tracked": 1.0,
+     "false_per_frame": 0.067
     },
     "drone_class_majority": "drone"
    }
@@ -254,13 +254,13 @@
   {
    "chain": "E9",
    "title": "Rotor micro-Doppler from per-symbol uplink samples",
-   "status": "WARN",
-   "gate": "rotors flagged on at least 90 % of drones (3 rotor speeds x 3 phases) and on no pedestrian, car, robot or bird, 40 dB per sample; rotor rate within 10 % on at least 80 % (known open item)",
-   "seconds": 24.0,
+   "status": "PASS",
+   "gate": "rotors flagged on at least 90 % of drones (3 rotor speeds x 3 phases) and on no pedestrian, car, robot or bird, 40 dB per sample; rotor rate within 10 % on at least 80 % (multi-rotor dictionary fit, v0.14.0)",
+   "seconds": 70.5,
    "metrics": {
     "drone_flag_rate": 1.0,
     "false_flag_rate": 0.0,
-    "rate_within_10pct": 0.333,
+    "rate_within_10pct": 1.0,
     "cases": 21
    }
   },
@@ -269,7 +269,7 @@
    "title": "Drone NeuralMTI release path (plan, SDK world, model card, hash check)",
    "status": "PASS",
    "gate": "plan writes valid SDK worlds; the card carries the checkpoint hash; a wrong checkpoint is refused",
-   "seconds": 2.6,
+   "seconds": 1.8,
    "metrics": {
     "runs": 3,
     "drones": [
@@ -288,7 +288,7 @@
    "title": "3GPP sensing service with security (TS 23.137 procedures, TR 33.777)",
    "status": "PASS",
    "gate": "forged token refused; mid-session modify applied; every report sealed; nothing exposed in the exclusion zone or outside the area; reporting interval met; results deleted after the retention time",
-   "seconds": 51.1,
+   "seconds": 35.2,
    "metrics": {
     "forged_token_refused": true,
     "modify_applied": true,
@@ -315,20 +315,20 @@
    "title": "Uplink sensing from PUSCH channel estimates through NVIDIA's E3 agent (Tier 5)",
    "status": "PASS",
    "gate": "through the agent: no slot dropped, H estimates bit exact, same detections as offline; targets tracked at least 80 % (3 m gate), false tracks at most 0.3 per frame",
-   "seconds": 34.8,
+   "seconds": 27.8,
    "metrics": {
     "through_agent": {
      "records": 960,
      "received": 960,
      "hest_bit_exact": 960,
      "same_detections": true,
-     "detections_offline": 98,
-     "copy_us_p50": 614.4614999357145
+     "detections_offline": 94,
+     "copy_us_p50": 120.2254998133867
     },
     "tracking": {
      "tracked": 1.0,
      "false_per_frame": 0.0,
-     "horizontal_rmse_m": 0.236,
+     "horizontal_rmse_m": 0.237,
      "frames": 29
     }
    }

@@ -12,9 +12,15 @@ Processing at the target's range bin (after beamforming toward it):
 2. short-time spectrum per slot (zero-padded FFT over the symbols), averaged over slots; the **rotor flag**
    needs the energy 1 to 4 kHz away from the body both 6 dB above the floor above 8 kHz and at least -36 dB
    relative to the body (a moving body's own leakage grows with SNR, so a floor test alone false-flags);
-3. **rotor rate and tip Doppler** by a matched filter over every sample of every slot: blade tips on a circle
-   give the phase ``2 pi a cos(2 pi f t + phi) / lambda``; the dense-then-sparse sampling (within slots,
-   between slots) removes the 400 Hz aliasing that slot-rate samples alone have.
+3. **rotor rate and tip Doppler** (v0.14.0, Tier 6 item 6.3) by a multi-rotor dictionary fit over every sample
+   of every slot. The body is removed as one Doppler tone across the whole window (a per-slot removal also takes
+   part of the rotor echo, since a drone's blades together can be as strong as its body). Each rotor of
+   ``n_blades`` blades adds ``sum_b exp(j k cos(2 pi f t + phi + 2 pi b / n))``; rotors share the rate but not the
+   phase, so for every candidate rate ``f`` and tip Doppler ``k f`` the fit is a least-squares projection on that
+   term at a grid of phases. Periodicity alone cannot tell blade-pass rates ``F`` and ``400 - F`` Hz apart (one
+   uplink slot per 2.5 ms); the dictionary can, because the sweep rate of the micro-Doppler inside a slot
+   relative to its width is ``2 pi f`` whatever the blade length. v0.13.0 fitted a single two-blade rotor, which
+   four rotors with different phases do not match (3 of 9 E9 cases within 10 %; now 9 of 9).
 
 Synthetic samples come from :func:`slot_samples` with the micro-motion models of
 :mod:`droneisac.micro_motion`.
@@ -84,15 +90,71 @@ def remove_body(samples: np.ndarray, nfft: int = 512) -> np.ndarray:
     return out
 
 
+def body_tone(samples: np.ndarray, times: np.ndarray, span_hz: float = 1000.0, step_hz: float = 0.5) -> float:
+    """Body Doppler (Hz) as the strongest single tone over every sample of every slot, within ``+-span_hz``."""
+    t = times.ravel()
+    y = samples.ravel()
+    fb = np.arange(-span_hz, span_hz, step_hz)
+    p = np.abs(np.exp(-2j * np.pi * np.outer(fb, t)) @ y)
+    return float(fb[int(np.argmax(p))])
+
+
+def fit_rotor_rate(samples: np.ndarray, times: np.ndarray, *, n_blades: int = 2,
+                   rate_grid=np.arange(20.0, 250.0, 0.5), tip_grid=np.arange(300.0, 3600.0, 100.0),
+                   n_phase: int = 12, refine: bool = True, octave_tol: float = 1.1):
+    """Rotor rate ``f`` (rev/s) and tip Doppler (Hz) by the multi-rotor dictionary fit (see module notes).
+
+    Returns ``(rate_hz, tip_doppler_hz, explained)`` where ``explained`` is the share of the body-free energy the
+    best model explains (0 to 1)."""
+    t = times.ravel()
+    y = samples.ravel() * np.exp(-2j * np.pi * body_tone(samples, times) * t)
+    y = y / max(np.linalg.norm(y), 1e-30)
+    phis = np.linspace(0.0, 2 * np.pi / n_blades, n_phase, endpoint=False)
+    blades = 2 * np.pi * np.arange(n_blades) / n_blades
+    one = np.ones((len(t), 1))
+
+    def resid(fr, td):
+        th = 2 * np.pi * fr * t[:, None] + phis[None, :]
+        k = td / fr
+        A = sum(np.exp(1j * k * np.cos(th + b)) for b in blades)
+        q, _ = np.linalg.qr(np.hstack([A, one]))
+        return 1.0 - float(np.sum(np.abs(q.conj().T @ y) ** 2))
+
+    best = (np.inf, 0.0, 0.0)
+    for fr in rate_grid:
+        for td in tip_grid:
+            r = resid(fr, td)
+            if r < best[0]:
+                best = (r, float(fr), float(td))
+    # Octave check: a sub-multiple of the true rate fits nearly as well (its dictionary is richer), so prefer the
+    # highest multiple whose fit is within ``octave_tol`` of the best (pitch-detection practice).
+    r0, f0 = best[0], best[1]
+    for m in (2, 3, 4):
+        fm = f0 * m
+        if fm > float(rate_grid[-1]) + 1e-9:
+            break
+        rm = min((resid(fm, td * m if td * m <= tip_grid[-1] else td), td * m) for td in tip_grid)
+        if rm[0] <= r0 * octave_tol + 1e-4:
+            best = (rm[0], float(fm), float(min(rm[1], tip_grid[-1])))
+    if refine:
+        step = float(rate_grid[1] - rate_grid[0]) if len(rate_grid) > 1 else 0.5
+        for fr in np.arange(best[1] - step, best[1] + step, step / 5):
+            if fr <= 0:
+                continue
+            r = resid(fr, best[2])
+            if r < best[0]:
+                best = (r, float(fr), best[2])
+    return best[1], best[2], 1.0 - best[0]
+
+
 def analyse(samples: np.ndarray, times: np.ndarray, wavelength: float, *, nfft: int = 128,
             band_hz=(1000.0, 4000.0), floor_hz: float = 8000.0, flag_db: float = 6.0, rel_flag_db: float = -36.0,
-            rate_grid=np.arange(20.0, 250.0, 1.0), tip_grid=np.arange(400.0, 3200.0, 100.0),
+            rate_grid=np.arange(20.0, 250.0, 0.5), tip_grid=np.arange(300.0, 3600.0, 100.0),
             n_blades: int = 2) -> RotorEstimate:
     """Rotor flag, tip Doppler and rotor rate from per-symbol samples ``[n_slots, n_sym]``.
 
-    The rate fit models ``n_blades`` tips on one circle, ``sum_b exp(j 2 pi a cos(2 pi f t + phi + 2 pi b / n)
-    / lambda)``, over a grid of rate ``f`` and tip Doppler ``2 pi a f / lambda``; the best match over a grid of
-    phases wins. A two-blade rotor repeats every half turn, so the blade-pass rate is a strong rival."""
+    The flag uses the per-slot body removal and the off-body band test; the rate uses :func:`fit_rotor_rate`.
+    ``wavelength`` is kept for the interface: the rate fit works in Doppler and needs no blade length."""
     x = remove_body(samples)
     body = float(np.mean(np.abs(samples) ** 2)) + 1e-30
     n_sym = x.shape[1]
@@ -108,17 +170,5 @@ def analyse(samples: np.ndarray, times: np.ndarray, wavelength: float, *, nfft: 
     flag = off_db >= flag_db and rel_db >= rel_flag_db
     rate, tip, best = 0.0, 0.0, 0.0
     if flag:
-        t = times.ravel()
-        y = x.ravel()
-        y = y / max(np.linalg.norm(y), 1e-30)
-        phis = np.linspace(0, 2 * np.pi / n_blades, 12, endpoint=False)
-        for fr in rate_grid:
-            th = 2 * np.pi * fr * t[None, :] + phis[:, None]                  # [phi, samples]
-            for td in tip_grid:
-                a = wavelength * td / (2 * np.pi * fr)
-                m = sum(np.exp(2j * np.pi * a / wavelength * np.cos(th + 2 * np.pi * b / n_blades)) for b in range(n_blades))
-                m = m - m.mean(axis=1, keepdims=True)
-                v = np.abs(m @ y.conj()) / np.maximum(np.linalg.norm(m, axis=1), 1e-30)
-                if v.max() > best:
-                    rate, tip, best = float(fr), float(td), float(v.max())
+        rate, tip, best = fit_rotor_rate(samples, times, n_blades=n_blades, rate_grid=rate_grid, tip_grid=tip_grid)
     return RotorEstimate(bool(flag), float(off_db), float(rel_db), tip, rate, best)

@@ -156,14 +156,19 @@ hardware.
   non-drones?) needs the dataset.
 * **Height.** Gate A5 (under 3 m) is met in simulation by the dataset's 2x2 and a 2x4 at 0.145 m, not everywhere by
   a half-wavelength 2x4 (3.2 m at 50 m distance, 10 m height). Measured confirmation needs a 2x4 array and drones.
-* **Rotor rate not estimated reliably.** Rotor presence is flagged from per-symbol samples at 40 dB per sample with
-  no false flags in simulation, but only about a quarter of rotor-rate estimates are within 10 %. The per-symbol
-  model assumes all symbols are usable (SRS, DMRS, or re-modulated PUSCH) and one range bin after beamforming.
+* **Rotor rate in simulation only.** Rotor presence is flagged from per-symbol samples at 40 dB per sample with no
+  false flags, and since v0.14.0 the rotor rate is within 10 % in every case of the micro-Doppler study (multi-rotor
+  fit; 35 of 38 on a wider sweep with 2 and 3 blades, 3-blade rotors sometimes read at half rate). All rotors of a
+  drone are assumed to share one rate. The per-symbol model assumes all symbols are usable (SRS, DMRS, or
+  re-modulated PUSCH) and one range bin after beamforming.
 * **Drone NeuralMTI not trained.** The scene builder, run plan, training hand-over and release tools are in place;
   tracing and training need an NVIDIA GPU and Sionna RT, the upload needs the user's token. Rotors are not ray
   traced (the SDK's trajectory splines are too coarse).
-* **Rotor ghost tracks in the uplink chain (found by the v0.11.2 end-to-end audit).** A drone's spinning blades
-  spread its echo across the Doppler axis at one path length; matching those peaks across UEs makes ghost tracks
-  (5.3 per frame in the E8 scene). The optional same-path floor (`same_path_floor_db=15`) reduces them to about 1
-  per frame; it is off by default to keep earlier results, and the rest is open.
+* **Rotor ghost tracks in the uplink chain: closed in v0.14.0.** A drone's spinning blades spread its echo across
+  the Doppler axis at one path length; matching those peaks across UEs made ghost tracks (5.3 per frame in the E8
+  scene). Lines at a target's path from the same direction are now merged into it (0.07 per frame). Two real
+  targets on one path in the same direction (within the 2x2 panel's resolution) would also merge.
+* **Weak drones (v0.14.0).** Optional track-before-detect sees a drone a few dB under the CFAR threshold on more
+  links (48 % to 86 % of frames on 2 or more links), but weak detections fuse into poor positions with the 2x2
+  panel, so the end-to-end gain is small; it is off by default until soft fusion across sites.
 

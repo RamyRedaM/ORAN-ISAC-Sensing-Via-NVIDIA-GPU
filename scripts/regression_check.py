@@ -1,7 +1,9 @@
 """Regression check: rerun the v0.8.0 golden results (G1 to G11) and compare them with the baseline.
 
 Every Tier 3 change is merged only if each check gives its baseline result, or the change is intended and
-recorded (CHANGELOG.md, AUDIT.md). The baseline lives in ``results/baseline/v0.8.0/``.
+recorded (CHANGELOG.md, AUDIT.md). The baseline lives in ``results/baseline/v0.8.0/``. Intended changes are also
+listed in ``results/baseline/accepted_changes.json`` (check, path, accepted value, release, reason): the exact checks
+compare against the accepted value there, so a later drift from it still fails.
 
     python scripts/regression_check.py --fast                 # G1, G2, G3, G10, G11 (about 15 min)
     python scripts/regression_check.py --full --agent PATH    # all of G1 to G11 (about 65 min)
@@ -76,6 +78,24 @@ def compare_exact(base, new, path="", tol=1e-6, out=None):
     elif base != new:
         out.append(f"{path}: {base!r} -> {new!r}")
     return out
+
+
+ACCEPTED = ROOT / "results" / "baseline" / "accepted_changes.json"
+
+
+def _accepted(check: str, base):
+    """The baseline with the accepted changes of ``check`` applied (paths as ``compare_exact`` prints them)."""
+    if not ACCEPTED.exists():
+        return base, []
+    recs = [r for r in json.loads(ACCEPTED.read_text())["changes"] if r["check"] == check]
+    base = json.loads(json.dumps(base))
+    for r in recs:
+        node, parts = base, re.findall(r"/([^/\[]+)|\[(\d+)\]", r["path"])
+        keys = [k if k else int(i) for k, i in parts]
+        for k in keys[:-1]:
+            node = node[k]
+        node[keys[-1]] = r["value"]
+    return base, sorted({r["release"] for r in recs})
 
 
 def g1():
@@ -157,9 +177,11 @@ def g6():
     r, s = _run([sys.executable, "scripts/scene_b_benchmark.py", "--work", str(d / "work"), "--out", str(d)])
     if r.returncode or not (d / "summary.json").exists():
         return False, f"run failed {r.stderr[-300:]}", s
-    diff = compare_exact(_base("scene_b_summary.json"), json.loads((d / "summary.json").read_text()))
+    base, rel = _accepted("G6", _base("scene_b_summary.json"))
+    diff = compare_exact(base, json.loads((d / "summary.json").read_text()))
     shutil.rmtree(d / "work", ignore_errors=True)                       # captures, about 0.5 GB each
-    return not diff, "identical" if not diff else "; ".join(diff[:6]), s
+    note = f" (with the changes accepted in {', '.join(rel)})" if rel else ""
+    return not diff, ("identical" + note) if not diff else "; ".join(diff[:6]), s
 
 
 def g7(agent=None):

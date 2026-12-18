@@ -3,7 +3,7 @@
 <table>
 <tr><td><b>Document</b></td><td>DISAC-HLD-001, High-Level Design</td></tr>
 <tr><td><b>System</b></td><td>GPU-accelerated 5G NR Integrated Sensing and Communication (ISAC) for low-altitude drone detection</td></tr>
-<tr><td><b>Issue</b></td><td>2.6, 14 December 2026</td></tr>
+<tr><td><b>Issue</b></td><td>2.7, 18 December 2026</td></tr>
 <tr><td><b>Status</b></td><td>Research prototype. Validated in simulation; the measured-data path is implemented and unit tested</td></tr>
 <tr><td><b>Author</b></td><td>Ramy Reda (Master's research, Electrical Engineering, Electrical Communications)</td></tr>
 <tr><td><b>Companion documents</b></td><td><a href="LLD.md">LLD</a> · <a href="REQUIREMENTS.md">Requirements</a> · <a href="ROADMAP.md">Roadmap</a> · <a href="AUDIT.md">Audit</a> · <a href="LIMITATIONS.md">Limitations</a> · <a href="GPU_SETUP.md">GPU setup</a></td></tr>
@@ -18,6 +18,7 @@
 | 2.0 | Dec 2026 | Document control, requirement identifiers, interface catalogue. New uplink SRS sensing mode. Interoperability with NVIDIA Aerial (E3 replay traces, aerial-isac-sdk metrics). Restyled diagrams |
 | 2.1 | Dec 2026 | Doppler unfolding and full range window (v0.4.0). Joint multistatic association closes risk R4 (v0.5.0) |
 | 2.2 | Dec 2026 | Mode M3 extended to several UEs at once; head-to-head with the NVIDIA ISAC SDK 1.1 (v0.6.0) |
+| 2.7 | Dec 2026 | Tier 6, first release (v0.14.0): micro-Doppler-aware detection (rotor and limb lines merged into their target, on by default; closes risk R8); rotor rate from per-symbol samples by a multi-rotor fit; optional track-before-detect for weak drones (risk R9) |
 | 2.6 | Dec 2026 | Tier 5 (v0.13.0): uplink sensing from PUSCH channel estimates (Aerial Sense level 2) through NVIDIA's E3 agent, with DMRS-pair Doppler unfolding; E3 portability to the cuBB v1.0 shared-memory layout and raw-grid streams of OpenAirInterface's E3 agent (client side); camera fusion as a Holoscan application (Aerial Sense level 3); a run kit for the GPU, NeuralMTI, Holoscan and measured-dataset items |
 | 2.5 | Dec 2026 | Tier 4 (v0.12.0): TR 38.765 profile and scorecard; Rel-19 ISAC target channel (large scale) and RCS model 1; measurement levels C and D with 3GPP quantisation; TS 23.137 procedures (request content, gNB selection, Sensing Measurement ID, modify, fulfilment); security and privacy (TR 33.777, ETSI GR ISC 004); ETSI compliance matrix |
 | 2.4 | Dec 2026 | Tier 3 (v0.9.0 to v0.11.0): regression harness against frozen v0.8.0 results; camera fusion with the dataset's camera labels; uplink target classes (drone, pedestrian, car, robot, bird); drone height from the gNB array's elevation; rotor micro-Doppler from per-symbol uplink samples (feasibility); drone NeuralMTI training and release tooling |
@@ -191,6 +192,8 @@ captures is the next step of roadmap phase P1.
 | R5 | The dataset's 0.145 m panel spacing is 1.75 wavelengths | Ambiguous SRS angles | Flag the ambiguity. Resolve it with multistatic geometry or the known UE position |
 | R6 | The dApp and the fronthaul parser have run on replayed and synthetic data only | Live integration effort unknown | E3 tested against NVIDIA's own agent (v0.8.0); next: a cuBB L1, a real RU capture, and the GPU path |
 | R7 | A slow drone body inside the MTI notch: its rotor line is read as the body's Doppler on one link | Wrong fused velocity, a track that coasts away (the printed PLA quad, 11.5 m RMSE before v0.8.0) | Mitigated in v0.8.0: vertical-speed plausibility of the fused velocity (audit C34); optional per-link rate gating in the tracker |
+| R8 | A rotor drone's blade lines reported as separate detections in the uplink chain | Ghost tracks (5.3 per frame on end-to-end chain E8) | Closed in v0.14.0: lines at a target's path from the same direction are merged into it (audit C59; E8 0.07 per frame) |
+| R9 | A small drone a few dB under the CFAR threshold on every CPI | Never reported | Partly mitigated in v0.14.0: optional track-before-detect sees it on more links (audit C61); end-to-end gain small until soft fusion across sites (Tier 6 item 6.4) |
 
 ## 12. Terms and abbreviations
 

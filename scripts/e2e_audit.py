@@ -378,7 +378,7 @@ def e9(ctx):
     flags_ok = rows["drone_flag_rate"] >= 0.9 and rows["false_flag_rate"] == 0.0
     rate_ok = rows["rate_within_10pct"] >= 0.8
     return ("PASS" if flags_ok and rate_ok else "WARN" if flags_ok else "FAIL"), rows, \
-        "rotors flagged on at least 90 % of drones (3 rotor speeds x 3 phases) and on no pedestrian, car, robot or bird, 40 dB per sample; rotor rate within 10 % on at least 80 % (known open item)"
+        "rotors flagged on at least 90 % of drones (3 rotor speeds x 3 phases) and on no pedestrian, car, robot or bird, 40 dB per sample; rotor rate within 10 % on at least 80 % (multi-rotor dictionary fit, v0.14.0)"
 
 
 @chain("E10", "Drone NeuralMTI release path (plan, SDK world, model card, hash check)")

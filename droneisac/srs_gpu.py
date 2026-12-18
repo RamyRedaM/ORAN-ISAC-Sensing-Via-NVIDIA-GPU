@@ -163,16 +163,43 @@ def rd_map_xp(H, *, tone_spacing_hz: float, slot_rate_hz: float, wavelength_m: f
     return P, hits
 
 
+def _noise_sampler(shape_ask, *, tone_spacing_hz, slot_rate_hz, wavelength_m, cfg):
+    """Track-before-detect calibration (v0.14.0): CFAR-normalised maps of white noise streamed with the data's CPI
+    length and hop through :func:`rd_map_xp` (no alignment and no spatial null: the antenna number is matched to the
+    data's spread instead, see :mod:`droneisac.tbd`)."""
+    import dataclasses
+    ncfg = dataclasses.replace(cfg, spatial_null_rank=0)
+    _, S, K = shape_ask
+
+    def sampler(rng, n_ant=None):
+        a = n_ant or shape_ask[0]
+        hop = max(1, min(cfg.hop_slots, S))
+
+        def white(n):
+            return ((rng.standard_normal((1, a, n, K)) + 1j * rng.standard_normal((1, a, n, K))) / np.sqrt(2)).astype(np.complex64)
+        buf = white(S)
+        while True:
+            ex = {}
+            P, _ = rd_map_xp(buf, tone_spacing_hz=tone_spacing_hz, slot_rate_hz=slot_rate_hz, wavelength_m=wavelength_m,
+                             cfg=ncfg, align=False, extras=ex)
+            z = np.asarray(P[0]) / np.maximum(np.asarray(ex["noise"][0]), 1e-30)
+            z[:, np.arange(z.shape[1]) * ex["bin_m"] < cfg.min_excess_m] = 0.0
+            yield z
+            buf = np.concatenate([buf[:, :, hop:], white(hop)], axis=2)
+    return sampler
+
+
 def detect_batch(H, t_center, *, tone_spacing_hz: float, slot_rate_hz: float, wavelength_m: float,
-                 cfg: SrsDetectionConfig | None = None, arrays: list | None = None):
+                 cfg: SrsDetectionConfig | None = None, arrays: list | None = None, tbds: list | None = None):
     """One CPI each of ``B`` links, ``H [B, A, S, K]`` (NumPy or CuPy): the map and CFAR on the
     device in one batch, then peaks, grouping and DoA on the host from a few kB per link.
 
     Returns ``(detections per link, power maps on the host, axes)``, the same detections
-    :func:`droneisac.srs_sensing.detect_cpis` gives for each link's CPI.
+    :func:`droneisac.srs_sensing.detect_cpis` gives for each link's CPI. ``tbds``: optional
+    :class:`droneisac.tbd.LinkTbd` per link (None entries allowed); their declarations come back with ``tbd=True``.
     """
     from scipy import ndimage as ndi_cpu
-    from .srs_sensing import RdAxes, SrsDetection, azimuth_ambiguous, bartlett_azimuth, bartlett_elevation
+    from .srs_sensing import RdAxes, SrsDetection, azimuth_ambiguous, bartlett_azimuth, bartlett_elevation, merge_lines
     cfg = cfg or SrsDetectionConfig()
     xp = _xp_of(H)
     ex: dict = {}
@@ -202,18 +229,50 @@ def detect_batch(H, t_center, *, tone_spacing_hz: float, slot_rate_hz: float, wa
         n_rows, n_cols, dh, yaw = arr[:4]
         dv = arr[4] if len(arr) > 4 else None          # row spacing: elevation only when it is given
         dets = []
+        md = {}
         if kept:
             idx_i = np.array([k[0] for k in kept])
             idx_j = np.array([k[1] for k in kept])
             snaps = to_host(ex["cube"][b][:, xp.asarray(idx_i), xp.asarray(idx_j)])     # [A, n]
-            for n, (i, j) in enumerate(kept):
+            col = {k: n for n, k in enumerate(kept)}
+            md = merge_lines(kept, excess, lambda i, j: snaps[:, col[(i, j)]], cfg)   # v0.14.0, item 6.1
+            for (i, j), lines in md.items():
+                n = col[(i, j)]
                 az = bartlett_azimuth(snaps[:, n], n_rows, n_cols, dh, wavelength_m, yaw) if n_cols > 1 else float("nan")
                 det = SrsDetection(float(t_center), float(excess[j]), float(rate[i]),
                                    float(10 * np.log10(Pb[i, j] / max(noise_h[b][i, j], 1e-30))), az,
-                                   azimuth_ambiguous(dh, wavelength_m))
+                                   azimuth_ambiguous(dh, wavelength_m),
+                                   md_rates_mps=tuple(float(rate[ii]) for ii, _ in lines),
+                                   md_rel_db=tuple(float(10 * np.log10(Pb[ii, jj] / Pb[i, j])) for ii, jj in lines))
                 if dv is not None and n_rows > 1:
                     det.el_sf = bartlett_elevation(snaps[:, n], n_rows, n_cols, dh, dv, wavelength_m)
                     det.el_ambiguous = azimuth_ambiguous(dv, wavelength_m)
                 dets.append(det)
+        tb = tbds[b] if tbds else None
+        if tb is not None:                                              # v0.14.0, item 6.5
+            z = Pb / np.maximum(noise_h[b], 1e-30)
+            z[:, excess < cfg.min_excess_m] = 0.0
+            used = list(kept) + ([ln for k in md for ln in md[k]] if kept else [])
+            notch = np.abs(rate) <= (cfg.clutter_band_hz or 0.0) * wavelength_m if cfg.clutter_band_hz else None
+            shp = (int(H.shape[1]), int(H.shape[2]), int(H.shape[3]))
+            smp = _noise_sampler(shp, tone_spacing_hz=tone_spacing_hz, slot_rate_hz=slot_rate_hz,
+                                 wavelength_m=wavelength_m, cfg=cfg)
+            skey = ("srs_gpu", shp, float(tone_spacing_hz), float(slot_rate_hz), float(wavelength_m), cfg.clutter_band_hz,
+                    cfg.oversample_delay, cfg.oversample_doppler, cfg.max_excess_m, cfg.guard_mps_m, cfg.train_mps_m, cfg.pfa)
+            decl = tb.update(z, rate, excess, float(t_center), dt=cfg.hop_slots / slot_rate_hz, cfar_cells=used,
+                             notch=notch, sampler=smp, sampler_key=skey, n_max=int(H.shape[1]))
+            if decl:
+                ii = np.array([d_[0] for d_ in decl])
+                jj = np.array([d_[1] for d_ in decl])
+                sn = to_host(ex["cube"][b][:, xp.asarray(ii), xp.asarray(jj)])
+                for n, (i, j, _) in enumerate(decl):
+                    az = bartlett_azimuth(sn[:, n], n_rows, n_cols, dh, wavelength_m, yaw) if n_cols > 1 else float("nan")
+                    det = SrsDetection(float(t_center), float(excess[j]), float(rate[i]),
+                                       float(10 * np.log10(max(z[i, j], 1e-30))), az, azimuth_ambiguous(dh, wavelength_m),
+                                       tbd=True)
+                    if dv is not None and n_rows > 1:
+                        det.el_sf = bartlett_elevation(sn[:, n], n_rows, n_cols, dh, dv, wavelength_m)
+                        det.el_ambiguous = azimuth_ambiguous(dv, wavelength_m)
+                    dets.append(det)
         out.append(dets)
     return out, P_h, RdAxes(excess_m=excess, rate_mps=rate)

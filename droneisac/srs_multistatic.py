@@ -243,6 +243,8 @@ class MultiUeConfig:
     el_sigma_deg: float = 5.0
     elevation_prior_sigma_m: float = 60.0
     max_height_m: float = 150.0
+    tbd: object = None                      # droneisac.tbd.TbdConfig: track-before-detect per link (v0.14.0, item
+                                            # 6.5); None: CFAR only. Its declarations skip the min_snr_db cut.
 
 
 class MultiUeSrsSensor:
@@ -273,6 +275,10 @@ class MultiUeSrsSensor:
             if lk.imsi is None:
                 continue
             dets, times, start = [], [], 0
+            link_tbd = None
+            if self.cfg.tbd is not None:
+                from .tbd import LinkTbd
+                link_tbd = LinkTbd(self.cfg.tbd)
             while True:
                 stop = start + chunk + dc.cpi_slots - hop
                 if max_slots is not None:
@@ -289,13 +295,13 @@ class MultiUeSrsSensor:
                 d_, t_, _ = detect_cpis(H, t - t_first, tone_spacing_hz=spacing,
                                         slot_rate_hz=float(self.nr.get("slot_rate_hz", 400.0)),
                                         wavelength_m=C / lk.carrier_hz, cfg=dc,
-                                        array=(lk.n_rows, lk.n_cols, lk.dh_m, 0.0))
+                                        array=(lk.n_rows, lk.n_cols, lk.dh_m, 0.0), tbd=link_tbd)
                 dets += d_
                 times += list(t_)
                 if H.shape[1] < stop - start:
                     break
                 start += chunk
-            dets = [d for d in dets if d.snr_db >= self.cfg.min_snr_db]
+            dets = [d for d in dets if d.snr_db >= self.cfg.min_snr_db or getattr(d, "tbd", False)]
             out.append(LinkDetections(lk.imsi, lk, np.asarray(times), dets))
         tr.close()
         return self._common_frames(out)
@@ -533,7 +539,8 @@ class MultiUeSrsSensor:
             cov = cov + np.diag([0.3, 0.3, 0.0]) ** 2
             meas.append({"pos": x, "cov": cov, "vel": v, "n_links": len(h),
                          "links": sorted(dets[i][1].tx for i in h),
-                         "snr_db": max(dets[i][2].snr_db for i in h), "kinds": ["srs"]})
+                         "snr_db": max(dets[i][2].snr_db for i in h), "kinds": ["srs"],
+                         **({"tbd": True} if any(getattr(dets[i][2], "tbd", False) for i in h) else {})})
         return self._merge(meas)
 
     def _merge(self, meas: list) -> list:
@@ -550,6 +557,8 @@ class MultiUeSrsSensor:
                     o["cov"] = cov
                     o["n_links"] += m["n_links"]
                     o["links"] = sorted(set(o["links"]) | set(m["links"]))
+                    if m.get("tbd"):
+                        o["tbd"] = True
                     break
             else:
                 out.append(dict(m))

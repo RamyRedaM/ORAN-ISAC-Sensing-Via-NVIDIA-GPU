@@ -1,0 +1,179 @@
+"""Sample outputs of Tier 6, release v0.14.0, for the README.
+
+1. ``rotor_rate.png``: rotor rate from per-symbol uplink samples, chain E9's nine drones (60, 100, 140 rev/s x 3
+   phases): the v0.13.0 single-rotor fit against the v0.14.0 multi-rotor dictionary fit.
+2. ``md_merge.png``: one link's range-rate map of chain E8's scene (pedestrian and a quadcopter with spinning rotors):
+   every CFAR peak with v0.13.0 grouping, and the v0.14.0 detections with their merged micro-Doppler lines.
+3. ``tbd_study.png``: track-before-detect study (``results/tbd/tbd_study.json``, 3 seeds): the weak drone tracked and
+   the false tracks per frame, CFAR only against CFAR plus TBD, per echo level.
+
+Writes the figures and ``samples.json`` to ``results/tier6_samples``.
+"""
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import matplotlib  # noqa: E402
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+
+from droneisac import e3trace as E  # noqa: E402
+from droneisac.micro_doppler_raw import analyse, remove_body, sample_times, slot_samples  # noqa: E402
+from droneisac.micro_motion import MicroMotion  # noqa: E402
+from droneisac.srs_multistatic import MultiUeSrsSensor, SimTarget, SyntheticCapture  # noqa: E402
+from droneisac.srs_sensing import SrsDetectionConfig, detect_cpis  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "results" / "tier6_samples"
+LAM, TX, RX = 3e8 / 3.625e9, (-11.0, 49.0, 1.4), (19.5, 42.0, 1.2)
+C_ = ["#1f5f99", "#d9822b", "#3a8f5c", "#8a8a8a"]
+
+
+def single_rotor_fit(samples, times, rate_grid=np.arange(20.0, 250.0, 1.0), tip_grid=np.arange(400.0, 3200.0, 100.0)):
+    """The v0.13.0 rate fit, kept here for the comparison: one two-blade rotor after a per-slot body removal."""
+    x = remove_body(samples)
+    t, y = times.ravel(), x.ravel()
+    y = y / max(np.linalg.norm(y), 1e-30)
+    phis = np.linspace(0, np.pi, 12, endpoint=False)
+    best = (0.0, 0.0)
+    for fr in rate_grid:
+        th = 2 * np.pi * fr * t[None, :] + phis[:, None]
+        for td in tip_grid:
+            a = LAM * td / (2 * np.pi * fr)
+            m = sum(np.exp(2j * np.pi * a / LAM * np.cos(th + np.pi * b)) for b in range(2))
+            m = m - m.mean(axis=1, keepdims=True)
+            v = float((np.abs(m @ y.conj()) / np.maximum(np.linalg.norm(m, axis=1), 1e-30)).max())
+            if v > best[0]:
+                best = (v, float(fr))
+    return best[1]
+
+
+def fig_rotor(res):
+    times = sample_times(40)
+    rows = []
+    for rps, spd in ((60, 2.0), (100, 3.0), (140, 5.0)):
+        for k in range(3):
+            mm = MicroMotion("multirotor", speed_mps=spd, rotor_rps=rps, phase=0.7 + 2.1 * k)
+            x = slot_samples(lambda t, s=spd: np.array([s * t, 40.0, 8.0]), mm, TX, RX, times, LAM, snr_db=40, seed=23 + k)
+            rows.append((rps, k, single_rotor_fit(x, times), analyse(x, times, LAM).rotor_rate_hz))
+    res["rotor_rate"] = [{"true": r, "phase": k, "v0_13": o, "v0_14": n} for r, k, o, n in rows]
+    fig, ax = plt.subplots(figsize=(9, 4.2))
+    xs = np.arange(len(rows))
+    ax.bar(xs - 0.2, [r[2] for r in rows], 0.38, color=C_[3], label="v0.13.0: one two-blade rotor")
+    ax.bar(xs + 0.2, [r[3] for r in rows], 0.38, color=C_[0], label="v0.14.0: multi-rotor dictionary")
+    for i, r in enumerate(rows):
+        ax.plot([i - 0.45, i + 0.45], [r[0], r[0]], color="k", lw=1.5)
+        ax.fill_between([i - 0.45, i + 0.45], 0.9 * r[0], 1.1 * r[0], color="k", alpha=0.08)
+    ax.set_xticks(xs, [f"{r[0]} rev/s\nphase {r[1] + 1}" for r in rows], fontsize=8)
+    ax.set_ylabel("rotor rate estimate (rev/s)")
+    within = lambda j: np.mean([abs(r[j] - r[0]) / r[0] <= 0.1 for r in rows])  # noqa: E731
+    ax.set_title(f"Rotor rate, chain E9's nine drones (black: truth, grey band: +-10 %): "
+                 f"within 10 % {within(2):.0%} -> {within(3):.0%}", fontsize=10)
+    ax.legend(fontsize=8, loc="upper left")
+    fig.tight_layout()
+    fig.savefig(OUT / "rotor_rate.png", dpi=130)
+    plt.close(fig)
+
+
+def fig_merge(res):
+    person = SimTarget("pedestrian", ((-12.0, 38.5, 1.0), (14.0, 38.5, 1.0)), 1.3, -6.0,
+                       micro=MicroMotion("human", speed_mps=1.3, phase=0.4))
+    drone = SimTarget("drone", ((-10.0, 50.0, 8.0), (8.0, 34.0, 8.0)), 3.5, -11.0,
+                      micro=MicroMotion("multirotor", speed_mps=3.5, rotor_rps=110.0, phase=1.3))
+    with tempfile.TemporaryDirectory() as td:
+        d = Path(td)
+        SyntheticCapture(targets=[person, drone], duration_s=1.6, seed=23).write(d)
+        sen = MultiUeSrsSensor(d / "network.json")
+        lk = [x for x in sen.links if x.imsi][1]
+        tr = E.E3Trace(d / "srs_iq.trace")
+        H, t, _, ue = tr.read_csi(imsi=lk.imsi, start=0, stop=128 * 3)
+        tr.close()
+        tg = dict(E.load_targets(d / "world.json"))
+    kw = dict(tone_spacing_hz=60e3, slot_rate_hz=400.0, wavelength_m=LAM, array=(lk.n_rows, lk.n_cols, lk.dh_m, 0.0))
+    old, _, maps = detect_cpis(H, t - t[0], cfg=SrsDetectionConfig(cpi_slots=128, hop_slots=128, md_path_m=None),
+                               keep_maps=True, **kw)
+    new, times, _ = detect_cpis(H, t - t[0], cfg=SrsDetectionConfig(cpi_slots=128, hop_slots=128), **kw)
+    k = 1
+    tc, P, ax = maps[k]
+    o = [x for x in old if abs(x.t_s - tc) < 1e-6 and x.snr_db >= 13]
+    n = [x for x in new if abs(x.t_s - tc) < 1e-6 and x.snr_db >= 13]
+    ex = lambda q: (np.linalg.norm(q - lk.tx_pos) + np.linalg.norm(q - lk.rx_pos)  # noqa: E731
+                    - np.linalg.norm(np.subtract(lk.tx_pos, lk.rx_pos)))
+    truth = {nm: ex(g(tc)[0]) for nm, g in tg.items()}
+    res["md_merge"] = {"link": lk.imsi, "cpi_time_s": round(float(tc), 3), "peaks_v0_13": len(o), "detections_v0_14": len(n),
+                       "lines_per_detection": [len(x.md_rates_mps) for x in n], "truth_path_m": {a: round(b, 1) for a, b in truth.items()}}
+    fig, axs = plt.subplots(1, 2, figsize=(11, 4.4), sharey=True)
+    Pd = 10 * np.log10(P / np.median(P) + 1e-12)
+    for a, title, dets in ((axs[0], f"v0.13.0: {len(o)} detections, each rotor line its own", o),
+                           (axs[1], f"v0.14.0: {len(n)} detections, lines merged into their target", n)):
+        a.imshow(Pd, aspect="auto", origin="lower", cmap="Greys", vmin=0, vmax=35,
+                 extent=[ax.excess_m[0], ax.excess_m[-1], ax.rate_mps[-1], ax.rate_mps[0]])
+        for nm, e0 in truth.items():
+            a.axvline(e0, color=C_[2] if nm == "drone" else C_[1], lw=1, ls="--", label=f"{nm} (truth path)")
+        for x in dets:
+            a.plot(x.excess_path_m, x.rate_mps, "o", mfc="none", mec=C_[0], ms=9, mew=1.8)
+            for r in x.md_rates_mps:
+                a.plot([x.excess_path_m, x.excess_path_m], [x.rate_mps, r], color=C_[0], lw=0.8, alpha=0.6)
+                a.plot(x.excess_path_m, r, "x", color=C_[0], ms=5)
+        a.set_xlim(0, 70)
+        a.set_title(title, fontsize=9.5)
+        a.set_xlabel("excess path (m)")
+    axs[0].set_ylabel("bistatic rate (m/s)")
+    axs[0].legend(fontsize=7.5, loc="lower right")
+    fig.suptitle(f"One link of chain E8's scene, CPI at {tc:.2f} s (circles: detections; crosses: merged micro-Doppler lines)",
+                 fontsize=10)
+    fig.tight_layout()
+    fig.savefig(OUT / "md_merge.png", dpi=130)
+    plt.close(fig)
+
+
+def fig_tbd(res):
+    d = json.loads((ROOT / "results" / "tbd" / "tbd_study.json").read_text())
+    levels = sorted(d["levels"], key=float, reverse=True)
+    agg = {}
+    for lv in levels:
+        seeds = d["levels"][lv]
+        for m in ("cfar", "tbd"):
+            agg[(lv, m)] = (np.mean([s[m]["drone_tracked"] for s in seeds.values()]),
+                            np.mean([s[m]["false_per_frame"] for s in seeds.values()]))
+    free = {m: np.mean([s[m]["false_per_frame"] for s in d["drone_free"].values()]) for m in ("cfar", "tbd")}
+    res["tbd"] = {"levels_db": levels, "mean_over_seeds": {f"{lv} {m}": [round(a, 3), round(b, 3)] for (lv, m), (a, b) in agg.items()},
+                  "drone_free_false_per_frame": {m: round(v, 3) for m, v in free.items()}, "seeds": len(d["drone_free"])}
+    fig, axs = plt.subplots(1, 2, figsize=(10, 3.8))
+    xs = np.arange(len(levels))
+    for j, (a, lab) in enumerate(((axs[0], "weak drone tracked (share of frames)"), (axs[1], "false tracks per frame"))):
+        a.bar(xs - 0.2, [agg[(lv, "cfar")][j] for lv in levels], 0.38, color=C_[3], label="CFAR only")
+        a.bar(xs + 0.2, [agg[(lv, "tbd")][j] for lv in levels], 0.38, color=C_[0], label="CFAR + TBD")
+        a.set_xticks(xs, [f"{lv} dB" for lv in levels])
+        a.set_xlabel("drone echo (relative to the direct path at 1 m)")
+        a.set_title(lab, fontsize=10)
+    axs[1].axhline(free["cfar"], color=C_[3], ls=":", lw=1)
+    axs[1].axhline(free["tbd"], color=C_[0], ls=":", lw=1, label="drone-free scene")
+    axs[0].legend(fontsize=8)
+    axs[1].legend(fontsize=8)
+    fig.suptitle(f"Track-before-detect, dApp path, {res['tbd']['seeds']} seeds (results/tbd/tbd_study.json)", fontsize=10)
+    fig.tight_layout()
+    fig.savefig(OUT / "tbd_study.png", dpi=130)
+    plt.close(fig)
+
+
+def main():
+    OUT.mkdir(parents=True, exist_ok=True)
+    res = {}
+    fig_tbd(res)
+    fig_merge(res)
+    fig_rotor(res)
+    (OUT / "samples.json").write_text(json.dumps(res, indent=1, default=float))
+    print(json.dumps(res, indent=1, default=float))
+
+
+if __name__ == "__main__":
+    main()

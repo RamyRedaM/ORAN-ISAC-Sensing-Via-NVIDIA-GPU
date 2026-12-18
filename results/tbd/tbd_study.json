@@ -1,0 +1,187 @@
+{
+ "drone_path": [
+  [
+   -10.0,
+   50.0,
+   10.0
+  ],
+  [
+   8.0,
+   34.0,
+   10.0
+  ]
+ ],
+ "duration_s": 6.0,
+ "levels": {
+  "-20.0": {
+   "11": {
+    "cfar": {
+     "tracked_all": 0.708,
+     "false_per_frame": 1.694,
+     "tbd_declarations": 0,
+     "drone_tracked": 0.481
+    },
+    "tbd": {
+     "tracked_all": 0.708,
+     "false_per_frame": 1.75,
+     "tbd_declarations": 25,
+     "drone_tracked": 0.556
+    }
+   },
+   "12": {
+    "cfar": {
+     "tracked_all": 0.917,
+     "false_per_frame": 0.861,
+     "tbd_declarations": 0,
+     "drone_tracked": 1.0
+    },
+    "tbd": {
+     "tracked_all": 0.875,
+     "false_per_frame": 1.111,
+     "tbd_declarations": 29,
+     "drone_tracked": 1.0
+    }
+   },
+   "13": {
+    "cfar": {
+     "tracked_all": 0.847,
+     "false_per_frame": 0.278,
+     "tbd_declarations": 0,
+     "drone_tracked": 1.0
+    },
+    "tbd": {
+     "tracked_all": 0.861,
+     "false_per_frame": 0.5,
+     "tbd_declarations": 21,
+     "drone_tracked": 1.0
+    }
+   }
+  },
+  "-24.0": {
+   "11": {
+    "cfar": {
+     "tracked_all": 0.569,
+     "false_per_frame": 0.5,
+     "tbd_declarations": 0,
+     "drone_tracked": 0.074
+    },
+    "tbd": {
+     "tracked_all": 0.653,
+     "false_per_frame": 0.75,
+     "tbd_declarations": 68,
+     "drone_tracked": 0.407
+    }
+   },
+   "12": {
+    "cfar": {
+     "tracked_all": 0.639,
+     "false_per_frame": 0.694,
+     "tbd_declarations": 0,
+     "drone_tracked": 1.0
+    },
+    "tbd": {
+     "tracked_all": 0.875,
+     "false_per_frame": 0.417,
+     "tbd_declarations": 64,
+     "drone_tracked": 1.0
+    }
+   },
+   "13": {
+    "cfar": {
+     "tracked_all": 0.597,
+     "false_per_frame": 0.722,
+     "tbd_declarations": 0,
+     "drone_tracked": 0.37
+    },
+    "tbd": {
+     "tracked_all": 0.583,
+     "false_per_frame": 0.528,
+     "tbd_declarations": 50,
+     "drone_tracked": 0.222
+    }
+   }
+  },
+  "-28.0": {
+   "11": {
+    "cfar": {
+     "tracked_all": 0.819,
+     "false_per_frame": 0.222,
+     "tbd_declarations": 0,
+     "drone_tracked": 0.741
+    },
+    "tbd": {
+     "tracked_all": 0.889,
+     "false_per_frame": 0.278,
+     "tbd_declarations": 56,
+     "drone_tracked": 1.0
+    }
+   },
+   "12": {
+    "cfar": {
+     "tracked_all": 0.75,
+     "false_per_frame": 0.472,
+     "tbd_declarations": 0,
+     "drone_tracked": 1.0
+    },
+    "tbd": {
+     "tracked_all": 0.875,
+     "false_per_frame": 0.111,
+     "tbd_declarations": 60,
+     "drone_tracked": 1.0
+    }
+   },
+   "13": {
+    "cfar": {
+     "tracked_all": 0.597,
+     "false_per_frame": 0.5,
+     "tbd_declarations": 0,
+     "drone_tracked": 0.37
+    },
+    "tbd": {
+     "tracked_all": 0.583,
+     "false_per_frame": 0.472,
+     "tbd_declarations": 48,
+     "drone_tracked": 0.296
+    }
+   }
+  }
+ },
+ "drone_free": {
+  "11": {
+   "cfar": {
+    "tracked_all": 1.0,
+    "false_per_frame": 0.0,
+    "tbd_declarations": 0
+   },
+   "tbd": {
+    "tracked_all": 1.0,
+    "false_per_frame": 0.0,
+    "tbd_declarations": 25
+   }
+  },
+  "12": {
+   "cfar": {
+    "tracked_all": 0.889,
+    "false_per_frame": 0.083,
+    "tbd_declarations": 0
+   },
+   "tbd": {
+    "tracked_all": 0.889,
+    "false_per_frame": 0.056,
+    "tbd_declarations": 27
+   }
+  },
+  "13": {
+   "cfar": {
+    "tracked_all": 1.0,
+    "false_per_frame": 0.0,
+    "tbd_declarations": 0
+   },
+   "tbd": {
+    "tracked_all": 1.0,
+    "false_per_frame": 0.0,
+    "tbd_declarations": 23
+   }
+  }
+ }
+}

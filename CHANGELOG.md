@@ -12,7 +12,8 @@ release commit; "Audit" is the result of `scripts/audit.py` recorded in [docs/AU
 
 | System version | Date | Commit | HLD issue | LLD issue | Audit | Tests | NVIDIA components tested against |
 |---|---|---|---|---|---|---|---|
-| **0.13.0** | 2026-12-14 | tag `v0.13.0` | 2.6 | 2.7 | 56 PASS, 2 WARN, 0 FAIL (C40, C49) | 100 | NVIDIA E3 agent standalone (PUSCH H-estimate ring, bit exact), E3 trace v1.2.0 PUSCH records; OAI L1-KPM shared-memory layout (header v1); Holoscan 5.1 run kit (not run: no GPU) |
+| **0.14.0** | 2026-12-18 | tag `v0.14.0` | 2.7 | 2.8 | 58 PASS, 3 WARN, 0 FAIL (C40, C49, C61) | 111 | as 0.13.0; dApp with the micro-Doppler merge and optional TBD through NVIDIA's E3 agent (G7: 2400 of 2400 slots, bit exact, same tracks as offline; chain E13 PUSCH bit exact) |
+| 0.13.0 | 2026-12-14 | tag `v0.13.0` | 2.6 | 2.7 | 56 PASS, 2 WARN, 0 FAIL (C40, C49) | 100 | NVIDIA E3 agent standalone (PUSCH H-estimate ring, bit exact), E3 trace v1.2.0 PUSCH records; OAI L1-KPM shared-memory layout (header v1); Holoscan 5.1 run kit (not run: no GPU) |
 | 0.12.1 | 2026-12-13 | tag `v0.12.1` | 2.5 | 2.6 | 51 PASS, 2 WARN, 0 FAIL (C40, C49) | 87 | as 0.12.0; sample outputs of the Tier 4 features |
 | 0.12.0 | 2026-12-13 | tag `v0.12.0` | 2.5 | 2.6 | 51 PASS, 2 WARN, 0 FAIL (C40, C49) | 87 | as 0.11.2; TR 38.765 profile, TR 38.901 Rel-19 RCS model 1, TS 23.137 procedures |
 | 0.11.2 | 2026-12-13 | tag `v0.11.2` | 2.4 | 2.5 | 46 PASS, 1 WARN, 0 FAIL (C40) | 72 | as 0.11.1; end-to-end audit 7 PASS, 3 WARN, 0 FAIL, 1 SKIP |
@@ -34,7 +35,8 @@ produced it:
 
 | System version | Three-site run: track coverage | Three-site run: false tracks per frame | Multi-UE uplink SRS (synthetic Scene B) |
 |---|---|---|---|
-| 0.9.0 to 0.12.1 | 97.5 % every target (unchanged, regression G4) | 0 | 100 % tracked, 0 false (unchanged, G6); drone height under 3 m with 0.145 m arrays in elevation mode |
+| 0.14.0 | 97.5 % every target (unchanged, G4) | 0 | 100 % tracked, 0 false; RMSE 0.224 -> 0.222 m (clean), 0.224 -> 0.240 m (impaired), accepted under rule 5 (G6); rotor drone (E8) 0.07 false tracks per frame, was 5.3 |
+| 0.9.0 to 0.13.0 | 97.5 % every target (unchanged, regression G4) | 0 | 100 % tracked, 0 false (unchanged, G6); drone height under 3 m with 0.145 m arrays in elevation mode |
 | 0.8.0 | 97.5 % every target (PLA quad 0.44 m RMSE) | 0 | 100 % tracked, 0 false; same through NVIDIA's E3 agent (bit exact) |
 | 0.7.0 | 85 to 97.5 % (PLA quad 85 %, 11.5 m RMSE) | 0.59 | 100 % tracked, 0 false |
 | 0.6.0 | 85 to 97.5 % | 0.59 | 100 % tracked, 0 false (first release) |
@@ -43,16 +45,57 @@ produced it:
 
 ---
 
-## [Unreleased]
+## [0.14.0] - 2026-12-18
+
+Tier 6, first release (detection): items 6.1, 6.3 and 6.5 of the Tier 6 plan. Also carries the 15 December Tier 5
+close-out (GPU run, drone NeuralMTI, Holoscan run, measured dataset, OAI's own agent and RU-level IQ carried over,
+each with its unblocker, in `docs/ROADMAP.md`) and the Tiers 8 to 10 roadmap from the December 2026 review.
+
+### Added
+- **6.1 Micro-Doppler-aware detection** (`srs_sensing.merge_lines`, used by `detect_cpis`, `srs_gpu.detect_batch` and
+  `pusch_sensing`). A weaker peak within `md_path_m` (1.6 m) of a stronger kept peak's path whose antenna snapshot
+  correlates at `md_corr_min` (0.8) or more is merged into it as a micro-Doppler line; `SrsDetection.md_rates_mps` and
+  `md_rel_db` carry the lines. **On by default**; `md_path_m=None` restores v0.13.0. Replaces the same-path floor
+  (kept as an option). Chain E8: false tracks 5.33 -> 0.07 per frame, drone tracked every frame, height RMSE 1.77 m.
+- **6.5 Track-before-detect** (`droneisac/tbd.py`): per-link score recursion along rate-consistent paths, threshold
+  from noise streamed through the detector's own processing with the antenna number matched to the data's spread,
+  CFAR targets and their sidelobes blanked; in `detect_cpis(tbd=)`, `detect_batch(tbds=)`, `SrsDappCore` and
+  `MultiUeSrsSensor` through `MultiUeConfig.tbd`. **Off by default.** `SrsDetection.tbd`; dApp observations carry
+  `"tbd": true`.
+- `scripts/tbd_study.py` (CFAR against TBD, 3 seeds, `results/tbd/tbd_study.json`); `scripts/tier6_samples.py`
+  (`results/tier6_samples`).
+- Audit checks C59 (merge), C60 (rotor rate), C61 (TBD, WARN). `tests/test_tier6.py` (10 tests).
 
 ### Changed
-- Tier 5 closed on CPU. The GPU run (5.1), drone NeuralMTI (5.2), Holoscan run (5.5), measured dataset (5.6), OAI's own
-  agent (5.4) and RU-level IQ (5.7) are carried over, each with its unblocker, in `docs/ROADMAP.md`.
-- Roadmap: Tiers 8 to 10 added from the December 2026 review (14 items, about 53 person-weeks).
+- **6.3 Rotor rate** (`micro_doppler_raw.fit_rotor_rate`, `body_tone`): the body is removed as one Doppler tone over the
+  whole window and the rate comes from a multi-rotor dictionary fit (any blade count) with an octave check; the
+  v0.13.0 single two-blade rotor fit is gone. Chain E9 rate within 10 %: 3 of 9 -> 9 of 9 (PASS); micro-Doppler
+  study 22 % -> 100 %. `analyse()` keeps its interface; `RotorEstimate.match` is now the explained energy share.
+- `Tracker`: a measurement that includes TBD detections (`"tbd": true`) confirms a track only by M-of-N hits, not by
+  link count.
+- `tests/test_same_path_floor.py` now compares v0.13.0 grouping, the floor and the default merge.
+- Chain E9 gate text: the rotor rate is no longer a known open item.
 
-### Verified (15 December 2026, no code change since v0.13.0)
-- Unit tests 100 passed; audit 56 PASS, 2 WARN (C40, C49), 0 FAIL; regression (fast) G1, G2, G3, G10, G11 PASS;
-  end-to-end 9 PASS, 3 WARN (E1, E8, E9), 0 FAIL, 1 SKIP (E11), the same as the v0.13.0 record.
+### Effect on earlier results (design rule 5: intended, before -> after)
+- Chain E8 (rotor drone, dApp, elevation mode): false tracks 5.33 -> 0.07 per frame; height RMSE 1.54 -> 1.77 m; classed
+  drone 8 -> 13 of 15 frames. In the 1 m height-prior mode (ground targets) the 8 m drone is no longer tracked by
+  chance associations of rotor lines (100 % -> 13 % of frames); drones need `height_mode="elevation"`.
+- Chain E9: rotor rate within 10 % 3 -> 9 of 9. Micro-Doppler study: 22 % -> 100 % at 40 dB.
+- Regression G6 (synthetic Scene B, frozen since v0.8.0): horizontal RMSE 0.2237 -> 0.2222 m (clean capture) and
+  0.2235 -> 0.2402 m (impaired), GOSPA 0.2859 -> 0.2807 m and 0.2859 -> 0.2960 m; tracked share and false tracks
+  unchanged. The extended pedestrian and car spread Doppler peaks that now merge. Recorded in
+  `results/baseline/accepted_changes.json`, which the regression check reads.
+- Chains E3 to E7 (ground scene, seed 23): GOSPA 0.32 -> 0.48 m and E4 within 1 m 1.00 -> 0.93, from a 1 m shift of the
+  car's track in the last 3 of 15 frames (a weak peak 44 dB under the car, merged, had been used by the joint
+  association); tracked share, false tracks and horizontal RMSE unchanged. Chain E13 (PUSCH): 98 -> 94 offline
+  detections, tracks unchanged.
+- Unchanged: downlink results (G3, G4, G5, G9 identical or within tolerance), the trace and the dApp through NVIDIA's
+  E3 agent (G7), interfaces (G10), chains E1, E2, E10 to E12.
+
+### Verified
+- Unit tests 111 passed; audit 58 PASS, 3 WARN (C40, C49, C61), 0 FAIL; regression G1 to G11: 10 PASS with G6 against
+  the accepted values, G8 FAIL on timing only (bit exact; the v0.13.0 code fails the same way on this VM,
+  `results/regression/v0.14.0.md`); end-to-end 11 PASS, 1 WARN (E1), 0 FAIL, 1 SKIP (E11).
 
 ## [0.13.0] - 2026-12-14
 

@@ -10,7 +10,7 @@ Function-level audit of every function (coverage, static analysis, targeted chec
 
 ## 1. Result after fixes
 
-**56 PASS · 2 WARN · 0 FAIL** in v0.13.0 (C40 WARN: the uplink class gates are close but not all met on synthetic data; C49 WARN: TR 38.765 missed detection and type-1 false alarm not met). History: checks C01 to C25 before fixes: 17 PASS · 1 WARN · 5 FAIL; C26 to C28 added in v0.3.0; C13 and C23 fixed and C29 added in v0.4.0; C24 fixed and C30 added in v0.5.0; C31 and C32 added in v0.6.0; C33 in v0.7.0; C34 to C37 in v0.8.0; C38, C39, C46, C47 in v0.9.0; C40 to C44 in v0.10.0; C45 in v0.11.0; C48 to C53 in v0.12.0; C54 to C58 in v0.13.0
+**58 PASS · 3 WARN · 0 FAIL** in v0.14.0 (C40 WARN: the uplink class gates are close but not all met on synthetic data; C49 WARN: TR 38.765 missed detection and type-1 false alarm not met; C61 WARN: track-before-detect sees a sub-CFAR drone on more links but gains little end to end). History: checks C01 to C25 before fixes: 17 PASS · 1 WARN · 5 FAIL; C26 to C28 added in v0.3.0; C13 and C23 fixed and C29 added in v0.4.0; C24 fixed and C30 added in v0.5.0; C31 and C32 added in v0.6.0; C33 in v0.7.0; C34 to C37 in v0.8.0; C38, C39, C46, C47 in v0.9.0; C40 to C44 in v0.10.0; C45 in v0.11.0; C48 to C53 in v0.12.0; C54 to C58 in v0.13.0; C59 to C61 in v0.14.0
 
 | # | Check | Result | Measured |
 |---|---|---|---|
@@ -66,6 +66,9 @@ Function-level audit of every function (coverage, static analysis, targeted chec
 | C56 | PUSCH H estimates through NVIDIA's E3 agent (result files) | PASS | FDMA and TDMA: 960 of 960 slots, every H estimate bit exact, the same detections as offline (88 and 98) |
 | C57 | E3 portability: cuBB v1.0 (OAI) shared-memory header; SRS cut from a raw post-FFT grid | PASS | 64-byte header and FH row offsets read right; tracks from a grid built as OAI's producer builds it (int16, FP16 at 1/2048) identical to the SRS-row path. OAI's own agent not run |
 | C58 | Holoscan camera fusion stages (local scheduler) | PASS | fused track frames identical to the v0.9.0 camera fusion; the Holoscan run itself needs the NVIDIA driver |
+| C59 | Micro-Doppler-aware detection (Tier 6 item 6.1): rotor lines merged into their drone | PASS | pedestrian and an 8 m quad with rotors through the dApp in elevation mode: false tracks 3.70 per frame with v0.13.0 grouping, 0.20 with the default merge; targets tracked 0.95 and 0.90 |
+| C60 | Rotor rate from per-symbol samples (Tier 6 item 6.3) | PASS | 60, 100 and 140 rev/s x 2 phases at 40 dB, DDDSU: all six estimates exact, including the 60 / 140 pair whose blade-pass rates alias about 400 Hz (v0.13.0 single-rotor fit: 3 of 9 on chain E9) |
+| C61 | Track-before-detect (Tier 6 item 6.5) | WARN | plastic quad 13 dB weaker than chain E8's drone: frames with it detected (path and rate) on 2 or more of 4 links 48 % with CFAR, 86 % with TBD; drone-free tracks identical. End to end the gain is small (`results/tbd`, 3 seeds), so TBD is opt-in |
 | C31 | Multi-UE E3 trace: four UEs on SRS symbols 8 to 11, UE map, read back by this reader and by the SDK's `SrsTrace` | PASS | fp16 round trip max error 6.2e-4 in both readers |
 | C32 | Multi-UE SRS multistatic tracking on a synthetic Scene B capture with impairments (pedestrian and car, 3.2 s) | PASS | tracked 0.95, 0.10 false tracks per frame, horizontal RMSE 1.16 m over 10 frames; gate: tracked ≥ 0.85, false ≤ 0.2, RMSE < 1.5 m (the SDK's measured Scene B results: 0.85 to 1.37 m) |
 | C30 | Association ablation on the C24 frames: greedy vs joint association, each with GNN, Stone Soup JPDA and GM-PHD | PASS | greedy: 0.18 tracked, 2.1 to 2.5 false tracks per frame at the 3 m SDK gate; joint: 0.87 to 0.93 tracked, 0.00 false tracks for all three trackers |
@@ -126,7 +129,9 @@ Function-level audit of every function (coverage, static analysis, targeted chec
 | Fuse-then-detect ghosts | at strong echoes, persistent ghosts where two targets' ellipses cross survive the velocity filter and become tracks | Doppler-resolved fusion (position and velocity grid) or use it only for measurements detect-then-fuse leaves unexplained |
 | CPU speed | 0.56 to 0.81 s per link per CPI vs a 64 ms budget | GPU execution, batched cuFFT, CUDA Graphs |
 | Uplink target classes (C40 WARN) | synthetic only; drone recall 89.6 % (gate 90 %), false drone calls 2.0 % (at the 2 % limit), calibration error 0.065 (gate 0.05); pedestrian and robot confused | the measured dataset for pedestrians, cars and robots; flight data for drones; recalibrate after height mode; more features for pedestrian vs robot |
-| Rotor rate from per-symbol samples | rotors flagged reliably, rate within 10 % only about 22 % of the time | longer contiguous uplink windows, full time-domain samples, better rotor model |
+| ~~Rotor rate from per-symbol samples~~ | **Closed in v0.14.0** (C60, chain E9): multi-rotor fit, 100 % within 10 % in the micro-Doppler study (was 22 %) | |
+| ~~Rotor ghost tracks, uplink~~ | **Closed in v0.14.0** (C59, chain E8): 5.3 -> 0.07 false tracks per frame | |
+| Weak drones end to end (C61 WARN) | track-before-detect finds a sub-CFAR drone per link, but weak detections fuse into poor positions on the 2x2 panel: drone tracked 0.48 -> 0.54 at -24 dB (3 seeds) | soft fusion of detection statistics across sites (Tier 6 item 6.4); arrays with less grating ambiguity |
 | Height with a half-wavelength 2x4 | 3.23 m height RMSE at 50 m distance and 10 m height (gate A5: 3 m) | prefer the 0.145 m row spacing; measured 2x4 data |
 | TR 38.765 profile (C49 WARN) | single CPI: missed detection 14.0 % and type-1 false alarm 20 % (2 of 10 drops) against 5 %; tracked 3-D velocity 25 m/s against 5 m/s | change detector for slow and crossing drones; multistatic links for 3-D velocity (Tier 6, items 6.4 and 6.7); the full Rel-19 channel |
 | Drone NeuralMTI | tooling only; not traced, trained or published | NVIDIA GPU with Sionna RT; user's Hugging Face token |

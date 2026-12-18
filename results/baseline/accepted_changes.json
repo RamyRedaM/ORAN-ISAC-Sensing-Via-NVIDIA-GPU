@@ -1,0 +1,37 @@
+{
+ "note": "Intended changes to the frozen v0.8.0 golden results, recorded under design rule 5 (before and after in CHANGELOG.md). The regression checks compare against these values.",
+ "changes": [
+  {
+   "check": "G6",
+   "path": "/rows[0]/horizontal_rmse_m",
+   "before": 0.2237196745853635,
+   "value": 0.22215642750152315,
+   "release": "v0.14.0",
+   "reason": "Tier 6 item 6.1: micro-Doppler-aware grouping on by default merges same-direction Doppler-spread peaks of the extended pedestrian and car; tracked share and false tracks unchanged"
+  },
+  {
+   "check": "G6",
+   "path": "/rows[0]/gospa_m",
+   "before": 0.28594012745870967,
+   "value": 0.2807298402977762,
+   "release": "v0.14.0",
+   "reason": "as above"
+  },
+  {
+   "check": "G6",
+   "path": "/rows[4]/horizontal_rmse_m",
+   "before": 0.22353278075156813,
+   "value": 0.24017776446555297,
+   "release": "v0.14.0",
+   "reason": "as above"
+  },
+  {
+   "check": "G6",
+   "path": "/rows[4]/gospa_m",
+   "before": 0.2858644832454634,
+   "value": 0.295951913121593,
+   "release": "v0.14.0",
+   "reason": "as above"
+  }
+ ]
+}

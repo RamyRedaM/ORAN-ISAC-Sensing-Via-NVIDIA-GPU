@@ -6,8 +6,8 @@
    "30": {
     "drone_flag_rate": 0.444,
     "false_flag_rate": 0.0,
-    "rate_within_10pct": 0.0,
-    "median_rate_error_pct": 74.3,
+    "rate_within_10pct": 1.0,
+    "median_rate_error_pct": 0.0,
     "cases": {
      "multirotor_60": [
       {
@@ -29,7 +29,7 @@
      "multirotor_100": [
       {
        "flag": true,
-       "rate": 237.0,
+       "rate": 100.0,
        "off_db": 7.1
       },
       {
@@ -46,17 +46,17 @@
      "multirotor_140": [
       {
        "flag": true,
-       "rate": 200.0,
+       "rate": 140.0,
        "off_db": 10.8
       },
       {
        "flag": true,
-       "rate": 240.0,
+       "rate": 139.99999999999997,
        "off_db": 9.3
       },
       {
        "flag": true,
-       "rate": 248.0,
+       "rate": 140.0,
        "off_db": 7.8
       }
      ],
@@ -133,30 +133,30 @@
    "40": {
     "drone_flag_rate": 1.0,
     "false_flag_rate": 0.0,
-    "rate_within_10pct": 0.222,
-    "median_rate_error_pct": 77.1,
+    "rate_within_10pct": 1.0,
+    "median_rate_error_pct": 0.0,
     "cases": {
      "multirotor_60": [
       {
        "flag": true,
-       "rate": 197.0,
+       "rate": 60.0,
        "off_db": 11.0
       },
       {
        "flag": true,
-       "rate": 120.0,
+       "rate": 60.00000000000001,
        "off_db": 9.6
       },
       {
        "flag": true,
-       "rate": 162.0,
+       "rate": 60.00000000000001,
        "off_db": 10.3
       }
      ],
      "multirotor_100": [
       {
        "flag": true,
-       "rate": 237.0,
+       "rate": 100.0,
        "off_db": 16.6
       },
       {
@@ -166,24 +166,24 @@
       },
       {
        "flag": true,
-       "rate": 101.0,
+       "rate": 99.79999999999995,
        "off_db": 15.0
       }
      ],
      "multirotor_140": [
       {
        "flag": true,
-       "rate": 200.0,
+       "rate": 140.0,
        "off_db": 20.5
       },
       {
        "flag": true,
-       "rate": 240.0,
+       "rate": 139.99999999999997,
        "off_db": 18.7
       },
       {
        "flag": true,
-       "rate": 248.0,
+       "rate": 140.0,
        "off_db": 17.5
       }
      ],
@@ -260,30 +260,30 @@
    "50": {
     "drone_flag_rate": 1.0,
     "false_flag_rate": 0.0,
-    "rate_within_10pct": 0.222,
-    "median_rate_error_pct": 77.1,
+    "rate_within_10pct": 1.0,
+    "median_rate_error_pct": 0.0,
     "cases": {
      "multirotor_60": [
       {
        "flag": true,
-       "rate": 143.0,
+       "rate": 60.0,
        "off_db": 20.7
       },
       {
        "flag": true,
-       "rate": 120.0,
+       "rate": 60.00000000000001,
        "off_db": 19.0
       },
       {
        "flag": true,
-       "rate": 162.0,
+       "rate": 60.00000000000001,
        "off_db": 19.9
       }
      ],
      "multirotor_100": [
       {
        "flag": true,
-       "rate": 237.0,
+       "rate": 100.0,
        "off_db": 26.4
       },
       {
@@ -293,24 +293,24 @@
       },
       {
        "flag": true,
-       "rate": 101.0,
+       "rate": 99.79999999999995,
        "off_db": 24.8
       }
      ],
      "multirotor_140": [
       {
        "flag": true,
-       "rate": 200.0,
+       "rate": 140.0,
        "off_db": 30.2
       },
       {
        "flag": true,
-       "rate": 240.0,
+       "rate": 139.99999999999997,
        "off_db": 28.6
       },
       {
        "flag": true,
-       "rate": 248.0,
+       "rate": 140.0,
        "off_db": 27.3
       }
      ],
@@ -389,18 +389,18 @@
    "30": {
     "drone_flag_rate": 0.889,
     "false_flag_rate": 0.0,
-    "rate_within_10pct": 0.25,
-    "median_rate_error_pct": 52.9,
+    "rate_within_10pct": 1.0,
+    "median_rate_error_pct": 0.0,
     "cases": {
      "multirotor_60": [
       {
        "flag": true,
-       "rate": 187.0,
+       "rate": 60.00000000000001,
        "off_db": 8.0
       },
       {
        "flag": true,
-       "rate": 190.0,
+       "rate": 60.0,
        "off_db": 6.2
       },
       {
@@ -412,7 +412,7 @@
      "multirotor_100": [
       {
        "flag": true,
-       "rate": 144.0,
+       "rate": 100.0,
        "off_db": 15.7
       },
       {
@@ -422,24 +422,24 @@
       },
       {
        "flag": true,
-       "rate": 103.0,
+       "rate": 99.99999999999997,
        "off_db": 11.6
       }
      ],
      "multirotor_140": [
       {
        "flag": true,
-       "rate": 219.0,
+       "rate": 140.0,
        "off_db": 19.1
       },
       {
        "flag": true,
-       "rate": 210.0,
+       "rate": 139.99999999999997,
        "off_db": 17.3
       },
       {
        "flag": true,
-       "rate": 218.0,
+       "rate": 140.0,
        "off_db": 15.0
       }
      ],
@@ -516,30 +516,30 @@
    "40": {
     "drone_flag_rate": 1.0,
     "false_flag_rate": 0.0,
-    "rate_within_10pct": 0.222,
-    "median_rate_error_pct": 50.0,
+    "rate_within_10pct": 1.0,
+    "median_rate_error_pct": 0.0,
     "cases": {
      "multirotor_60": [
       {
        "flag": true,
-       "rate": 187.0,
+       "rate": 60.00000000000001,
        "off_db": 17.4
       },
       {
        "flag": true,
-       "rate": 140.0,
+       "rate": 60.0,
        "off_db": 14.8
       },
       {
        "flag": true,
-       "rate": 82.0,
+       "rate": 60.00000000000001,
        "off_db": 14.5
       }
      ],
      "multirotor_100": [
       {
        "flag": true,
-       "rate": 144.0,
+       "rate": 100.0,
        "off_db": 25.6
       },
       {
@@ -549,24 +549,24 @@
       },
       {
        "flag": true,
-       "rate": 103.0,
+       "rate": 99.99999999999997,
        "off_db": 21.2
       }
      ],
      "multirotor_140": [
       {
        "flag": true,
-       "rate": 219.0,
+       "rate": 140.0,
        "off_db": 29.1
       },
       {
        "flag": true,
-       "rate": 210.0,
+       "rate": 139.99999999999997,
        "off_db": 27.1
       },
       {
        "flag": true,
-       "rate": 218.0,
+       "rate": 140.0,
        "off_db": 24.8
       }
      ],
@@ -643,30 +643,30 @@
    "50": {
     "drone_flag_rate": 1.0,
     "false_flag_rate": 0.0,
-    "rate_within_10pct": 0.222,
-    "median_rate_error_pct": 50.0,
+    "rate_within_10pct": 1.0,
+    "median_rate_error_pct": 0.0,
     "cases": {
      "multirotor_60": [
       {
        "flag": true,
-       "rate": 187.0,
+       "rate": 60.0,
        "off_db": 27.3
       },
       {
        "flag": true,
-       "rate": 140.0,
+       "rate": 60.00000000000001,
        "off_db": 24.6
       },
       {
        "flag": true,
-       "rate": 82.0,
+       "rate": 60.00000000000001,
        "off_db": 24.3
       }
      ],
      "multirotor_100": [
       {
        "flag": true,
-       "rate": 144.0,
+       "rate": 100.0,
        "off_db": 35.6
       },
       {
@@ -676,24 +676,24 @@
       },
       {
        "flag": true,
-       "rate": 103.0,
+       "rate": 99.99999999999997,
        "off_db": 31.2
       }
      ],
      "multirotor_140": [
       {
        "flag": true,
-       "rate": 219.0,
+       "rate": 140.0,
        "off_db": 39.1
       },
       {
        "flag": true,
-       "rate": 210.0,
+       "rate": 139.99999999999997,
        "off_db": 37.1
       },
       {
        "flag": true,
-       "rate": 218.0,
+       "rate": 140.0,
        "off_db": 34.7
       }
      ],

@@ -37,7 +37,7 @@ from scipy import ndimage
 from . import e3trace as E
 from .srs_multistatic import (PANEL_SPACING_M, SCENE_B_GNB, SCENE_B_UES, SCENE_B_YAW_DEG, LinkDetections,
                               MultiUeConfig, MultiUeSrsSensor, scene_b_network, scene_b_targets)
-from .srs_sensing import (C, SrsDetection, SrsDetectionConfig, align_to_direct_path, azimuth_ambiguous,
+from .srs_sensing import (C, merge_lines, SrsDetection, SrsDetectionConfig, align_to_direct_path, azimuth_ambiguous,
                           bartlett_azimuth, bartlett_elevation, cfar, doppler_band_stop, range_doppler,
                           spatial_null)
 
@@ -295,9 +295,10 @@ def detect_pusch(Hd: np.ndarray, t_s: np.ndarray, *, dmrs_dt_s: float, tone_spac
             kept = [(i, j) for i, j in kept
                     if not any(abs(ax.excess_m[j] - ax.excess_m[jj]) <= dc.group_mps_m[1] and P[i, j] < lim * P[ii, jj]
                                for ii, jj in kept)]
+        md = merge_lines(kept, ax.excess_m, lambda i, j: sum(Xpre[d][:, i, j] for d in use), dc)   # item 6.1
         tc = float(t_s[s0:s0 + dc.cpi_slots].mean())
         times.append(tc)
-        for i, j in kept:
+        for (i, j), lines in md.items():
             rate = float(ax.rate_mps[i])
             if cfg.unfold and D > 1:
                 rate = unfold_rate(rate, Xs[0][:, i, j], Xs[-1][:, i, j], (D - 1) * dmrs_dt_s if D > 1 else 0.0,
@@ -305,7 +306,9 @@ def detect_pusch(Hd: np.ndarray, t_s: np.ndarray, *, dmrs_dt_s: float, tone_spac
             x = sum(Xpre[d][:, i, j] for d in use)
             az = bartlett_azimuth(x, n_rows, n_cols, dh, wavelength_m, yaw) if n_cols > 1 else float("nan")
             det = SrsDetection(tc, float(ax.excess_m[j]), rate, float(10 * np.log10(P[i, j] / max(noise[i, j], 1e-30))),
-                               az, azimuth_ambiguous(dh, wavelength_m))
+                               az, azimuth_ambiguous(dh, wavelength_m),
+                               md_rates_mps=tuple(float(ax.rate_mps[ii]) for ii, _ in lines),
+                               md_rel_db=tuple(float(10 * np.log10(P[ii, jj] / P[i, j])) for ii, jj in lines))
             if dv_m is not None and n_rows > 1:
                 det.el_sf = bartlett_elevation(x, n_rows, n_cols, dh, dv_m, wavelength_m)
                 det.el_ambiguous = azimuth_ambiguous(dv_m, wavelength_m)

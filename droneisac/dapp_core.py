@@ -110,6 +110,7 @@ class SrsDappCore:
         self._results: list = []
         self._frames: list = []
         self._pending: dict = defaultdict(dict)       # cpi index -> link id -> detections
+        self._tbd: dict = {}                           # link id -> droneisac.tbd.LinkTbd (cfg.tbd set)
         self.n_dropped = 0
         self.latency_ms: list = []
         self.xp = _backend(device)
@@ -195,11 +196,15 @@ class SrsDappCore:
                     arr = arr + (lk.dv_m,)
                 arrays.append(arr)
             tcs = [float(j[3].mean()) for j in group]
+            tbds = None
+            if getattr(self.cfg, "tbd", None) is not None:                 # v0.14.0, item 6.5: one state per link
+                from .tbd import LinkTbd
+                tbds = [self._tbd.setdefault(ident, LinkTbd(self.cfg.tbd)) for ident, *_ in group]
             dets_all, P_all, ax = detect_batch(Hb, tcs[0], tone_spacing_hz=spacing, slot_rate_hz=self.slot_rate_hz,
-                                               wavelength_m=lam, cfg=self.cfg.detection, arrays=arrays)
+                                               wavelength_m=lam, cfg=self.cfg.detection, arrays=arrays, tbds=tbds)
             done = time.perf_counter()
             for (ident, st, H, tt), dets, P, tc in zip(group, dets_all, P_all, tcs):
-                dets = [d for d in dets if d.snr_db >= self.cfg.min_snr_db]
+                dets = [d for d in dets if d.snr_db >= self.cfg.min_snr_db or d.tbd]
                 for d in dets:
                     d.t_s = tc
                 lk = self.links_by_id.get(ident)
@@ -207,7 +212,8 @@ class SrsDappCore:
                 obs = [{"range_m": base + d.excess_path_m, "velocity_mps": d.rate_mps, "power": None,
                         "snr": float(10 ** (d.snr_db / 10)), "range_std_m": 0.6, "velocity_std_mps": 0.15,
                         "spatial_freq_v": None, "spatial_freq_h": None,
-                        "azimuth_deg": None if not np.isfinite(d.az_deg) else d.az_deg} for d in dets]
+                        "azimuth_deg": None if not np.isfinite(d.az_deg) else d.az_deg,
+                        **({"tbd": True} if d.tbd else {})} for d in dets]
                 meta = {"cell_id": 0, "rnti": st.rnti, "imsi": st.imsi, "time_s": float(tt[0]),
                         "record": index * self.cfg.detection.hop_slots, "n_ports": 1, "shape": list(P.shape),
                         "range_m": [base + float(ax.excess_m[0]), float(ax.excess_m[1] - ax.excess_m[0])],

@@ -63,6 +63,14 @@ earlier result changed.
 Tier 7 item 7.1 (SAPIENT track output) moves to the front of Tier 7: shared counter-drone data standards are being
 agreed between allied governments and SAPIENT is already a national standard.
 
+**Done in v0.14.0 (Tier 6, first release: detection):** micro-Doppler-aware detection, on by default (6.1: rotor and
+limb lines at a target's path from the same direction merged into it; chain E8 false tracks 5.3 to 0.07 per frame,
+audit C59); rotor rate from per-symbol samples (6.3: multi-rotor dictionary fit; chain E9 3 to 9 of 9 within 10 %,
+audit C60); track-before-detect, opt-in (6.5: a sub-CFAR drone seen on 2 or more links in 86 % of frames against 48 %,
+audit C61 WARN, small end-to-end gain until soft fusion). Next: v0.14.1 with soft fusion across sites (6.4), the
+sensing scheduler (6.6), 360-degree sectors (6.7) and long-range cases (6.8); v0.14.2 with the classifier upgrade
+(6.2, needs a GPU to train).
+
 **Done in v0.13.0 (Tier 5, the part a CPU-only environment can do):** uplink sensing from PUSCH channel estimates
 through NVIDIA's E3 agent, bit exact, with DMRS-pair Doppler unfolding (5.3); E3 portability to OpenAirInterface's
 shared-memory layout and raw-grid stream on the dApp side (5.4, OAI's agent itself not yet run); camera fusion as a

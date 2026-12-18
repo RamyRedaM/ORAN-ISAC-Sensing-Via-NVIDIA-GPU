@@ -118,7 +118,8 @@ class Tracker:
                 continue
             if not tr.confirmed and (tr.hits >= self.confirm[0] or
                                      (self.confirm_links and tr.last is not None
-                                      and tr.last.get("n_links", 1) >= self.confirm_links)):
+                                      and tr.last.get("n_links", 1) >= self.confirm_links
+                                      and not tr.last.get("tbd"))):     # v0.14.0: TBD needs M-of-N hits
                 tr.confirmed = True
             tr.history.append((t, tr.pos.copy(), tr.vel.copy()))
             keep.append(tr)
