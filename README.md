@@ -708,6 +708,25 @@ droneisac 0.13.0, 2026-12-15 12:24
 the three detection items; soft fusion, the scheduler, 360-degree sectors, long-range cases (v0.14.1) and the
 classifier upgrade (v0.14.2, needs a GPU to train) follow.
 
+**Added value at a glance** (same scenes, same seeds, v0.13.0 against v0.14.0, simulation on CPU):
+
+| What it fixes | Measure | v0.13.0 | v0.14.0 |
+|---|---|---|---|
+| Rotor lines reported as targets | False tracks per frame, rotor drone through the dApp (chain E8) | 5.33 | **0.07** |
+| | Drone tracked / classed as drone (chain E8) | 100 % / 8 of 15 frames | 100 % / **13 of 15 frames** |
+| Rotor rate wrong for 4-rotor drones | Rotor rate within 10 % (chain E9, 9 drones) | 3 of 9 | **9 of 9** |
+| | Rotor rate within 10 %, micro-Doppler study (40 dB, both TDD layouts) | 22 % | **100 %** |
+| Small drone under the CFAR threshold | Frames with the weak drone seen on 2+ of 4 links (opt-in TBD) | 48 % | **86 %** |
+| | Tracks on a drone-free scene with TBD on | | identical |
+| Cost on earlier results | Scene B position error, impaired capture (regression G6) | 0.224 m | 0.240 m |
+| | Ground scene GOSPA (chains E3 to E7) | 0.32 m | 0.48 m |
+
+![False tracks before and after the micro-Doppler merge](results/tier6_samples/e8_frames.png)
+
+The left map is v0.13.0: every rotor line becomes a detection, and lines matched across UEs scatter ghost tracks up to
+40 m away. The middle map is v0.14.0 on the same capture: two clean tracks on the truth paths. Right: false tracks
+per frame.
+
 | Item | What was done | Status |
 |---|---|---|
 | 6.1 Micro-Doppler-aware detection | A weaker peak at a stronger one's path (within 1.6 m) whose antenna snapshot points the same way (correlation 0.8 or more) is a rotor or limb line of that target: merged into it, its rate and power kept as the detection's micro-Doppler signature. On by default in every detector (`srs_sensing`, `srs_gpu`, `pusch_sensing`); replaces the same-path floor | **done** (C59, chain E8 now PASS) |
@@ -754,13 +773,19 @@ v0.14.1) is the step that should turn the per-link gain into tracks.
 
 #### Tier 6 sample outputs
 
-From `python scripts/tier6_samples.py` on the v0.14.0 code ([`results/tier6_samples`](results/tier6_samples)).
+From `python scripts/tier6_samples.py` on the v0.14.0 code ([`results/tier6_samples`](results/tier6_samples)): rotor rate, one link's range-rate map with the merged lines, the TBD study and the per-link view.
 
 ![Rotor rate, v0.13.0 against v0.14.0](results/tier6_samples/rotor_rate.png)
 
 ![Rotor lines merged into their target](results/tier6_samples/md_merge.png)
 
 ![Track-before-detect study](results/tier6_samples/tbd_study.png)
+
+![Weak drone per link, CFAR against track-before-detect](results/tier6_samples/tbd_links.png)
+
+Per link, TBD fills two long gaps on UE ..0001 where the drone is under the CFAR threshold (blue), so it is seen on
+2 or more links in 86 % of CPIs instead of 48 %. Turning those detections into an accurate track is the job of soft
+fusion (item 6.4).
 
 ## System architecture
 

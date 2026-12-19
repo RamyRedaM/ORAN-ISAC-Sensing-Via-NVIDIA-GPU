@@ -63,7 +63,8 @@ each with its unblocker, in `docs/ROADMAP.md`) and the Tiers 8 to 10 roadmap fro
   `MultiUeSrsSensor` through `MultiUeConfig.tbd`. **Off by default.** `SrsDetection.tbd`; dApp observations carry
   `"tbd": true`.
 - `scripts/tbd_study.py` (CFAR against TBD, 3 seeds, `results/tbd/tbd_study.json`); `scripts/tier6_samples.py`
-  (`results/tier6_samples`).
+  (`results/tier6_samples`: rotor rate, merged lines on a range-rate map, the TBD study, chain E8 frame by frame,
+  the weak drone per link; `--only` remakes single figures).
 - Audit checks C59 (merge), C60 (rotor rate), C61 (TBD, WARN). `tests/test_tier6.py` (10 tests).
 
 ### Changed

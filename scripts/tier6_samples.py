@@ -6,6 +6,12 @@
    every CFAR peak with v0.13.0 grouping, and the v0.14.0 detections with their merged micro-Doppler lines.
 3. ``tbd_study.png``: track-before-detect study (``results/tbd/tbd_study.json``, 3 seeds): the weak drone tracked and
    the false tracks per frame, CFAR only against CFAR plus TBD, per echo level.
+4. ``e8_frames.png``: chain E8's scene through the dApp, frame by frame: tracks on the map and false tracks per frame
+   with v0.13.0 grouping against the v0.14.0 micro-Doppler merge.
+5. ``tbd_links.png``: a plastic quad 13 dB weaker than E8's drone, per link and CPI: detected by CFAR, added by TBD,
+   or missed (the per-link value behind audit C61).
+
+``--only`` picks figures by number (``--only 4,5``); ``samples.json`` keeps the entries of the figures not rerun.
 
 Writes the figures and ``samples.json`` to ``results/tier6_samples``.
 """
@@ -165,14 +171,125 @@ def fig_tbd(res):
     plt.close(fig)
 
 
-def main():
+def fig_e8_frames(res):
+    from droneisac.dapp_core import SrsDappCore, replay_trace
+    from droneisac.metrics import score_tracks
+    from droneisac.srs_multistatic import MultiUeConfig
+    person = SimTarget("pedestrian", ((-12.0, 38.5, 1.0), (14.0, 38.5, 1.0)), 1.3, -6.0,
+                       micro=MicroMotion("human", speed_mps=1.3, phase=0.4))
+    drone = SimTarget("drone", ((-10.0, 50.0, 8.0), (8.0, 34.0, 8.0)), 3.5, -11.0,
+                      micro=MicroMotion("multirotor", speed_mps=3.5, rotor_rps=110.0, phase=1.3))
+    runs = {}
+    with tempfile.TemporaryDirectory() as td:
+        d = Path(td)
+        SyntheticCapture(targets=[person, drone], duration_s=4.8, seed=23).write(d)
+        tg = dict(E.load_targets(d / "world.json"))
+        for name, md in (("v0.13.0 grouping", None), ("v0.14.0 merge", 1.6)):
+            cfg = MultiUeConfig(detection=SrsDetectionConfig(cpi_slots=128, hop_slots=128, md_path_m=md), height_mode="elevation")
+            fr = replay_trace(SrsDappCore(d / "network.json", ue_map=d / "ue_map.csv", device="cpu", cfg=cfg), d / "srs_iq.trace")[1]
+            times = [f["time_s"] for f in fr]
+            est = [np.array([t["position_m"] for t in f["tracks"]]).reshape(-1, 3) for f in fr]
+            truths = [np.stack([g(t)[0] for g in tg.values()]) for t in times]
+            false = [int(round(score_tracks([e], [tr.reshape(-1)])["false_per_frame"])) for e, tr in zip(est, truths)]
+            sc = score_tracks(est, [x.reshape(-1) for x in truths])
+            runs[name] = {"times": times, "est": est, "false": false, "score": sc}
+    res["e8_frames"] = {k: {"false_per_frame": round(float(v["score"]["false_per_frame"]), 3),
+                            "target_tracked": round(float(v["score"]["target_tracked"]), 3),
+                            "false_by_frame": v["false"]} for k, v in runs.items()}
+    fig = plt.figure(figsize=(12, 4.4))
+    gs = fig.add_gridspec(1, 3, width_ratios=[1, 1, 1.15])
+    for k, (name, r) in enumerate(runs.items()):
+        a = fig.add_subplot(gs[0, k])
+        for nm, g in tg.items():
+            tt = np.linspace(0, 4.8, 60)
+            p = np.stack([g(t)[0] for t in tt])
+            a.plot(p[:, 0], p[:, 1], color=C_[2] if nm == "drone" else C_[1], lw=2.5, alpha=0.6, label=f"{nm} (truth)")
+        allp = np.concatenate([e for e in r["est"] if len(e)] or [np.zeros((0, 3))])
+        a.scatter(allp[:, 0], allp[:, 1], s=9, color=C_[0], label="track positions, every frame")
+        a.set_xlim(-45, 45)
+        a.set_ylim(0, 85)
+        a.set_aspect("equal")
+        a.set_title(f"{name}: {r['score']['false_per_frame']:.2f} false tracks per frame", fontsize=9.5)
+        a.set_xlabel("x (m)")
+        if k == 0:
+            a.set_ylabel("y (m)")
+            a.legend(fontsize=7, loc="lower left")
+    a = fig.add_subplot(gs[0, 2])
+    for j, (name, r) in enumerate(runs.items()):
+        a.step(r["times"], r["false"], where="mid", color=[C_[3], C_[0]][j], lw=2, label=name)
+    a.set_xlabel("time (s)")
+    a.set_ylabel("false tracks (no target within 3 m, horizontal)")
+    a.set_title("False tracks, frame by frame", fontsize=9.5)
+    a.legend(fontsize=8)
+    fig.suptitle("Chain E8's scene through the dApp (pedestrian, quadcopter at 8 m with spinning rotors), elevation mode",
+                 fontsize=10)
+    fig.tight_layout()
+    fig.savefig(OUT / "e8_frames.png", dpi=130)
+    plt.close(fig)
+
+
+def fig_tbd_links(res):
+    from droneisac.srs_multistatic import MultiUeConfig
+    from droneisac.tbd import TbdConfig
+    person = SimTarget("pedestrian", ((-12.0, 38.5, 1.0), (14.0, 38.5, 1.0)), 1.3, -6.0)
+    quad = SimTarget("plastic_quad", ((-10.0, 50.0, 10.0), (8.0, 34.0, 10.0)), 4.0, -24.0,
+                     micro=MicroMotion("multirotor", speed_mps=4.0, rotor_rps=120.0, blade_amp=0.03, phase=0.9))
+    grid = {}
+    with tempfile.TemporaryDirectory() as td:
+        d = Path(td)
+        SyntheticCapture(targets=[person, quad], duration_s=4.8, seed=11).write(d)
+        g = dict(E.load_targets(d / "world.json"))["plastic_quad"]
+        for mode in ("cfar", "tbd"):
+            cfg = MultiUeConfig(detection=SrsDetectionConfig(cpi_slots=128, hop_slots=64), height_mode="elevation",
+                                tbd=TbdConfig() if mode == "tbd" else None)
+            per = MultiUeSrsSensor(d / "network.json", cfg).detect(d / "srs_iq.trace")
+            times = per[0].cpi_times
+            M = np.zeros((len(per), len(times)), int)              # 0 missed, 1 CFAR, 2 TBD
+            for li, ld in enumerate(per):
+                lk = ld.link
+                ex = lambda q: (np.linalg.norm(q - lk.tx_pos) + np.linalg.norm(q - lk.rx_pos)  # noqa: E731
+                                - np.linalg.norm(lk.tx_pos - lk.rx_pos))
+                for k, tc in enumerate(times):
+                    e0 = ex(g(tc)[0])
+                    r0 = (ex(g(tc + 0.05)[0]) - e0) / 0.05
+                    hit = [x for x in ld.dets if abs(x.t_s - tc) < 1e-6 and abs(x.excess_path_m - e0) < 2.5
+                           and abs(x.rate_mps - r0) < 1.5]
+                    M[li, k] = 0 if not hit else (2 if all(x.tbd for x in hit) else 1)
+            grid[mode] = (times, M, [ld.imsi[-4:] for ld in per])
+    share = {m: float(np.mean((grid[m][1] > 0).sum(0) >= 2)) for m in grid}
+    res["tbd_links"] = {"frames_seen_on_2plus_links": {m: round(v, 3) for m, v in share.items()},
+                        "link_cpis_detected": {m: round(float(np.mean(grid[m][1] > 0)), 3) for m in grid}}
+    from matplotlib.colors import ListedColormap
+    cmap = ListedColormap(["#eeeeee", C_[3], C_[0]])
+    fig, axs = plt.subplots(2, 1, figsize=(11, 4.2), sharex=True)
+    for a, (m, lab) in zip(axs, (("cfar", "CFAR only"), ("tbd", "CFAR + track-before-detect"))):
+        times, M, names = grid[m]
+        a.imshow(M, aspect="auto", cmap=cmap, vmin=0, vmax=2, interpolation="nearest",
+                 extent=[times[0], times[-1], len(names) - 0.5, -0.5])
+        a.set_yticks(range(len(names)), [f"UE ..{n}" for n in names], fontsize=8)
+        a.set_title(f"{lab}: drone seen on 2 or more links in {share[m]:.0%} of CPIs "
+                    f"(grey: CFAR detection, blue: added by TBD, light: missed)", fontsize=9.5)
+    axs[1].set_xlabel("time (s)")
+    fig.suptitle("Plastic quad 13 dB weaker than chain E8's drone: is it detected on each base-station link?", fontsize=10)
+    fig.tight_layout()
+    fig.savefig(OUT / "tbd_links.png", dpi=130)
+    plt.close(fig)
+
+
+def main(argv=None):
+    import argparse
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--only", default="1,2,3,4,5", help="figure numbers to (re)make")
+    a = ap.parse_args(argv)
     OUT.mkdir(parents=True, exist_ok=True)
-    res = {}
-    fig_tbd(res)
-    fig_merge(res)
-    fig_rotor(res)
-    (OUT / "samples.json").write_text(json.dumps(res, indent=1, default=float))
-    print(json.dumps(res, indent=1, default=float))
+    f = OUT / "samples.json"
+    res = json.loads(f.read_text()) if f.exists() else {}
+    todo = {int(x) for x in a.only.split(",")}
+    for n, fn in ((3, fig_tbd), (2, fig_merge), (1, fig_rotor), (4, fig_e8_frames), (5, fig_tbd_links)):
+        if n in todo:
+            fn(res)
+    f.write_text(json.dumps(res, indent=1, default=float))
+    print(json.dumps({k: v for k, v in res.items() if k in ("e8_frames", "tbd_links")}, indent=1, default=float))
 
 
 if __name__ == "__main__":

@@ -106,5 +106,59 @@
    "v0_13": 138.0,
    "v0_14": 139.99999999999997
   }
- ]
+ ],
+ "e8_frames": {
+  "v0.13.0 grouping": {
+   "false_per_frame": 5.333,
+   "target_tracked": 1.0,
+   "false_by_frame": [
+    1,
+    3,
+    4,
+    7,
+    7,
+    8,
+    8,
+    6,
+    5,
+    4,
+    5,
+    6,
+    4,
+    5,
+    7
+   ]
+  },
+  "v0.14.0 merge": {
+   "false_per_frame": 0.067,
+   "target_tracked": 1.0,
+   "false_by_frame": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1
+   ]
+  }
+ },
+ "tbd_links": {
+  "frames_seen_on_2plus_links": {
+   "cfar": 0.483,
+   "tbd": 0.862
+  },
+  "link_cpis_detected": {
+   "cfar": 0.44,
+   "tbd": 0.552
+  }
+ }
 }
