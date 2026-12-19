@@ -1,0 +1,208 @@
+{
+ "measured_on": "TR 38.765 profile, centre site, 10 drops + 5 target-free, seed 0",
+ "cost_model": {
+  "symbols_per_occasion": 1,
+  "bandwidth_mhz": 100.0,
+  "spectral_eff_bps_hz (assumed)": 5.0,
+  "dl_share": 0.743,
+  "cell_dl_mbps": 371.4
+ },
+ "measured": {
+  "32": {
+   "missed_detection": 0.29333333333333333,
+   "false_alarm_type1": 0.0,
+   "false_alarm_type2": 0.03575757575757575,
+   "velocity_error_p90_mps": 0.39594306192699097,
+   "doppler_floor_mps": 7.026385734374999,
+   "tracked_missed_detection": 0.31333333333333335
+  },
+  "64": {
+   "missed_detection": 0.2,
+   "false_alarm_type1": 0.0,
+   "false_alarm_type2": 0.0,
+   "velocity_error_p90_mps": 0.4408189723239616,
+   "doppler_floor_mps": 3.5131928671874997,
+   "tracked_missed_detection": 0.16
+  },
+  "128": {
+   "missed_detection": 0.15999999999999998,
+   "false_alarm_type1": 0.0,
+   "false_alarm_type2": 0.007692307692307693,
+   "velocity_error_p90_mps": 0.37313486555234765,
+   "doppler_floor_mps": 1.7565964335937498,
+   "tracked_missed_detection": 0.15333333333333335
+  },
+  "256": {
+   "missed_detection": 0.1,
+   "false_alarm_type1": 0.4,
+   "false_alarm_type2": 0.029194139194139195,
+   "velocity_error_p90_mps": 0.3367750014818888,
+   "doppler_floor_mps": 0.8782982167968749,
+   "tracked_missed_detection": 0.10666666666666666
+  }
+ },
+ "plan": [
+  {
+   "service": "category 1",
+   "refresh_s": 1.0,
+   "occasions": 256,
+   "cpi_ms": 128.0,
+   "missed_detection": 0.1,
+   "meets_md_target": false,
+   "resource_share": 0.009142857142857144,
+   "throughput_lost_mbps": 3.395918367346939,
+   "within_share": true,
+   "feasible": true
+  },
+  {
+   "service": "category 2",
+   "refresh_s": 0.2,
+   "occasions": 256,
+   "cpi_ms": 128.0,
+   "missed_detection": 0.1,
+   "meets_md_target": false,
+   "resource_share": 0.045714285714285714,
+   "throughput_lost_mbps": 16.9795918367347,
+   "within_share": true,
+   "feasible": true
+  },
+  {
+   "service": "category 3",
+   "refresh_s": 0.05,
+   "occasions": 64,
+   "cpi_ms": 32.0,
+   "missed_detection": 0.2,
+   "meets_md_target": false,
+   "resource_share": 0.045714285714285714,
+   "throughput_lost_mbps": 16.9795918367347,
+   "within_share": true,
+   "feasible": true
+  },
+  {
+   "service": "category 4",
+   "refresh_s": 0.1,
+   "occasions": 128,
+   "cpi_ms": 64.0,
+   "missed_detection": 0.15999999999999998,
+   "meets_md_target": false,
+   "resource_share": 0.045714285714285714,
+   "throughput_lost_mbps": 16.9795918367347,
+   "within_share": true,
+   "feasible": true
+  }
+ ],
+ "tradeoff_at_0.1s": [
+  {
+   "occasions": 32,
+   "cpi_ms": 16.0,
+   "missed_detection": 0.29333333333333333,
+   "resource_share": 0.011428571428571429,
+   "throughput_lost_mbps": 4.244897959183675
+  },
+  {
+   "occasions": 64,
+   "cpi_ms": 32.0,
+   "missed_detection": 0.2,
+   "resource_share": 0.022857142857142857,
+   "throughput_lost_mbps": 8.48979591836735
+  },
+  {
+   "occasions": 128,
+   "cpi_ms": 64.0,
+   "missed_detection": 0.15999999999999998,
+   "resource_share": 0.045714285714285714,
+   "throughput_lost_mbps": 16.9795918367347
+  }
+ ],
+ "tradeoff_at_1s": [
+  {
+   "occasions": 32,
+   "cpi_ms": 16.0,
+   "missed_detection": 0.29333333333333333,
+   "resource_share": 0.001142857142857143,
+   "throughput_lost_mbps": 0.4244897959183674
+  },
+  {
+   "occasions": 64,
+   "cpi_ms": 32.0,
+   "missed_detection": 0.2,
+   "resource_share": 0.002285714285714286,
+   "throughput_lost_mbps": 0.8489795918367348
+  },
+  {
+   "occasions": 128,
+   "cpi_ms": 64.0,
+   "missed_detection": 0.15999999999999998,
+   "resource_share": 0.004571428571428572,
+   "throughput_lost_mbps": 1.6979591836734695
+  },
+  {
+   "occasions": 256,
+   "cpi_ms": 128.0,
+   "missed_detection": 0.1,
+   "resource_share": 0.009142857142857144,
+   "throughput_lost_mbps": 3.395918367346939
+  }
+ ],
+ "ts22137_refresh_s": {
+  "category 1": 1.0,
+  "category 2": 0.2,
+  "category 3": 0.05,
+  "category 4": 0.1
+ },
+ "wall_s": 0,
+ "with_site_fusion": {
+  "measured_on": "site_fusion.json: hybrid fusion with 3 neighbour sites, 128 occasions (share per site)",
+  "measured": {
+   "128": {
+    "missed_detection": 0.02,
+    "false_alarm_type1": 0.3,
+    "false_alarm_type2": 0.018958333333333334
+   }
+  },
+  "plan": [
+   {
+    "service": "category 1",
+    "refresh_s": 1.0,
+    "occasions": 128,
+    "cpi_ms": 64.0,
+    "missed_detection": 0.02,
+    "meets_md_target": true,
+    "resource_share": 0.004571428571428572,
+    "throughput_lost_mbps": 1.6979591836734695,
+    "within_share": true,
+    "feasible": true
+   },
+   {
+    "service": "category 2",
+    "refresh_s": 0.2,
+    "occasions": 128,
+    "cpi_ms": 64.0,
+    "missed_detection": 0.02,
+    "meets_md_target": true,
+    "resource_share": 0.022857142857142857,
+    "throughput_lost_mbps": 8.48979591836735,
+    "within_share": true,
+    "feasible": true
+   },
+   {
+    "service": "category 3",
+    "refresh_s": 0.05,
+    "feasible": false,
+    "reason": "no measured CPI fits"
+   },
+   {
+    "service": "category 4",
+    "refresh_s": 0.1,
+    "occasions": 128,
+    "cpi_ms": 64.0,
+    "missed_detection": 0.02,
+    "meets_md_target": true,
+    "resource_share": 0.045714285714285714,
+    "throughput_lost_mbps": 16.9795918367347,
+    "within_share": true,
+    "feasible": true
+   }
+  ]
+ }
+}

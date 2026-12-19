@@ -1238,6 +1238,90 @@ def _():
                                         f"weak detections fuse into poor positions on the 2x2 panel; opt-in until soft fusion (6.4)")
 
 
+@check("C62 fusion across sites (Tier 6 item 6.4): detection up 3 points or more at no higher false-alarm rate")
+def _():
+    from droneisac.tr38765 import Profile, evaluate
+    r = evaluate(3, 2, 2, Profile(neighbor_sites=3, fusion="hybrid"), compare=("centre", "hybrid"))   # seed 2: not tuned on
+    c, h = r["modes"]["centre"]["single_cpi"], r["modes"]["hybrid"]["single_cpi"]
+    gain = c["missed_detection"] - h["missed_detection"]
+    ok = gain >= 0.03 and h["false_alarm_type1"] <= c["false_alarm_type1"] and h["false_alarm_type2"] <= c["false_alarm_type2"] + 0.01
+    return ("PASS" if ok else "FAIL"), (f"TR 38.765 profile, 3 drops (45 UAVs) + 2 target-free, seed 2 (held out), centre site -> hybrid fusion with 3 "
+                                        f"neighbour sites: missed detection {c['missed_detection']:.1%} -> {h['missed_detection']:.1%}; "
+                                        f"false alarm type 1 {c['false_alarm_type1']:.0%} -> {h['false_alarm_type1']:.0%}, type 2 "
+                                        f"{c['false_alarm_type2']:.1%} -> {h['false_alarm_type2']:.1%} (full run: results/site_fusion)")
+
+
+@check("C63 sensing scheduler (Tier 6 item 6.6): a TS 22.137 refresh rate met with 5 % or less resource share")
+def _():
+    import json as _json
+    from droneisac.sensing_scheduler import CostModel, plan
+    c = CostModel()
+    share = c.resource_share(128, 0.1)
+    exact = abs(share - 128 * 0.5e-3 * (1 / 14) / 0.1) < 1e-12
+    f = Path(__file__).resolve().parents[1] / "results" / "site_fusion" / "site_fusion.json"
+    if not f.exists():
+        return "FAIL", "results/site_fusion/site_fusion.json missing (run scripts/site_fusion_study.py)"
+    r = _json.loads(f.read_text())
+    md = r["modes"]["hybrid"]["single_cpi"]["missed_detection"]
+    rows = plan({int(r["profile"]["n_slow"]): {"missed_detection": md}}, c)
+    met = [x["service"] for x in rows if x.get("feasible") and x["meets_md_target"] and x["within_share"]]
+    ok = exact and len(met) >= 1
+    return ("PASS" if ok else "FAIL"), (f"64 ms CPI every 100 ms: resource share {share:.1%} (1 symbol of 14 per slot); with the measured "
+                                        f"hybrid fusion (missed detection {md:.1%}) the TS 22.137 refresh rates met within 5 %: "
+                                        f"{', '.join(met) or 'none'}; centre site alone: none (results/scheduler)")
+
+
+@check("C64 three sectors pooled into 360 degrees (Tier 6 item 6.7): no coverage hole, no duplicates")
+def _():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("sector_sweep", Path(__file__).resolve().parents[1] / "scripts" / "sector_sweep.py")
+    sw = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sw)
+    import droneisac.tr38765 as T
+    from dataclasses import replace
+    p = replace(T.Profile(), frames=2, background_frames=2)
+    cfg, sectors = p.nr(), T.sector_nodes(p)
+    t_eval = (p.frames + p.background_frames + 1) * p.frame_dt_s
+    hits, dups, single = 0, 0, 0
+    bearings = np.arange(0.0, 360.0, 45.0)
+    for b in bearings:
+        tg, _ = sw.uav_at(b, p, t_eval)
+        for nodes, pooled in ((sectors, True), ([sectors[0]], False)):
+            res = T.run_drop(p, cfg, nodes, [tg], T._clutter(np.random.default_rng(7)), np.random.default_rng(3), t_eval)
+            near = sum(np.linalg.norm(x["pos"] - tg.position(t_eval)[0]) <= 20.0 for x in res["detections"])
+            if pooled:
+                hits += near >= 1
+                dups += max(near - 1, 0)
+            else:
+                single += near >= 1
+    ok = hits == len(bearings) and dups == 0 and single < len(bearings)
+    return ("PASS" if ok else "FAIL"), (f"small UAV at 150 m ground range, 80 m height, 8 bearings: pooled three sectors detect it at "
+                                        f"{hits} of {len(bearings)} with {dups} duplicates; one sector at {single} of {len(bearings)} "
+                                        f"(full 36-bearing sweep: results/sector_sweep)")
+
+
+@check("C65 long range and high altitude (Tier 6 item 6.8): results per range and height band against TR 38.765")
+def _():
+    import json as _json
+    from droneisac.tr38765 import Profile
+    f = Path(__file__).resolve().parents[1] / "results" / "long_range" / "long_range_study.json"
+    if not f.exists():
+        return "FAIL", "results/long_range/long_range_study.json missing (run scripts/long_range_study.py)"
+    r = _json.loads(f.read_text())
+    amb = 3e8 / Profile().nr().delta_f / 2
+    br, bh = r["by_range_km"], r["by_height_m"]
+    complete = len(br) == 6 and len(bh) == 3 and all(v["uavs"] >= 20 for v in br.values())
+    ok = complete and abs(r["unambiguous_monostatic_range_m"] - amb) < 1e-6 and br["2.5-3"]["missed_detection"] == 1.0
+    per_band = ", ".join(f"{k} km {v['missed_detection']:.0%}" for k, v in br.items())
+    met = [k for k, v in br.items() if v["missed_detection"] is not None and v["missed_detection"] <= 0.05]
+    worst = max(br.items(), key=lambda kv: kv[1]["missed_detection"] if kv[0] != "2.5-3" else -1)
+    return ("WARN" if ok else "FAIL"), (f"{sum(v['uavs'] for v in br.values())} UAVs in 6 ground-range bands x 3 height bands reported; missed "
+                                        f"detection per band {per_band}; "
+                                        f"comb-2 at 30 kHz is unambiguous to {amb:.0f} m, so the 2.5 to 3 km band aliases (100 % missed, "
+                                        f"as expected). WARN: no band meets the 5 % objective with one site ({met or 'none'}); the "
+                                        f"worst band below the ambiguity is {worst[0]} km")
+
+
 def main(argv=None):
     import argparse
     import json

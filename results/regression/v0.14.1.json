@@ -1,0 +1,72 @@
+{
+ "label": "v0.14.1",
+ "baseline": "v0.8.0",
+ "checks": [
+  {
+   "check": "G1",
+   "status": "FAIL",
+   "detail": "118 passed, 1 failed",
+   "seconds": 129.9
+  },
+  {
+   "check": "G2",
+   "status": "PASS",
+   "detail": "61 PASS of 65; new checks C38, C39, C40, C41, C42, C43, C44, C45, C46, C47, C48, C49, C50, C51, C52, C53, C54, C55, C56, C57, C58, C59, C60, C61, C62, C63, C64, C65",
+   "seconds": 743.2
+  },
+  {
+   "check": "G3",
+   "status": "PASS",
+   "detail": "identical",
+   "seconds": 2.7
+  },
+  {
+   "check": "G4",
+   "status": "PASS",
+   "detail": "wide: false 0.000, min coverage 0.975; sweep: false 0.037, min coverage 0.975",
+   "seconds": 798.8
+  },
+  {
+   "check": "G5",
+   "status": "PASS",
+   "detail": "identical",
+   "seconds": 365.3
+  },
+  {
+   "check": "G6",
+   "status": "PASS",
+   "detail": "identical (with the changes accepted in v0.14.0)",
+   "seconds": 316.9
+  },
+  {
+   "check": "G7",
+   "status": "PASS",
+   "detail": "trace identical; 2400/2400 slots, gates {'no_dropped_slots': True, 'bit_exact': True, 'same_tracks_as_offline': True}",
+   "seconds": 35.9
+  },
+  {
+   "check": "G8",
+   "status": "FAIL",
+   "detail": "bit exact True; 9b 0.40 Gbit/s, 12b 0.43 Gbit/s (baseline 0.52), 14b 0.71 Gbit/s, 16b 2.58 Gbit/s",
+   "seconds": 6.3
+  },
+  {
+   "check": "G9",
+   "status": "PASS",
+   "detail": "identical",
+   "seconds": 100.8
+  },
+  {
+   "check": "G10",
+   "status": "PASS",
+   "detail": "no field removed or renamed",
+   "seconds": 0.0
+  },
+  {
+   "check": "G11",
+   "status": "PASS",
+   "detail": "all modules and scripts import without the Tier 3 extras",
+   "seconds": 1.9
+  }
+ ]
+}

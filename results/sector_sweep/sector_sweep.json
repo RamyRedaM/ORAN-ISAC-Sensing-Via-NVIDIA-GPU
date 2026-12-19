@@ -1,0 +1,673 @@
+{
+ "uav": "RCS -12.81 dBsm, 150 m ground range, 80 m height, 8 m/s radial",
+ "summary": {
+  "one sector": {
+   "bearings_detected": 19,
+   "bearings": 36,
+   "duplicates": 0,
+   "other": 20
+  },
+  "three sectors, not pooled": {
+   "bearings_detected": 36,
+   "bearings": 36,
+   "duplicates": 21,
+   "other": 52
+  },
+  "three sectors pooled": {
+   "bearings_detected": 36,
+   "bearings": 36,
+   "duplicates": 0,
+   "other": 2
+  }
+ },
+ "rows": [
+  {
+   "bearing_deg": 0.0,
+   "one sector": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 1,
+    "other": 1
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   }
+  },
+  {
+   "bearing_deg": 10.0,
+   "one sector": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 2
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   }
+  },
+  {
+   "bearing_deg": 20.0,
+   "one sector": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 2
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   }
+  },
+  {
+   "bearing_deg": 30.0,
+   "one sector": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 2
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   }
+  },
+  {
+   "bearing_deg": 40.0,
+   "one sector": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 2
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   }
+  },
+  {
+   "bearing_deg": 50.0,
+   "one sector": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 2
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   }
+  },
+  {
+   "bearing_deg": 60.0,
+   "one sector": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 1,
+    "other": 1
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   }
+  },
+  {
+   "bearing_deg": 70.0,
+   "one sector": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 1,
+    "other": 1
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   }
+  },
+  {
+   "bearing_deg": 80.0,
+   "one sector": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 1,
+    "other": 1
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   }
+  },
+  {
+   "bearing_deg": 90.0,
+   "one sector": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 1,
+    "other": 1
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   }
+  },
+  {
+   "bearing_deg": 100.0,
+   "one sector": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 1,
+    "other": 2
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   }
+  },
+  {
+   "bearing_deg": 110.0,
+   "one sector": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 1,
+    "other": 1
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   }
+  },
+  {
+   "bearing_deg": 120.0,
+   "one sector": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 1,
+    "other": 1
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   }
+  },
+  {
+   "bearing_deg": 130.0,
+   "one sector": {
+    "detected": false,
+    "duplicates": 0,
+    "other": 1
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 2
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   }
+  },
+  {
+   "bearing_deg": 140.0,
+   "one sector": {
+    "detected": false,
+    "duplicates": 0,
+    "other": 2
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 2
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   }
+  },
+  {
+   "bearing_deg": 150.0,
+   "one sector": {
+    "detected": false,
+    "duplicates": 0,
+    "other": 1
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 2
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   }
+  },
+  {
+   "bearing_deg": 160.0,
+   "one sector": {
+    "detected": false,
+    "duplicates": 0,
+    "other": 1
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 2
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   }
+  },
+  {
+   "bearing_deg": 170.0,
+   "one sector": {
+    "detected": false,
+    "duplicates": 0,
+    "other": 1
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 2
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 1
+   }
+  },
+  {
+   "bearing_deg": 180.0,
+   "one sector": {
+    "detected": false,
+    "duplicates": 0,
+    "other": 1
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 1,
+    "other": 1
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   }
+  },
+  {
+   "bearing_deg": 190.0,
+   "one sector": {
+    "detected": false,
+    "duplicates": 0,
+    "other": 1
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 1,
+    "other": 1
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   }
+  },
+  {
+   "bearing_deg": 200.0,
+   "one sector": {
+    "detected": false,
+    "duplicates": 0,
+    "other": 2
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 1,
+    "other": 1
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   }
+  },
+  {
+   "bearing_deg": 210.0,
+   "one sector": {
+    "detected": false,
+    "duplicates": 0,
+    "other": 1
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 1,
+    "other": 1
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   }
+  },
+  {
+   "bearing_deg": 220.0,
+   "one sector": {
+    "detected": false,
+    "duplicates": 0,
+    "other": 1
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 1,
+    "other": 1
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   }
+  },
+  {
+   "bearing_deg": 230.0,
+   "one sector": {
+    "detected": false,
+    "duplicates": 0,
+    "other": 1
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 1,
+    "other": 1
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   }
+  },
+  {
+   "bearing_deg": 240.0,
+   "one sector": {
+    "detected": false,
+    "duplicates": 0,
+    "other": 1
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 1,
+    "other": 1
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   }
+  },
+  {
+   "bearing_deg": 250.0,
+   "one sector": {
+    "detected": false,
+    "duplicates": 0,
+    "other": 1
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 2
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   }
+  },
+  {
+   "bearing_deg": 260.0,
+   "one sector": {
+    "detected": false,
+    "duplicates": 0,
+    "other": 1
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 2
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   }
+  },
+  {
+   "bearing_deg": 270.0,
+   "one sector": {
+    "detected": false,
+    "duplicates": 0,
+    "other": 2
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 2
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   }
+  },
+  {
+   "bearing_deg": 280.0,
+   "one sector": {
+    "detected": false,
+    "duplicates": 0,
+    "other": 1
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 2
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   }
+  },
+  {
+   "bearing_deg": 290.0,
+   "one sector": {
+    "detected": false,
+    "duplicates": 0,
+    "other": 1
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 2
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   }
+  },
+  {
+   "bearing_deg": 300.0,
+   "one sector": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 1,
+    "other": 1
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   }
+  },
+  {
+   "bearing_deg": 310.0,
+   "one sector": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 1,
+    "other": 1
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   }
+  },
+  {
+   "bearing_deg": 320.0,
+   "one sector": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 1,
+    "other": 1
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   }
+  },
+  {
+   "bearing_deg": 330.0,
+   "one sector": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 1,
+    "other": 1
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   }
+  },
+  {
+   "bearing_deg": 340.0,
+   "one sector": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 1,
+    "other": 1
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   }
+  },
+  {
+   "bearing_deg": 350.0,
+   "one sector": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 0
+   },
+   "three sectors, not pooled": {
+    "detected": true,
+    "duplicates": 1,
+    "other": 1
+   },
+   "three sectors pooled": {
+    "detected": true,
+    "duplicates": 0,
+    "other": 1
+   }
+  }
+ ]
+}

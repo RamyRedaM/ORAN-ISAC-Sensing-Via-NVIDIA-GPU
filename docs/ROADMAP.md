@@ -63,6 +63,13 @@ earlier result changed.
 Tier 7 item 7.1 (SAPIENT track output) moves to the front of Tier 7: shared counter-drone data standards are being
 agreed between allied governments and SAPIENT is already a national standard.
 
+**Done in v0.14.1 (Tier 6, second release):** fusion across sites (6.4: hybrid fusion with 3 neighbour sites takes the
+TR 38.765 missed detection from 15.0 % to 2.0 %, the 5 % objective met, false alarms not higher, audit C62); sensing
+scheduler (6.6: TS 22.137 categories 1, 2 and 4 met at 0.5 % to 4.6 % resource share per site with fusion, C63);
+three sectors pooled (6.7: 36 of 36 bearings, no duplicates, C64); long range and high altitude (6.8: reported per
+band, C65 WARN). Open in Tier 6: the classifier upgrade (6.2, needs a GPU), 3-D velocity from several sites' radial
+speeds, category 3 (0.05 s) with fusion.
+
 **Done in v0.14.0 (Tier 6, first release: detection):** micro-Doppler-aware detection, on by default (6.1: rotor and
 limb lines at a target's path from the same direction merged into it; chain E8 false tracks 5.3 to 0.07 per frame,
 audit C59); rotor rate from per-symbol samples (6.3: multi-rotor dictionary fit; chain E9 3 to 9 of 9 within 10 %,

@@ -40,3 +40,10 @@ def demo_targets():
 
 def demo_clutter(seed=3):
     return make_clutter(np.random.default_rng(seed))
+
+
+def three_sector_site(site: str, pos, first_boresight_deg: float = 30.0, **node_kw) -> list:
+    """A site with three sensing sectors 120 degrees apart (one ``Node`` each, sharing ``site``); pool their
+    detections with :func:`droneisac.localize.pool_sectors` before tracking (Tier 6 item 6.7)."""
+    return [Node(f"{site}{k + 1}", tuple(pos), (first_boresight_deg + 120.0 * k) % 360.0, site=site, **node_kw)
+            for k in range(3)]

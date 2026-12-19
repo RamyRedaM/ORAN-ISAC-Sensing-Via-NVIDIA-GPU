@@ -172,3 +172,13 @@ hardware.
   links (48 % to 86 % of frames on 2 or more links), but weak detections fuse into poor positions with the 2x2
   panel, so the end-to-end gain is small; it is off by default until soft fusion across sites.
 
+## Tier 6, v0.14.1
+
+* **Fusion across sites is on the TR 38.765 profile only.** Neighbour sites are monostatic and fused at the detection
+  level (hybrid rule). Their radial speeds are not combined into one 3-D velocity yet (tracked velocity error about
+  23 m/s at the 90th percentile). The hybrid thresholds were tuned on seeds 0 and 1 and checked on seed 2.
+* **Scheduler cost is a model.** One reference-signal symbol of 14 per slot, 100 MHz, DDDSU and an assumed 5 bit/s/Hz;
+  no scheduler interaction with real traffic. TS 22.137 category 3 (0.05 s refresh) is not yet measured with fusion.
+* **Long range with one site.** Missed detection rises past 1 km (23 % at 1 to 1.5 km, 77 % at 2 to 2.5 km); position
+  errors pass 10 m near 1.5 km; the comb-2 reference signal at 30 kHz is ambiguous beyond 2.5 km.
+

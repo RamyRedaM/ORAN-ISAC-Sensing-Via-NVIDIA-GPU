@@ -51,8 +51,10 @@ What the numbers say:
 2. **Channel.** Only the large-scale part of the Rel-19 target channel is implemented (LOS state, path loss,
    shadow fading, RCS). There are no clause 7.5 clusters and rays, and the background is the simulator's
    deterministic clutter and wind-blown foliage, not the Rel-19 stochastic background channel.
-3. **Single site, no interference.** The six surrounding sites are not simulated (TR 38.765 assumes no
-   inter-site interference, so they only matter for the drop region).
+3. **Single site by default, no interference.** The six surrounding sites are not simulated by default (TR 38.765
+   assumes no inter-site interference, so they only matter for the drop region). Since v0.14.1
+   `Profile(neighbor_sites=3 or 6)` adds the sector of each neighbouring site that faces the centre cell, and
+   `fusion="hard"` or `"hybrid"` fuses them (section "Fusion across sites" below).
 4. **Clutter map learned before the drop.** Five target-free CPIs run before each drop, standing for the
    clutter map a deployed site learns continuously. Without it, UAVs present from the first CPI are learned
    as background and the change detector cannot find hovering ones.
@@ -68,3 +70,29 @@ What the numbers say:
 * [3GPP TR 38.901 V19, clause 7.9, ISAC channel model](https://www.3gpp.org/DynaReport/38901.htm) and [R1-2508618, evaluation assumptions for ISAC](https://www.eurecom.edu/publication/8495/download/comsys-publi-8495.pdf): small-UAV RCS components (-12.81 dBsm, 0 dB, 3.74 dB)
 * [Survey of the Rel-19 ISAC channel model](https://arxiv.org/pdf/2512.03506): bistatic RCS term max(sigma_M - 3 sin(beta/2), forward scattering)
 * [Cellular-connected UAV coverage with 3GPP models](https://arxiv.org/pdf/2105.13717): TR 36.777 UMa-AV path loss
+
+## Fusion across sites (v0.14.1, Tier 6 item 6.4)
+
+The misses above are mostly UAVs crossing the centre site's beam: almost no radial speed, so they sit in its clutter
+notch. A neighbouring site sees the same UAV from another angle, with radial speed. With the three neighbouring sites
+at 30, 150 and 270 degrees (500 m away, each with the sector facing the centre cell), on seed 0 with 20 drops (300
+UAVs) and 10 target-free drops (`python scripts/site_fusion_study.py`, `results/site_fusion/site_fusion.json`):
+
+| Metric | Centre site alone | Hard union of all sites | Hybrid fusion |
+|---|---|---|---|
+| Missed detection, single CPI | 15.0 % | 1.3 % | **2.0 % (met)** |
+| False alarm type 1, single CPI | 30 % | 60 % | 30 % |
+| False alarm type 2, single CPI | 2.2 % | 4.0 % | 1.9 % |
+| Missed detection, tracked | 12.7 % | 0.3 % | 1.0 % |
+| False alarm type 1 / type 2, tracked | 0 % / 1.1 % | 0 % / 2.2 % | 0 % / 0.9 % |
+
+Hybrid fusion: the centre site's detections stand alone; a neighbour's detection, or a weak candidate of any site (a
+second CFAR level at 1e-3, never mixed into the strong detections), is declared when two sites support it within 30 m
+with a summed SNR of 14 dB or more, or when one neighbour sees it at 25 dB or more. Neighbour detections count only
+inside the centre cell (plus 30 m). The thresholds were tuned on the last CPI of 20 drops and 12 target-free drops of
+seeds 0 and 1, so the seed-0 table shares its first 10 drops with the tuning set; seed 2, which tuning never saw, is
+the held-out check (`results/site_fusion/site_fusion_seed2.json`): missed detection 16.0 % -> 2.3 % single CPI and
+14.7 % -> 2.0 % tracked, type-2 false alarm 4.6 % -> 4.0 %, tracked type-1 0 % -> 0 %, but single-CPI type-1 false
+alarm 30 % -> 40 % (one more of 10 target-free drops), which tracking removes. The centre-site column differs from the v0.12.0 scorecard above (15.0 % against 14.0 %)
+because the neighbour links draw from the same random stream. Tracked 3-D velocity stays at about 23 m/s at the 90th
+percentile: the sites' radial speeds are not yet combined into one velocity.

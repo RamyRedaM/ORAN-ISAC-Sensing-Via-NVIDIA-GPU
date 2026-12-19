@@ -1,0 +1,184 @@
+{
+ "profile": {
+  "isd_m": 500.0,
+  "bs_height_m": 25.0,
+  "sectors_deg": [
+   30.0,
+   150.0,
+   270.0
+  ],
+  "fc_hz": 4000000000.0,
+  "tx_power_dbm": 52.0,
+  "tx_gain_dbi": 17.0,
+  "element_gain_dbi": 11.0,
+  "isolation_db": 80.0,
+  "noise_figure_db": 5.0,
+  "uav_per_sector": 5,
+  "height_range_m": [
+   25.0,
+   300.0
+  ],
+  "speed_range_mps": [
+   0.0,
+   50.0
+  ],
+  "min_dist_m": 10.0,
+  "n_slow": 128,
+  "frames": 6,
+  "background_frames": 5,
+  "frame_dt_s": 0.1,
+  "max_path_m": 1400.0,
+  "gate_m": 20.0,
+  "neighbor_sites": 3,
+  "fusion": "hybrid",
+  "weak_pfa": 0.001,
+  "soft_gate_m": 30.0,
+  "cell_margin_m": 30.0,
+  "soft_min_sites": 2,
+  "soft_sum_db": 14.0,
+  "solo_snr_db": 25.0
+ },
+ "seed": 2,
+ "association": "Hungarian on 3-D distance, gate 20.0 m",
+ "velocity": {
+  "single_cpi": "radial (projection on the detecting site-to-target direction)",
+  "tracked": "3-D"
+ },
+ "objectives": {
+  "missed_detection": 0.05,
+  "false_alarm_type1": 0.05,
+  "false_alarm_type2": 0.05,
+  "horizontal_error_p90_m": 10.0,
+  "vertical_error_p90_m": 10.0,
+  "velocity_error_p90_mps": 5.0
+ },
+ "modes": {
+  "centre": {
+   "single_cpi": {
+    "drops": 20,
+    "target_free_drops": 10,
+    "targets": 300,
+    "associated": 252,
+    "missed_detection": 0.16000000000000006,
+    "false_alarm_type1": 0.3,
+    "false_alarm_type2": 0.04642045454545454,
+    "horizontal_error_p90_m": 0.24186583815931695,
+    "vertical_error_p90_m": 0.16904427834997196,
+    "velocity_error_p90_mps": 0.38107486348989106,
+    "meets": {
+     "missed_detection": false,
+     "false_alarm_type1": false,
+     "false_alarm_type2": true,
+     "horizontal_error_p90_m": true,
+     "vertical_error_p90_m": true,
+     "velocity_error_p90_mps": true
+    }
+   },
+   "tracked": {
+    "drops": 20,
+    "target_free_drops": 10,
+    "targets": 300,
+    "associated": 256,
+    "missed_detection": 0.1466666666666667,
+    "false_alarm_type1": 0.0,
+    "false_alarm_type2": 0.008333333333333333,
+    "horizontal_error_p90_m": 5.34380593315508,
+    "vertical_error_p90_m": 3.3061935023468436,
+    "velocity_error_p90_mps": 24.76050828147383,
+    "meets": {
+     "missed_detection": false,
+     "false_alarm_type1": true,
+     "false_alarm_type2": true,
+     "horizontal_error_p90_m": true,
+     "vertical_error_p90_m": true,
+     "velocity_error_p90_mps": false
+    }
+   }
+  },
+  "hard": {
+   "single_cpi": {
+    "drops": 20,
+    "target_free_drops": 10,
+    "targets": 300,
+    "associated": 297,
+    "missed_detection": 0.01,
+    "false_alarm_type1": 0.4,
+    "false_alarm_type2": 0.06142909356725146,
+    "horizontal_error_p90_m": 0.34223946115489595,
+    "vertical_error_p90_m": 0.22087134432686073,
+    "velocity_error_p90_mps": 0.3770566160031846,
+    "meets": {
+     "missed_detection": true,
+     "false_alarm_type1": false,
+     "false_alarm_type2": false,
+     "horizontal_error_p90_m": true,
+     "vertical_error_p90_m": true,
+     "velocity_error_p90_mps": true
+    }
+   },
+   "tracked": {
+    "drops": 20,
+    "target_free_drops": 10,
+    "targets": 300,
+    "associated": 297,
+    "missed_detection": 0.01,
+    "false_alarm_type1": 0.1,
+    "false_alarm_type2": 0.00625,
+    "horizontal_error_p90_m": 5.278065126554734,
+    "vertical_error_p90_m": 3.3537176117115632,
+    "velocity_error_p90_mps": 23.22652225213064,
+    "meets": {
+     "missed_detection": true,
+     "false_alarm_type1": false,
+     "false_alarm_type2": true,
+     "horizontal_error_p90_m": true,
+     "vertical_error_p90_m": true,
+     "velocity_error_p90_mps": false
+    }
+   }
+  },
+  "hybrid": {
+   "single_cpi": {
+    "drops": 20,
+    "target_free_drops": 10,
+    "targets": 300,
+    "associated": 293,
+    "missed_detection": 0.023333333333333334,
+    "false_alarm_type1": 0.4,
+    "false_alarm_type2": 0.0397921888053467,
+    "horizontal_error_p90_m": 0.3001099879078278,
+    "vertical_error_p90_m": 0.19531260815602994,
+    "velocity_error_p90_mps": 0.3770566160031846,
+    "meets": {
+     "missed_detection": true,
+     "false_alarm_type1": false,
+     "false_alarm_type2": true,
+     "horizontal_error_p90_m": true,
+     "vertical_error_p90_m": true,
+     "velocity_error_p90_mps": true
+    }
+   },
+   "tracked": {
+    "drops": 20,
+    "target_free_drops": 10,
+    "targets": 300,
+    "associated": 294,
+    "missed_detection": 0.02,
+    "false_alarm_type1": 0.0,
+    "false_alarm_type2": 0.006458333333333332,
+    "horizontal_error_p90_m": 5.300924897221271,
+    "vertical_error_p90_m": 3.237324580178017,
+    "velocity_error_p90_mps": 23.27984404107502,
+    "meets": {
+     "missed_detection": true,
+     "false_alarm_type1": true,
+     "false_alarm_type2": true,
+     "horizontal_error_p90_m": true,
+     "vertical_error_p90_m": true,
+     "velocity_error_p90_mps": false
+    }
+   }
+  }
+ },
+ "wall_s": 1375
+}

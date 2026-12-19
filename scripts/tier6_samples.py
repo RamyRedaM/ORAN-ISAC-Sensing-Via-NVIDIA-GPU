@@ -11,6 +11,13 @@
 5. ``tbd_links.png``: a plastic quad 13 dB weaker than E8's drone, per link and CPI: detected by CFAR, added by TBD,
    or missed (the per-link value behind audit C61).
 
+v0.14.1 figures, drawn from the recorded studies (no new simulation):
+
+6. ``site_fusion.png``: TR 38.765 scorecard, centre site alone against hard and hybrid fusion with 3 neighbour sites.
+7. ``scheduler.png``: missed detection against the downlink resource share at a 0.1 s refresh, per CPI length.
+8. ``sector_sweep.png``: detection over a full azimuth sweep, one sector against three sectors pooled.
+9. ``long_range.png``: missed detection and position error per ground-range band and height band.
+
 ``--only`` picks figures by number (``--only 4,5``); ``samples.json`` keeps the entries of the figures not rerun.
 
 Writes the figures and ``samples.json`` to ``results/tier6_samples``.
@@ -35,6 +42,7 @@ from droneisac import e3trace as E  # noqa: E402
 from droneisac.micro_doppler_raw import analyse, remove_body, sample_times, slot_samples  # noqa: E402
 from droneisac.micro_motion import MicroMotion  # noqa: E402
 from droneisac.srs_multistatic import MultiUeSrsSensor, SimTarget, SyntheticCapture  # noqa: E402
+from droneisac.sensing_scheduler import TS22137_REFRESH_S as TS  # noqa: E402
 from droneisac.srs_sensing import SrsDetectionConfig, detect_cpis  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -276,20 +284,142 @@ def fig_tbd_links(res):
     plt.close(fig)
 
 
+def _j(rel):
+    return json.loads((ROOT / "results" / rel).read_text())
+
+
+def fig_site_fusion(res):
+    r = _j("site_fusion/site_fusion.json")
+    modes = [("centre", "centre site alone"), ("hard", "3 neighbours, hard union"), ("hybrid", "3 neighbours, hybrid")]
+    mets = [("missed_detection", "missed detection"), ("false_alarm_type1", "false alarm type 1"),
+            ("false_alarm_type2", "false alarm type 2")]
+    res["site_fusion"] = {m: {k: round(r["modes"][m][mode][k], 4) for k, _ in mets for mode in ("single_cpi",)} for m, _ in modes}
+    fig, axs = plt.subplots(1, 2, figsize=(11, 3.9))
+    for a, mode, title in ((axs[0], "single_cpi", "single CPI"), (axs[1], "tracked", "tracked over 6 CPIs")):
+        xs = np.arange(len(mets))
+        for k, (m, lab) in enumerate(modes):
+            v = [r["modes"][m][mode][key] or 0.0 for key, _ in mets]
+            a.bar(xs + (k - 1) * 0.27, v, 0.26, color=[C_[3], C_[1], C_[0]][k], label=lab)
+            for x, y in zip(xs + (k - 1) * 0.27, v):
+                a.text(x, y + 0.005, f"{y:.0%}" if y >= 0.1 else f"{y:.1%}", ha="center", fontsize=7)
+        a.axhline(0.05, color="k", ls=":", lw=1)
+        a.text(-0.42, 0.055, "TR 38.765 objective 5 %", fontsize=7, ha="left")
+        a.set_xticks(xs, [lab for _, lab in mets])
+        a.set_title(title, fontsize=10)
+    axs[0].legend(fontsize=8, loc="upper right")
+    n = r["modes"]["centre"]["single_cpi"]["targets"]
+    fig.suptitle(f"TR 38.765 profile, {n} UAVs in 20 drops and 10 target-free drops: fusion across sites (item 6.4)", fontsize=10)
+    fig.tight_layout()
+    fig.savefig(OUT / "site_fusion.png", dpi=130)
+    plt.close(fig)
+
+
+def fig_scheduler(res):
+    r = _j("scheduler/scheduler_study.json")
+    tr = r["tradeoff_at_0.1s"]
+    fu = r.get("with_site_fusion", {})
+    res["scheduler"] = {"plan_centre": r["plan"], "plan_with_site_fusion": fu.get("plan")}
+    fig, axs = plt.subplots(1, 2, figsize=(11, 4.0))
+    a = axs[0]
+    a.plot([x["resource_share"] * 100 for x in tr], [x["missed_detection"] * 100 for x in tr], "o-", color=C_[3], label="centre site alone")
+    for x in tr:
+        a.annotate(f"{x['cpi_ms']:.0f} ms", (x["resource_share"] * 100, x["missed_detection"] * 100), textcoords="offset points",
+                   xytext=(6, 4), fontsize=8)
+    if fu:
+        n, m = next(iter(fu["measured"].items()))
+        sh = int(n) * 0.5e-3 / 14 / 0.1 * 100
+        a.plot([sh], [m["missed_detection"] * 100], "*", ms=14, color=C_[0], label="hybrid fusion, 3 neighbour sites")
+    a.axhline(5, color="k", ls=":", lw=1)
+    a.axvline(5, color="k", ls=":", lw=1)
+    a.set_xlabel("downlink resource share per site (%)")
+    a.set_ylabel("missed detection (%)")
+    a.set_title("refresh every 0.1 s (TS 22.137 category 4)", fontsize=10)
+    a.legend(fontsize=8)
+    a = axs[1]
+    rows = fu.get("plan", []) or r["plan"]
+    names = [x["service"] for x in rows if x.get("feasible")]
+    a.bar(range(len(names)), [x["resource_share"] * 100 for x in rows if x.get("feasible")], color=C_[0])
+    for i, x in enumerate([x for x in rows if x.get("feasible")]):
+        a.text(i, x["resource_share"] * 100 + 0.1, f"{x['throughput_lost_mbps']:.1f} Mbit/s\nmissed {x['missed_detection']:.0%}",
+               ha="center", fontsize=7.5)
+    a.axhline(5, color="k", ls=":", lw=1)
+    a.set_xticks(range(len(names)), [f"{n_}\n{TS[n_]:g} s" for n_ in names])
+    a.set_ylabel("resource share per site (%)")
+    a.set_ylim(0, 6.5)
+    a.set_title("chosen schedule per TS 22.137 refresh rate (with hybrid fusion)", fontsize=10)
+    fig.suptitle("Sensing scheduler: what detection costs in downlink resources (item 6.6)", fontsize=10)
+    fig.tight_layout()
+    fig.savefig(OUT / "scheduler.png", dpi=130)
+    plt.close(fig)
+
+
+def fig_sector_sweep(res):
+    r = _j("sector_sweep/sector_sweep.json")
+    res["sector_sweep"] = r["summary"]
+    th = np.radians([x["bearing_deg"] for x in r["rows"]])
+    fig = plt.figure(figsize=(10.5, 4.2))
+    for k, (name, col) in enumerate((("one sector", C_[3]), ("three sectors, not pooled", C_[1]), ("three sectors pooled", C_[0]))):
+        a = fig.add_subplot(1, 3, k + 1, projection="polar")
+        det = np.array([x[name]["detected"] for x in r["rows"]])
+        dup = np.array([x[name]["duplicates"] for x in r["rows"]])
+        a.bar(th, np.where(det, 1.0, 0.0), width=np.radians(9), color=col, alpha=0.85)
+        a.bar(th, -0.0 + dup * 0.3, width=np.radians(9), bottom=1.0, color="#c0392b", alpha=0.8)
+        a.set_ylim(0, 2.0)
+        a.set_yticks([])
+        a.set_theta_zero_location("E")
+        sm = r["summary"][name]
+        a.set_title(f"{name}\n{sm['bearings_detected']}/{sm['bearings']} bearings, {sm['duplicates']} duplicates", fontsize=9)
+    fig.suptitle("Full azimuth sweep around one site (UAV at 150 m, 80 m height; red: duplicate reports) (item 6.7)", fontsize=10)
+    fig.tight_layout()
+    fig.savefig(OUT / "sector_sweep.png", dpi=130)
+    plt.close(fig)
+
+
+def fig_long_range(res):
+    r = _j("long_range/long_range_study.json")
+    br, bh = r["by_range_km"], r["by_height_m"]
+    keys = list(br)
+    res["long_range"] = {k: {m: v[m] for m in ("missed_detection", "horizontal_error_p90_m", "vertical_error_p90_m")} for k, v in br.items()}
+    fig, axs = plt.subplots(1, 2, figsize=(11, 4.0))
+    xs = np.arange(len(keys))
+    for j, (h, col) in enumerate(zip(bh, (C_[1], C_[2], C_[0]))):
+        axs[0].plot(xs, [(bh[h][k]["missed_detection"] or 0) * 100 for k in keys], "o-", color=col, label=f"height {h} m")
+    axs[0].plot(xs, [br[k]["missed_detection"] * 100 for k in keys], "k--", lw=1.5, label="all heights")
+    axs[0].axhline(5, color="k", ls=":", lw=1)
+    axs[0].axvspan(4.5, 5.5, color="#eeeeee")
+    axs[0].text(5, 50, "beyond the\n2.5 km range\nambiguity", ha="center", fontsize=8)
+    axs[0].set_ylabel("missed detection (%)")
+    for key, lab, col in (("horizontal_error_p90_m", "horizontal", C_[0]), ("vertical_error_p90_m", "vertical", C_[1])):
+        axs[1].plot(xs[:5], [br[k][key] for k in keys[:5]], "o-", color=col, label=f"{lab}, 90th percentile")
+    axs[1].axhline(10, color="k", ls=":", lw=1)
+    axs[1].text(0, 10.4, "TR 38.765 objective 10 m", fontsize=7.5)
+    axs[1].set_ylabel("position error (m)")
+    for a in axs:
+        a.set_xticks(xs, [f"{k} km" for k in keys], fontsize=8)
+        a.set_xlabel("ground range")
+        a.legend(fontsize=7.5)
+    fig.suptitle(f"One site, small UAVs at 0.25 to 3 km and 25 to 300 m ({sum(v['uavs'] for v in br.values())} UAVs, single CPI) (item 6.8)",
+                 fontsize=10)
+    fig.tight_layout()
+    fig.savefig(OUT / "long_range.png", dpi=130)
+    plt.close(fig)
+
+
 def main(argv=None):
     import argparse
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--only", default="1,2,3,4,5", help="figure numbers to (re)make")
+    ap.add_argument("--only", default="1,2,3,4,5,6,7,8,9", help="figure numbers to (re)make")
     a = ap.parse_args(argv)
     OUT.mkdir(parents=True, exist_ok=True)
     f = OUT / "samples.json"
     res = json.loads(f.read_text()) if f.exists() else {}
     todo = {int(x) for x in a.only.split(",")}
-    for n, fn in ((3, fig_tbd), (2, fig_merge), (1, fig_rotor), (4, fig_e8_frames), (5, fig_tbd_links)):
+    for n, fn in ((3, fig_tbd), (2, fig_merge), (1, fig_rotor), (4, fig_e8_frames), (5, fig_tbd_links), (6, fig_site_fusion),
+                  (7, fig_scheduler), (8, fig_sector_sweep), (9, fig_long_range)):
         if n in todo:
             fn(res)
     f.write_text(json.dumps(res, indent=1, default=float))
-    print(json.dumps({k: v for k, v in res.items() if k in ("e8_frames", "tbd_links")}, indent=1, default=float))
+    print("wrote", ", ".join(sorted(p.name for p in OUT.glob("*.png"))))
 
 
 if __name__ == "__main__":

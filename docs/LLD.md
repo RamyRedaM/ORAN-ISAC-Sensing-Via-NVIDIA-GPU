@@ -2,7 +2,7 @@
 
 <table>
 <tr><td><b>Document</b></td><td>DISAC-LLD-001, Low-Level Design</td></tr>
-<tr><td><b>Issue</b></td><td>2.8, 18 December 2026</td></tr>
+<tr><td><b>Issue</b></td><td>2.9, 20 December 2026</td></tr>
 <tr><td><b>Status</b></td><td>Research prototype</td></tr>
 <tr><td><b>Author</b></td><td>Ramy Reda (Master's research, Electrical Engineering, Electrical Communications)</td></tr>
 <tr><td><b>Parent</b></td><td><a href="HLD.md">DISAC-HLD-001</a>. Link identifiers L1 to L12 are also used in <a href="REQUIREMENTS.md">REQUIREMENTS.md</a></td></tr>
@@ -15,6 +15,7 @@
 | 2.1 | Dec 2026 | Joint multistatic association in `localize.py`; optional Stone Soup trackers; tracker benchmark (v0.5.0) |
 | 2.2 | Dec 2026 | Multi-UE SRS multistatic sensing (section 5.1), UE map, SDK observations exchange; three SRS detector fixes (v0.6.0) |
 | 2.3 | Dec 2026 | Uplink SRS map on CuPy (`srs_gpu.py`); NeuralMTI optional stage, native and range-tiled (`neural_mti.py`) (v0.7.0) |
+| 2.9 | Dec 2026 | Tier 6 (v0.14.1): `ProcParams.weak_pfa` and weak candidates; `tr38765` neighbour sites and `combine_sites`; `sensing_scheduler.py`; `localize.pool_sectors`, `scenario.three_sector_site`; section 5.4 and verification rows |
 | 2.8 | Dec 2026 | Tier 6 (v0.14.0): micro-Doppler-aware grouping (`srs_sensing.merge_lines`, step 7a, in `srs_sensing`, `srs_gpu`, `pusch_sensing`); multi-rotor rate fit in `micro_doppler_raw`; `tbd.py` and step 7b; TBD confirmation rule in `tracker.py`; section 5.3 and verification rows |
 | 2.7 | Dec 2026 | Tier 5: `pusch_sensing.py` (PUSCH records, synthetic captures, DMRS-pair detector, `PuschMultiUeSensor`), `holoscan_fusion.py`; `e3_client.py` PUSCH H-estimate path, cuBB v1.0 header, flat indications, `srs_row_from_fh`; section 5.2 and the PUSCH rows of section 6 (v0.13.0) |
 | 2.6 | Dec 2026 | Tier 4: `isac_channel.py`, `tr38765.py`, `measurement_levels.py`, `sensing_service.py`, `sensing_security.py`; optional hooks `Target.link_power_factor`, `ArrayCfg.spacing_v_wl`, `replay_three_site(report_transform=)` (v0.12.0) |
@@ -216,6 +217,34 @@ geometry. Declarations are `SrsDetection(tbd=True)`, exempt from `min_snr_db`; a
 carries `tbd`, and `Tracker` then confirms the track only by M-of-N hits, not by link count. Off by default
 (`MultiUeConfig.tbd`).
 
+### 5.4 Fusion across sites, sensing scheduler, sector pooling (v0.14.1)
+
+**Weak candidates.** `ProcParams.weak_pfa` (None by default) adds a second CA-CFAR level in `spatial_detect`: peaks
+above `alpha(weak_pfa) * mu`, outside the strong regions dilated by 2 cells, become `point` detections with
+`weak=True` and `cfar_margin_db` (dB to the strong threshold, negative). `merge_link_detections` merges the strong
+detections exactly as before, then appends each weak one not inside a kept cell.
+
+**Neighbour sites (`tr38765`).** `Profile.neighbor_sites` 3 (at 30, 150, 270 degrees) or 6, at the inter-site
+distance, each one 8 x 4 sector with its boresight on the centre site, `site=f"site{k}"`. `run_drop` groups links by
+site, runs `fuse(multistatic=False)` and `pool_sectors` per site, strong and weak separately, then `combine_sites`.
+
+**`combine_sites(site_meas, p)`.** `centre`: the centre site's strong detections. Neighbour detections (and the
+centre's weak ones) count only inside the centre hexagon enlarged by `cell_margin_m` (30 m). `hard`: plus every
+neighbour strong detection farther than `soft_gate_m` (30 m) from a kept one. `hybrid`: candidates farther than 30 m
+from the centre's detections, strongest first, grouped across distinct sites within 30 m; a group is declared if it
+has `soft_min_sites` (2) sites and `10 log10(sum 10^(snr/10))` of at least `soft_sum_db` (14 dB), or is one strong
+neighbour detection with `snr_db >= solo_snr_db` (25 dB); position = SNR-weighted mean; `soft_sites` lists the
+sites. Thresholds tuned on the last CPI of seeds 0 and 1, checked on seed 2.
+
+**Scheduler (`sensing_scheduler`).** `CostModel.resource_share(N, T) = N t_slot s_occ / 14 / T`;
+`throughput_lost_bps = share * B * eta * dl_share` (100 MHz, 5 bit/s/Hz assumed, DDDSU 0.743). `plan(measured)`: per
+TS 22.137 refresh period T, CPIs with `N t_slot <= T` shortest first; the first with missed detection at most 5 %,
+else the lowest. `doppler_floor_mps(N) = (notch_bins + 1) lambda / (2 N t_slot)`.
+
+**Sector pooling.** `localize.pool_sectors(meas, blind_rate)`: rank Doppler detections first, then by `amp2_re`; drop
+a copy within 3 m of range and 2 m/s of path rate (modulo the blind rate) of a kept one, and a no-Doppler detection
+within 12 m of a moving one. `scenario.three_sector_site(site, pos)` builds the three nodes.
+
 ## 6. E3 replay trace format
 
 This format is implemented byte for byte in `droneisac/e3trace.py`, following [R6]. All fields are
@@ -335,6 +364,7 @@ continuity. The 3 m SDK metric is stricter, and it is the one to quote when comp
 | `micro_motion.py` | **v0.10.0:** moving parts per class (limbs, car body and wheels, robot wheels, rotor blades, propeller, wings) for synthetic captures |
 | `classify_tracks.py` | **v0.10.0:** track features (kinematics, height, per-UE Doppler column), calibrated random forest with an `unknown` answer |
 | `micro_doppler_raw.py` | **v0.14.0:** body tone over the window, multi-rotor dictionary rate fit with octave check (`fit_rotor_rate`). **v0.10.0:** per-symbol samples in uplink slots, body removal, rotor flag (relative to body and floor) |
+| `sensing_scheduler.py` | **v0.14.1:** cost model, TS 22.137 refresh rates, `plan`, `tradeoff`, Doppler floor (section 5.4) |
 | `tbd.py` | **v0.14.0:** track-before-detect per link: score recursion along rate-consistent paths, noise-map calibration, CFAR blanking (section 5.3) |
 | `neural_mti_drone.py` | **v0.11.0:** library drones as SDK point targets per rigid part, run planning, checkpoint SHA-256 check, Hugging Face loader, model card |
 | `dapp_core.py` | **v0.8.0:** `SrsDappCore`: slot-by-slot ingest of the E3 SRS row (fp16 IQ, UE table, ToA), per-UE despreading, CPI clock, batched maps and detections, UE-link fusion and tracking; `replay_trace` emulates the E3 replay |
@@ -375,3 +405,7 @@ continuity. The 3 m SDK metric is stricter, and it is the one to quote when comp
 | Rotor lines merged into their target (no ghost tracks) | Audit C59, end-to-end chain E8, `test_lines_from_one_direction_merge_and_other_directions_stay`, `test_merge_and_floor_remove_rotor_ghosts_and_keep_the_targets` |
 | Rotor rate from per-symbol samples | Audit C60, end-to-end chain E9, `test_rotor_rate_resolves_the_400_hz_mirror_pair`, `scripts/micro_doppler_study.py` |
 | Track-before-detect | Audit C61, `test_tbd_*` in `tests/test_tier6.py`, `scripts/tbd_study.py` |
+| Fusion across sites (TR 38.765) | Audit C62, `test_fusion_modes`, `test_hybrid_needs_two_sites_for_a_weak_or_modest_neighbour`, `scripts/site_fusion_study.py` |
+| Sensing scheduler | Audit C63, `test_cost_model`, `test_plan_picks_the_shortest_cpi_that_meets_the_target`, `scripts/scheduler_study.py` |
+| Sector pooling | Audit C64, `test_pool_sectors_keeps_one_copy_per_target`, `scripts/sector_sweep.py` |
+| Long range and high altitude | Audit C65, `scripts/long_range_study.py` |

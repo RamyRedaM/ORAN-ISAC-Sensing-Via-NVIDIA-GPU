@@ -12,7 +12,8 @@ release commit; "Audit" is the result of `scripts/audit.py` recorded in [docs/AU
 
 | System version | Date | Commit | HLD issue | LLD issue | Audit | Tests | NVIDIA components tested against |
 |---|---|---|---|---|---|---|---|
-| **0.14.0** | 2026-12-18 | tag `v0.14.0` | 2.7 | 2.8 | 58 PASS, 3 WARN, 0 FAIL (C40, C49, C61) | 111 | as 0.13.0; dApp with the micro-Doppler merge and optional TBD through NVIDIA's E3 agent (G7: 2400 of 2400 slots, bit exact, same tracks as offline; chain E13 PUSCH bit exact) |
+| **0.14.1** | 2026-12-20 | tag `v0.14.1` | 2.8 | 2.9 | 61 PASS, 4 WARN, 0 FAIL (C40, C49, C61, C65) | 119 | as 0.14.0; TR 38.765 profile optionally with 3 or 6 neighbour sites and hybrid fusion |
+| 0.14.0 | 2026-12-18 | tag `v0.14.0` | 2.7 | 2.8 | 58 PASS, 3 WARN, 0 FAIL (C40, C49, C61) | 111 | as 0.13.0; dApp with the micro-Doppler merge and optional TBD through NVIDIA's E3 agent (G7: 2400 of 2400 slots, bit exact, same tracks as offline; chain E13 PUSCH bit exact) |
 | 0.13.0 | 2026-12-14 | tag `v0.13.0` | 2.6 | 2.7 | 56 PASS, 2 WARN, 0 FAIL (C40, C49) | 100 | NVIDIA E3 agent standalone (PUSCH H-estimate ring, bit exact), E3 trace v1.2.0 PUSCH records; OAI L1-KPM shared-memory layout (header v1); Holoscan 5.1 run kit (not run: no GPU) |
 | 0.12.1 | 2026-12-13 | tag `v0.12.1` | 2.5 | 2.6 | 51 PASS, 2 WARN, 0 FAIL (C40, C49) | 87 | as 0.12.0; sample outputs of the Tier 4 features |
 | 0.12.0 | 2026-12-13 | tag `v0.12.0` | 2.5 | 2.6 | 51 PASS, 2 WARN, 0 FAIL (C40, C49) | 87 | as 0.11.2; TR 38.765 profile, TR 38.901 Rel-19 RCS model 1, TS 23.137 procedures |
@@ -44,6 +45,55 @@ produced it:
 | 0.4.0 | 90 to 97.5 % | 0.56 | n/a |
 
 ---
+
+## [0.14.1] - 2026-12-20
+
+Tier 6, second release: items 6.4, 6.6, 6.7 and 6.8 of the Tier 6 plan.
+
+### Added
+- **6.4 Fusion across sites** (`tr38765.neighbor_nodes`, `combine_sites`, `Profile.neighbor_sites` / `fusion` /
+  `soft_*` / `solo_snr_db` / `cell_margin_m`): the TR 38.765 profile can add 3 or 6 neighbouring sites (each with the
+  sector facing the centre cell) and fuse them `hard` (union of decisions) or `hybrid` (centre detections alone;
+  neighbour detections and the centre's weak candidates need two sites with a summed SNR of 14 dB, or one neighbour
+  at 25 dB or more; only inside the centre cell). `processing.ProcParams.weak_pfa`: a second, looser CFAR level whose
+  candidates are marked `weak` and never change the strong detections. `evaluate(..., compare=(...))` scores several
+  modes on the same simulated CPIs. `scripts/site_fusion_study.py`, `results/site_fusion/`.
+- **6.6 Sensing scheduler** (`droneisac/sensing_scheduler.py`): resource share and throughput lost per CPI length
+  and refresh period (one symbol of 14 per slot; 100 MHz, DDDSU, 5 bit/s/Hz assumed), TS 22.137 refresh rates for
+  categories 1 to 4, `plan()` choosing the shortest CPI that meets a missed-detection target, `tradeoff()`,
+  `doppler_floor_mps()`. `scripts/scheduler_study.py` measures the profile at 16 to 128 ms CPIs,
+  `results/scheduler/`.
+- **6.7 Sector pooling**: `localize.pool_sectors` (the v0.12.0 profile's sector merge, now general;
+  `tr38765._merge_sectors` is an alias) and `scenario.three_sector_site`. `scripts/sector_sweep.py`,
+  `results/sector_sweep/`.
+- **6.8 Long range and high altitude**: `scripts/long_range_study.py` (six ground-range bands to 3 km, three height
+  bands), `results/long_range/`.
+- Audit checks C62 to C65; `tests/test_tier6_v0141.py` (8 tests); `scripts/tier6_samples.py` figures 6 to 9.
+
+### Changed
+- `tr38765.score_drop`: a single-CPI radial velocity is scored from the detecting site (the same origin as before
+  for the centre site). `run_drop` groups links by site and merges strong and weak detections separately.
+- `processing.merge_link_detections`: weak candidates are merged after, and never into, the strong detections.
+
+### Results (before -> after, simulation)
+- TR 38.765 profile, seed 0, 300 UAVs, 10 target-free drops: missed detection 15.0 % (centre site) -> 2.0 % (hybrid,
+  3 neighbour sites), objective 5 % now met; false alarm type 1 30 % -> 30 %, type 2 2.2 % -> 1.9 %; tracked missed
+  detection 12.7 % -> 1.0 %. Hard fusion: 1.3 % missed but type-1 false alarms 60 %. Thresholds tuned on seeds 0 and 1;
+  held-out seed 2: missed 16.0 % -> 2.3 % (tracked 14.7 % -> 2.0 %), type 2 4.6 % -> 4.0 %, single-CPI type 1
+  30 % -> 40 % (one more of 10 target-free drops; tracked 0 % -> 0 %).
+- Scheduler: centre site alone, missed detection 29 % / 20 % / 16 % / 10 % at 16 / 32 / 64 / 128 ms CPIs; with hybrid
+  fusion TS 22.137 categories 1, 2 and 4 met at 0.46 %, 2.3 % and 4.6 % resource share per site.
+- Azimuth sweep: one sector 19 of 36 bearings; three sectors not pooled 36 with 21 duplicates; pooled 36 with 0.
+- Long range, one site: missed detection 17 / 10 / 23 / 43 / 77 % from 0.25 to 2.5 km, 100 % beyond the 2.5 km
+  comb-2 ambiguity; 90th-percentile position error passes 10 m between 1.5 and 2 km.
+
+### Effect on earlier results
+- None: the profile's default (centre site, no weak candidates) runs the same code path (audit C49 gives the v0.12.0
+  scorecard, 14.0 % missed detection, exactly).
+
+### Verified
+- Unit tests 119 passed; audit 61 PASS, 4 WARN (C40, C49, C61, C65), 0 FAIL; regression G1 to G11 all PASS (G1 and G8
+  on rerun, `results/regression/v0.14.1.md`); end-to-end 11 PASS, 1 WARN (E1), 0 FAIL, 1 SKIP (E11), as in v0.14.0.
 
 ## [0.14.0] - 2026-12-18
 

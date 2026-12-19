@@ -335,3 +335,51 @@ def _single_cov(m, lk, x):
     E = np.stack([u, h, vv], 1)
     D = np.diag([sr ** 2, (R * SIGMA_ANG_AZ) ** 2, (R * SIGMA_ANG_EL) ** 2])
     return E @ D @ E.T
+
+
+def pool_sectors(meas: list[dict], blind_rate: float, range_tol_m: float = 3.0, rate_tol_mps: float = 2.0,
+                   hover_guard_m: float = 12.0) -> list[dict]:
+    """Pool the sectors of one site into a 360-degree view before tracking: one detection per target
+    (Tier 6 item 6.7, v0.14.1; written for the TR 38.765 profile in v0.12.0).
+
+    ``meas``: ``fuse(..., multistatic=False)`` output of all the site's sectors; ``blind_rate``: one Doppler
+    ambiguity interval in path rate (``wavelength / pri``).
+
+    * The sectors measure the same range and Doppler for a target, and a target is also seen weakly
+      through a neighbouring sector's back lobe, where a planar array cannot tell front from back:
+      that copy has the right range and Doppler but a wrong angle. Copies are ranked by received
+      power (``amp2_re``) so the sector facing the target wins; a detection with Doppler outranks
+      one without (hover and clutter-map change detectors report a change ratio, not a power).
+    * Path rates are compared modulo the blind rate (one Doppler ambiguity interval), so an aliased
+      copy of a fast target is recognised.
+    * A detection without Doppler within ``hover_guard_m`` of a moving detection at the same site is
+      the moving target leaking into the clutter-map change detector, not a second target.
+    """
+    def has_doppler(m):                    # only the moving-target detector measures Doppler; the change
+        g = m["meas"][0]                     # detector reports rate 0 by construction
+        return g["kind"] == "point" and bool(np.isfinite(g.get("path_rate", np.nan)))
+
+    def rate_diff(a, b):
+        d = abs(a - b) % blind_rate
+        return min(d, blind_rate - d)
+
+    ranked = sorted(meas, key=lambda m: (not has_doppler(m), -m["meas"][0].get("amp2_re", 0.0)))
+    kept = []
+    for m in ranked:
+        g = m["meas"][0]
+        r = 0.5 * g["path"]
+        q = g["path_rate"] if has_doppler(m) else np.nan
+        dup = False
+        for k in kept:
+            gk = k["meas"][0]
+            rk, qk = 0.5 * gk["path"], (gk["path_rate"] if has_doppler(k) else np.nan)
+            if not np.isfinite(q) and np.isfinite(qk) and abs(r - rk) <= hover_guard_m:
+                dup = True
+            elif abs(r - rk) <= range_tol_m and (not np.isfinite(q) or not np.isfinite(qk)
+                                                 or rate_diff(q, qk) <= 2 * rate_tol_mps):
+                dup = True
+            if dup:
+                break
+        if not dup:
+            kept.append(m)
+    return kept

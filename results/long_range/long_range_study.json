@@ -1,0 +1,1625 @@
+{
+ "profile": "TR 38.765 centre site, UAVs in ground-range bands",
+ "drops_per_band": 2,
+ "seed": 0,
+ "unambiguous_monostatic_range_m": 2500.0,
+ "objectives": {
+  "missed_detection": 0.05,
+  "false_alarm_type1": 0.05,
+  "false_alarm_type2": 0.05,
+  "horizontal_error_p90_m": 10.0,
+  "vertical_error_p90_m": 10.0,
+  "velocity_error_p90_mps": 5.0
+ },
+ "by_range_km": {
+  "0.25-0.5": {
+   "uavs": 30,
+   "missed_detection": 0.16666666666666663,
+   "horizontal_error_p90_m": 0.16034900955648693,
+   "vertical_error_p90_m": 0.2503953413786121,
+   "radial_velocity_error_p90_mps": 0.4129225407510518,
+   "false_detections": 4
+  },
+  "0.5-1": {
+   "uavs": 30,
+   "missed_detection": 0.09999999999999998,
+   "horizontal_error_p90_m": 2.022069180833629,
+   "vertical_error_p90_m": 3.580460070448842,
+   "radial_velocity_error_p90_mps": 0.434042812295651,
+   "false_detections": 5
+  },
+  "1-1.5": {
+   "uavs": 30,
+   "missed_detection": 0.23333333333333328,
+   "horizontal_error_p90_m": 6.947826942963798,
+   "vertical_error_p90_m": 7.874940856618923,
+   "radial_velocity_error_p90_mps": 0.5215958051895911,
+   "false_detections": 3
+  },
+  "1.5-2": {
+   "uavs": 30,
+   "missed_detection": 0.43333333333333335,
+   "horizontal_error_p90_m": 9.094502565910181,
+   "vertical_error_p90_m": 14.422424108383417,
+   "radial_velocity_error_p90_mps": 0.31173940647843423,
+   "false_detections": 11
+  },
+  "2-2.5": {
+   "uavs": 30,
+   "missed_detection": 0.7666666666666666,
+   "horizontal_error_p90_m": 13.146096305253812,
+   "vertical_error_p90_m": 14.62065280329495,
+   "radial_velocity_error_p90_mps": 0.5546184706752343,
+   "false_detections": 17
+  },
+  "2.5-3": {
+   "uavs": 30,
+   "missed_detection": 1.0,
+   "horizontal_error_p90_m": null,
+   "vertical_error_p90_m": null,
+   "radial_velocity_error_p90_mps": null,
+   "false_detections": 23
+  }
+ },
+ "by_height_m": {
+  "25-100": {
+   "0.25-0.5": {
+    "uavs": 9,
+    "missed_detection": 0.2222222222222222,
+    "horizontal_error_p90_m": 0.08227904236791389,
+    "vertical_error_p90_m": 0.2734417743111294,
+    "radial_velocity_error_p90_mps": 0.3697113795488804
+   },
+   "0.5-1": {
+    "uavs": 10,
+    "missed_detection": 0.19999999999999996,
+    "horizontal_error_p90_m": 1.1098975550336139,
+    "vertical_error_p90_m": 3.9173686832090997,
+    "radial_velocity_error_p90_mps": 0.2867394391236715
+   },
+   "1-1.5": {
+    "uavs": 8,
+    "missed_detection": 0.625,
+    "horizontal_error_p90_m": 6.133825602786288,
+    "vertical_error_p90_m": 5.080591342304558,
+    "radial_velocity_error_p90_mps": 0.4727551024156851
+   },
+   "1.5-2": {
+    "uavs": 5,
+    "missed_detection": 0.6,
+    "horizontal_error_p90_m": 5.242664022194506,
+    "vertical_error_p90_m": 8.400237476070828,
+    "radial_velocity_error_p90_mps": 0.059571009445047673
+   },
+   "2-2.5": {
+    "uavs": 10,
+    "missed_detection": 0.9,
+    "horizontal_error_p90_m": 5.725821842131052,
+    "vertical_error_p90_m": 9.947091837634972,
+    "radial_velocity_error_p90_mps": 0.09536630427887616
+   },
+   "2.5-3": {
+    "uavs": 7,
+    "missed_detection": 1.0,
+    "horizontal_error_p90_m": null,
+    "vertical_error_p90_m": null,
+    "radial_velocity_error_p90_mps": null
+   }
+  },
+  "100-200": {
+   "0.25-0.5": {
+    "uavs": 11,
+    "missed_detection": 0.18181818181818177,
+    "horizontal_error_p90_m": 0.04956439777532285,
+    "vertical_error_p90_m": 0.1257376234398663,
+    "radial_velocity_error_p90_mps": 0.2607233670219166
+   },
+   "0.5-1": {
+    "uavs": 13,
+    "missed_detection": 0.07692307692307687,
+    "horizontal_error_p90_m": 1.799761520555506,
+    "vertical_error_p90_m": 4.122150874525048,
+    "radial_velocity_error_p90_mps": 0.4922473485818202
+   },
+   "1-1.5": {
+    "uavs": 10,
+    "missed_detection": 0.09999999999999998,
+    "horizontal_error_p90_m": 6.392235092211091,
+    "vertical_error_p90_m": 7.999807720384638,
+    "radial_velocity_error_p90_mps": 0.35424289941077663
+   },
+   "1.5-2": {
+    "uavs": 14,
+    "missed_detection": 0.4285714285714286,
+    "horizontal_error_p90_m": 9.038728315062242,
+    "vertical_error_p90_m": 11.789728200076706,
+    "radial_velocity_error_p90_mps": 0.23265784617103766
+   },
+   "2-2.5": {
+    "uavs": 9,
+    "missed_detection": 0.6666666666666667,
+    "horizontal_error_p90_m": 15.097678657554765,
+    "vertical_error_p90_m": 13.38227930439571,
+    "radial_velocity_error_p90_mps": 0.480202481398171
+   },
+   "2.5-3": {
+    "uavs": 14,
+    "missed_detection": 1.0,
+    "horizontal_error_p90_m": null,
+    "vertical_error_p90_m": null,
+    "radial_velocity_error_p90_mps": null
+   }
+  },
+  "200-300": {
+   "0.25-0.5": {
+    "uavs": 10,
+    "missed_detection": 0.09999999999999998,
+    "horizontal_error_p90_m": 0.2731816543854854,
+    "vertical_error_p90_m": 0.2679933542965728,
+    "radial_velocity_error_p90_mps": 0.4476821991641941
+   },
+   "0.5-1": {
+    "uavs": 7,
+    "missed_detection": 0.0,
+    "horizontal_error_p90_m": 2.2371518953000065,
+    "vertical_error_p90_m": 3.0597634603779964,
+    "radial_velocity_error_p90_mps": 0.3186073959229976
+   },
+   "1-1.5": {
+    "uavs": 12,
+    "missed_detection": 0.08333333333333337,
+    "horizontal_error_p90_m": 6.3817638117655635,
+    "vertical_error_p90_m": 7.7994816245113725,
+    "radial_velocity_error_p90_mps": 0.4481952033133183
+   },
+   "1.5-2": {
+    "uavs": 11,
+    "missed_detection": 0.36363636363636365,
+    "horizontal_error_p90_m": 10.710433067276721,
+    "vertical_error_p90_m": 14.758039866488277,
+    "radial_velocity_error_p90_mps": 0.39162435183142613
+   },
+   "2-2.5": {
+    "uavs": 11,
+    "missed_detection": 0.7272727272727273,
+    "horizontal_error_p90_m": 10.639559054938749,
+    "vertical_error_p90_m": 13.430776165462413,
+    "radial_velocity_error_p90_mps": 0.5790244955723921
+   },
+   "2.5-3": {
+    "uavs": 9,
+    "missed_detection": 1.0,
+    "horizontal_error_p90_m": null,
+    "vertical_error_p90_m": null,
+    "radial_velocity_error_p90_mps": null
+   }
+  }
+ },
+ "uavs": [
+  {
+   "band_km": "0.25-0.5",
+   "ground_range_m": 336.28114551774337,
+   "height_m": 36.26771908245354,
+   "detected": false
+  },
+  {
+   "band_km": "0.25-0.5",
+   "ground_range_m": 446.40856307255103,
+   "height_m": 174.4968726529913,
+   "detected": true,
+   "h_err_m": 0.030088377076361594,
+   "v_err_m": 0.010446251077581792,
+   "radial_err_mps": 0.1606193383705392
+  },
+  {
+   "band_km": "0.25-0.5",
+   "ground_range_m": 262.29238526837673,
+   "height_m": 225.65524776823463,
+   "detected": true,
+   "h_err_m": 0.026123546187284772,
+   "v_err_m": 0.006206553449743524,
+   "radial_err_mps": 0.03407260792246802
+  },
+  {
+   "band_km": "0.25-0.5",
+   "ground_range_m": 376.50213010627306,
+   "height_m": 32.787909565002316,
+   "detected": false
+  },
+  {
+   "band_km": "0.25-0.5",
+   "ground_range_m": 366.65998066887954,
+   "height_m": 299.23273234203305,
+   "detected": true,
+   "h_err_m": 0.15890416166105029,
+   "v_err_m": 0.1807692971698316,
+   "radial_err_mps": 0.4372700640130631
+  },
+  {
+   "band_km": "0.25-0.5",
+   "ground_range_m": 367.9983247191242,
+   "height_m": 62.151538881163084,
+   "detected": true,
+   "h_err_m": 0.04114193106835083,
+   "v_err_m": 0.07856488486604007,
+   "radial_err_mps": 0.4140839218623995
+  },
+  {
+   "band_km": "0.25-0.5",
+   "ground_range_m": 478.8308354110432,
+   "height_m": 281.86196688796866,
+   "detected": true,
+   "h_err_m": 0.10900338775306609,
+   "v_err_m": 0.18545534019261822,
+   "radial_err_mps": 0.09550215534965112
+  },
+  {
+   "band_km": "0.25-0.5",
+   "ground_range_m": 354.7652107839599,
+   "height_m": 132.69522514524434,
+   "detected": true,
+   "h_err_m": 0.04083591736114251,
+   "v_err_m": 0.006350335383899619,
+   "radial_err_mps": 0.09731982867572597
+  },
+  {
+   "band_km": "0.25-0.5",
+   "ground_range_m": 467.56900847362846,
+   "height_m": 241.45203455938793,
+   "detected": true,
+   "h_err_m": 0.43345057884182037,
+   "v_err_m": 0.2487292175270852,
+   "radial_err_mps": 0.11561886524586562
+  },
+  {
+   "band_km": "0.25-0.5",
+   "ground_range_m": 301.12688362679006,
+   "height_m": 148.84332582855393,
+   "detected": true,
+   "h_err_m": 0.025066005549267797,
+   "v_err_m": 0.0029753553995988113,
+   "radial_err_mps": 0.2900955987177021
+  },
+  {
+   "band_km": "0.25-0.5",
+   "ground_range_m": 315.7866302513223,
+   "height_m": 49.95708754525852,
+   "detected": true,
+   "h_err_m": 0.0032441466546553285,
+   "v_err_m": 0.011608350545898816,
+   "radial_err_mps": 0.31959765625732217
+  },
+  {
+   "band_km": "0.25-0.5",
+   "ground_range_m": 489.0257745967674,
+   "height_m": 125.40529626732786,
+   "detected": true,
+   "h_err_m": 0.06532526327397667,
+   "v_err_m": 0.16609013954690965,
+   "radial_err_mps": 0.053475225011836436
+  },
+  {
+   "band_km": "0.25-0.5",
+   "ground_range_m": 491.41196319077665,
+   "height_m": 162.47134876410294,
+   "detected": true,
+   "h_err_m": 0.045624181400659394,
+   "v_err_m": 0.046145957855145525,
+   "radial_err_mps": 0.1940658665254329
+  },
+  {
+   "band_km": "0.25-0.5",
+   "ground_range_m": 385.69218765805397,
+   "height_m": 233.37543245978014,
+   "detected": true,
+   "h_err_m": 0.1194307515773414,
+   "v_err_m": 0.09760553833930885,
+   "radial_err_mps": 0.15871732924115634
+  },
+  {
+   "band_km": "0.25-0.5",
+   "ground_range_m": 447.45465659705314,
+   "height_m": 220.5642914471812,
+   "detected": true,
+   "h_err_m": 0.07742124594605027,
+   "v_err_m": 0.06000387342209024,
+   "radial_err_mps": 0.41118046908403016
+  },
+  {
+   "band_km": "0.25-0.5",
+   "false_detections": 1
+  },
+  {
+   "band_km": "0.25-0.5",
+   "ground_range_m": 388.6483712620866,
+   "height_m": 201.80204148445824,
+   "detected": true,
+   "h_err_m": 0.16131224148677803,
+   "v_err_m": 0.25150609061296336,
+   "radial_err_mps": 0.4893307397687181
+  },
+  {
+   "band_km": "0.25-0.5",
+   "ground_range_m": 458.4070545109278,
+   "height_m": 151.67159318148663,
+   "detected": false
+  },
+  {
+   "band_km": "0.25-0.5",
+   "ground_range_m": 469.07242481470706,
+   "height_m": 69.66990040271273,
+   "detected": true,
+   "h_err_m": 0.04988510371035669,
+   "v_err_m": 0.3513069298705318,
+   "radial_err_mps": 0.3401296846732009
+  },
+  {
+   "band_km": "0.25-0.5",
+   "ground_range_m": 353.64010839469734,
+   "height_m": 148.54125229532877,
+   "detected": true,
+   "h_err_m": 0.019517379307389355,
+   "v_err_m": 0.006199437075963488,
+   "radial_err_mps": 0.0749567422816142
+  },
+  {
+   "band_km": "0.25-0.5",
+   "ground_range_m": 396.8353320294348,
+   "height_m": 45.05211876802585,
+   "detected": true,
+   "h_err_m": 0.01464148505413282,
+   "v_err_m": 0.03883768692816858,
+   "radial_err_mps": 0.12155605869191355
+  },
+  {
+   "band_km": "0.25-0.5",
+   "ground_range_m": 362.9880995316754,
+   "height_m": 67.14903541365237,
+   "detected": true,
+   "h_err_m": 0.022885088855795873,
+   "v_err_m": 0.029294896839758167,
+   "radial_err_mps": 0.21858968896615494
+  },
+  {
+   "band_km": "0.25-0.5",
+   "ground_range_m": 320.354061013062,
+   "height_m": 212.01947370049913,
+   "detected": true,
+   "h_err_m": 0.026782920732138116,
+   "v_err_m": 0.04559367847051021,
+   "radial_err_mps": 0.15473445078517756
+  },
+  {
+   "band_km": "0.25-0.5",
+   "ground_range_m": 483.68200700565626,
+   "height_m": 178.18062696656332,
+   "detected": true,
+   "h_err_m": 0.022340510464366397,
+   "v_err_m": 0.053995484250776826,
+   "radial_err_mps": 0.25338030909797027
+  },
+  {
+   "band_km": "0.25-0.5",
+   "ground_range_m": 351.2803896574009,
+   "height_m": 47.65114712418227,
+   "detected": true,
+   "h_err_m": 0.010892154910968713,
+   "v_err_m": 0.052273429963008766,
+   "radial_err_mps": 0.019859704308764492
+  },
+  {
+   "band_km": "0.25-0.5",
+   "ground_range_m": 351.1841847708467,
+   "height_m": 126.14169852450797,
+   "detected": true,
+   "h_err_m": 0.025453665040251556,
+   "v_err_m": 0.11564949441310546,
+   "radial_err_mps": 0.09790314815798418
+  },
+  {
+   "band_km": "0.25-0.5",
+   "ground_range_m": 405.80649809026744,
+   "height_m": 190.40989908586997,
+   "detected": false
+  },
+  {
+   "band_km": "0.25-0.5",
+   "ground_range_m": 485.76522587367526,
+   "height_m": 91.65105227043736,
+   "detected": true,
+   "h_err_m": 0.13086995035424964,
+   "v_err_m": 0.22153167060486112,
+   "radial_err_mps": 0.01911953409992817
+  },
+  {
+   "band_km": "0.25-0.5",
+   "ground_range_m": 461.54454520763176,
+   "height_m": 238.44508752396007,
+   "detected": false
+  },
+  {
+   "band_km": "0.25-0.5",
+   "ground_range_m": 464.7855196181436,
+   "height_m": 201.7211417874589,
+   "detected": true,
+   "h_err_m": 0.23311442327140164,
+   "v_err_m": 0.33394240903101036,
+   "radial_err_mps": 0.32510572003576144
+  },
+  {
+   "band_km": "0.25-0.5",
+   "ground_range_m": 282.5382172631755,
+   "height_m": 147.78221435373277,
+   "detected": true,
+   "h_err_m": 0.014989630445233862,
+   "v_err_m": 0.01958159884392785,
+   "radial_err_mps": 0.10455654416371463
+  },
+  {
+   "band_km": "0.25-0.5",
+   "false_detections": 3
+  },
+  {
+   "band_km": "0.5-1",
+   "ground_range_m": 799.1291230456003,
+   "height_m": 194.31400678200384,
+   "detected": true,
+   "h_err_m": 3.3275941472043717,
+   "v_err_m": 4.342968523294701,
+   "radial_err_mps": 0.3545099932660065
+  },
+  {
+   "band_km": "0.5-1",
+   "ground_range_m": 834.6638219149199,
+   "height_m": 162.37455106935235,
+   "detected": true,
+   "h_err_m": 0.14713448152820374,
+   "v_err_m": 0.9907632090832124,
+   "radial_err_mps": 0.4922473485818202
+  },
+  {
+   "band_km": "0.5-1",
+   "ground_range_m": 595.7798516850972,
+   "height_m": 65.1500867753655,
+   "detected": true,
+   "h_err_m": 0.39698011453495163,
+   "v_err_m": 0.364694460972828,
+   "radial_err_mps": 0.29604362542103857
+  },
+  {
+   "band_km": "0.5-1",
+   "ground_range_m": 760.0318290904984,
+   "height_m": 180.34657433058473,
+   "detected": true,
+   "h_err_m": 0.6883428949770356,
+   "v_err_m": 0.6837276413767484,
+   "radial_err_mps": 0.24902924632417722
+  },
+  {
+   "band_km": "0.5-1",
+   "ground_range_m": 771.3589955453332,
+   "height_m": 152.35897515930577,
+   "detected": true,
+   "h_err_m": 0.9413731056882804,
+   "v_err_m": 1.2803554690020462,
+   "radial_err_mps": 0.23078973502499878
+  },
+  {
+   "band_km": "0.5-1",
+   "ground_range_m": 655.7367487337148,
+   "height_m": 179.32905018318885,
+   "detected": true,
+   "h_err_m": 0.059957041540577835,
+   "v_err_m": 0.062379901815035055,
+   "radial_err_mps": 0.21363894549741858
+  },
+  {
+   "band_km": "0.5-1",
+   "ground_range_m": 900.9021255644615,
+   "height_m": 184.76992713187042,
+   "detected": true,
+   "h_err_m": 0.6514082174037564,
+   "v_err_m": 2.0639621583330268,
+   "radial_err_mps": 0.34291763462999114
+  },
+  {
+   "band_km": "0.5-1",
+   "ground_range_m": 730.9386595725895,
+   "height_m": 64.86474823272326,
+   "detected": true,
+   "h_err_m": 0.11414706928366045,
+   "v_err_m": 0.171209240752475,
+   "radial_err_mps": 0.17088550383521905
+  },
+  {
+   "band_km": "0.5-1",
+   "ground_range_m": 658.842807920848,
+   "height_m": 135.42672307315968,
+   "detected": true,
+   "h_err_m": 1.894138278621254,
+   "v_err_m": 4.3916381713212616,
+   "radial_err_mps": 0.04355086280027631
+  },
+  {
+   "band_km": "0.5-1",
+   "ground_range_m": 727.0306047396035,
+   "height_m": 297.65788019309906,
+   "detected": true,
+   "h_err_m": 0.1784281041724384,
+   "v_err_m": 0.24015686795559077,
+   "radial_err_mps": 0.20806794780836313
+  },
+  {
+   "band_km": "0.5-1",
+   "ground_range_m": 576.8919299072928,
+   "height_m": 76.881893905607,
+   "detected": true,
+   "h_err_m": 0.05003934451180807,
+   "v_err_m": 0.29332835844861904,
+   "radial_err_mps": 0.2710251860434525
+  },
+  {
+   "band_km": "0.5-1",
+   "ground_range_m": 783.3752943963638,
+   "height_m": 31.00684658188108,
+   "detected": false
+  },
+  {
+   "band_km": "0.5-1",
+   "ground_range_m": 876.0923584845557,
+   "height_m": 209.0118654113287,
+   "detected": true,
+   "h_err_m": 1.1297490059479531,
+   "v_err_m": 3.0515250327067065,
+   "radial_err_mps": 0.07255317873569656
+  },
+  {
+   "band_km": "0.5-1",
+   "ground_range_m": 953.7609165213538,
+   "height_m": 270.15159599566226,
+   "detected": true,
+   "h_err_m": 0.9389566585894912,
+   "v_err_m": 2.794598964272666,
+   "radial_err_mps": 0.12489392705343505
+  },
+  {
+   "band_km": "0.5-1",
+   "ground_range_m": 587.8377610585384,
+   "height_m": 77.62507959057498,
+   "detected": true,
+   "h_err_m": 0.49014085090087994,
+   "v_err_m": 0.15961586361920865,
+   "radial_err_mps": 0.2805366482587601
+  },
+  {
+   "band_km": "0.5-1",
+   "false_detections": 3
+  },
+  {
+   "band_km": "0.5-1",
+   "ground_range_m": 884.5653213222658,
+   "height_m": 53.097745474632895,
+   "detected": true,
+   "h_err_m": 0.25209920115515644,
+   "v_err_m": 2.121756616510247,
+   "radial_err_mps": 0.06718907202667967
+  },
+  {
+   "band_km": "0.5-1",
+   "ground_range_m": 906.7077064441183,
+   "height_m": 275.46125960216693,
+   "detected": true,
+   "h_err_m": 3.8982562293280845,
+   "v_err_m": 3.0721211018849317,
+   "radial_err_mps": 0.42914684403763204
+  },
+  {
+   "band_km": "0.5-1",
+   "ground_range_m": 910.0537947819801,
+   "height_m": 237.73199094150155,
+   "detected": true,
+   "h_err_m": 0.11687826850845322,
+   "v_err_m": 0.4963770610738152,
+   "radial_err_mps": 0.1838429989074477
+  },
+  {
+   "band_km": "0.5-1",
+   "ground_range_m": 769.7369973837648,
+   "height_m": 127.9348329022924,
+   "detected": true,
+   "h_err_m": 0.5424110141993265,
+   "v_err_m": 1.712998057862066,
+   "radial_err_mps": 0.5007276546139536
+  },
+  {
+   "band_km": "0.5-1",
+   "ground_range_m": 681.3553811554002,
+   "height_m": 112.34838817898805,
+   "detected": true,
+   "h_err_m": 0.3419260814555475,
+   "v_err_m": 0.2543324301367704,
+   "radial_err_mps": 0.11588524438259284
+  },
+  {
+   "band_km": "0.5-1",
+   "ground_range_m": 988.188895220554,
+   "height_m": 47.38892502850946,
+   "detected": true,
+   "h_err_m": 2.21396553415219,
+   "v_err_m": 8.107130172173093,
+   "radial_err_mps": null
+  },
+  {
+   "band_km": "0.5-1",
+   "ground_range_m": 696.496280926133,
+   "height_m": 256.10568925725875,
+   "detected": true,
+   "h_err_m": 0.19768434541529348,
+   "v_err_m": 0.5836670983273109,
+   "radial_err_mps": null
+  },
+  {
+   "band_km": "0.5-1",
+   "ground_range_m": 758.5428587383697,
+   "height_m": 160.01876674121763,
+   "detected": true,
+   "h_err_m": 0.892063758936541,
+   "v_err_m": 2.134792035598167,
+   "radial_err_mps": 0.43614108440623056
+  },
+  {
+   "band_km": "0.5-1",
+   "ground_range_m": 956.3455535424445,
+   "height_m": 84.48143770624705,
+   "detected": false
+  },
+  {
+   "band_km": "0.5-1",
+   "ground_range_m": 524.5013259002691,
+   "height_m": 54.38581155954662,
+   "detected": true,
+   "h_err_m": 0.6367255639827961,
+   "v_err_m": 0.12835650052701197,
+   "radial_err_mps": 0.2083295179722917
+  },
+  {
+   "band_km": "0.5-1",
+   "ground_range_m": 576.8268540744095,
+   "height_m": 143.41034689641413,
+   "detected": true,
+   "h_err_m": 0.9503706979637705,
+   "v_err_m": 0.4845844170256157,
+   "radial_err_mps": null
+  },
+  {
+   "band_km": "0.5-1",
+   "ground_range_m": 673.5515509427776,
+   "height_m": 73.35212671686858,
+   "detected": true,
+   "h_err_m": 0.5825818936112912,
+   "v_err_m": 0.2443049031143687,
+   "radial_err_mps": 0.14876907068819278
+  },
+  {
+   "band_km": "0.5-1",
+   "ground_range_m": 898.7304913910368,
+   "height_m": 139.71900993943186,
+   "detected": true,
+   "h_err_m": 0.3004310645546281,
+   "v_err_m": 1.8322039582089076,
+   "radial_err_mps": 0.07088538939648359
+  },
+  {
+   "band_km": "0.5-1",
+   "ground_range_m": 801.5806752764065,
+   "height_m": 112.60547329455842,
+   "detected": false
+  },
+  {
+   "band_km": "0.5-1",
+   "ground_range_m": 932.4566920375056,
+   "height_m": 255.50401516539068,
+   "detected": true,
+   "h_err_m": 0.4261274498602398,
+   "v_err_m": 1.4429726052976548,
+   "radial_err_mps": 0.06942256835442251
+  },
+  {
+   "band_km": "0.5-1",
+   "false_detections": 2
+  },
+  {
+   "band_km": "1-1.5",
+   "ground_range_m": 1312.6444994007052,
+   "height_m": 121.39064870225977,
+   "detected": true,
+   "h_err_m": 1.6832620025196725,
+   "v_err_m": 7.893805664645811,
+   "radial_err_mps": 0.09551138451644636
+  },
+  {
+   "band_km": "1-1.5",
+   "ground_range_m": 1348.2571410928872,
+   "height_m": 134.20493302061328,
+   "detected": true,
+   "h_err_m": 5.621475737076419,
+   "v_err_m": 5.99757868090478,
+   "radial_err_mps": 0.30781713534880595
+  },
+  {
+   "band_km": "1-1.5",
+   "ground_range_m": 1087.390693842809,
+   "height_m": 297.45473148692867,
+   "detected": true,
+   "h_err_m": 1.3470924035730856,
+   "v_err_m": 0.20043793862703296,
+   "radial_err_mps": 0.3052448318890022
+  },
+  {
+   "band_km": "1-1.5",
+   "ground_range_m": 1370.262797019413,
+   "height_m": 150.32665576348342,
+   "detected": true,
+   "h_err_m": 1.5661097185542057,
+   "v_err_m": 3.782090296271008,
+   "radial_err_mps": 0.030029330575134683
+  },
+  {
+   "band_km": "1-1.5",
+   "ground_range_m": 1221.546420714243,
+   "height_m": 56.33530602289815,
+   "detected": true,
+   "h_err_m": 2.3117571108780193,
+   "v_err_m": 1.0255186256303261,
+   "radial_err_mps": 0.5661729006905745
+  },
+  {
+   "band_km": "1-1.5",
+   "ground_range_m": 1047.4655893020663,
+   "height_m": 294.0396161485422,
+   "detected": true,
+   "h_err_m": 1.7362958446000134,
+   "v_err_m": 1.4714095937098364,
+   "radial_err_mps": 0.4082148913601884
+  },
+  {
+   "band_km": "1-1.5",
+   "ground_range_m": 1462.6115348646197,
+   "height_m": 261.485811267407,
+   "detected": true,
+   "h_err_m": 2.2191587973029954,
+   "v_err_m": 6.6740909964674415,
+   "radial_err_mps": 0.18876121526662715
+  },
+  {
+   "band_km": "1-1.5",
+   "ground_range_m": 1321.5468754942883,
+   "height_m": 281.1175838087649,
+   "detected": true,
+   "h_err_m": 10.87870512013603,
+   "v_err_m": 4.762382497635883,
+   "radial_err_mps": 0.4481952033133183
+  },
+  {
+   "band_km": "1-1.5",
+   "ground_range_m": 1235.857908312795,
+   "height_m": 26.30928277323521,
+   "detected": false
+  },
+  {
+   "band_km": "1-1.5",
+   "ground_range_m": 1455.0404510289557,
+   "height_m": 153.62785958572525,
+   "detected": false
+  },
+  {
+   "band_km": "1-1.5",
+   "ground_range_m": 1349.3518154107364,
+   "height_m": 77.79014080796875,
+   "detected": true,
+   "h_err_m": 7.0893427257633554,
+   "v_err_m": 5.955882643886184,
+   "radial_err_mps": 0.020832331479074817
+  },
+  {
+   "band_km": "1-1.5",
+   "ground_range_m": 1182.8575883494332,
+   "height_m": 113.99190470277024,
+   "detected": true,
+   "h_err_m": 2.156633366276835,
+   "v_err_m": 7.076675819438762,
+   "radial_err_mps": 0.5399459556586592
+  },
+  {
+   "band_km": "1-1.5",
+   "ground_range_m": 1224.2392789531623,
+   "height_m": 164.793683536678,
+   "detected": true,
+   "h_err_m": 0.40148846349249667,
+   "v_err_m": 0.5834113113545811,
+   "radial_err_mps": 0.02766237991658338
+  },
+  {
+   "band_km": "1-1.5",
+   "ground_range_m": 1465.6849062724,
+   "height_m": 233.9477090883026,
+   "detected": false
+  },
+  {
+   "band_km": "1-1.5",
+   "ground_range_m": 1110.8861370034554,
+   "height_m": 210.94279099803214,
+   "detected": true,
+   "h_err_m": 0.48611451723526483,
+   "v_err_m": 2.5539923660148247,
+   "radial_err_mps": 0.12288307369334817
+  },
+  {
+   "band_km": "1-1.5",
+   "false_detections": 2
+  },
+  {
+   "band_km": "1-1.5",
+   "ground_range_m": 1017.6467565177244,
+   "height_m": 223.63318852623863,
+   "detected": true,
+   "h_err_m": 0.8554735779391646,
+   "v_err_m": 2.3055648522099546,
+   "radial_err_mps": 0.5508658675834823
+  },
+  {
+   "band_km": "1-1.5",
+   "ground_range_m": 1485.6995904107284,
+   "height_m": 42.7003200406552,
+   "detected": false
+  },
+  {
+   "band_km": "1-1.5",
+   "ground_range_m": 1338.0904043749704,
+   "height_m": 100.5127410477778,
+   "detected": true,
+   "h_err_m": 2.3271201287615715,
+   "v_err_m": 4.278623754533044,
+   "radial_err_mps": 0.033458194714820255
+  },
+  {
+   "band_km": "1-1.5",
+   "ground_range_m": 1275.9881935131168,
+   "height_m": 289.3569500549005,
+   "detected": true,
+   "h_err_m": 6.3817638117655635,
+   "v_err_m": 15.074058730739353,
+   "radial_err_mps": 0.27165487848099446
+  },
+  {
+   "band_km": "1-1.5",
+   "ground_range_m": 1360.9596693941153,
+   "height_m": 230.2589065376888,
+   "detected": true,
+   "h_err_m": 4.401422884435768,
+   "v_err_m": 1.4634989953739534,
+   "radial_err_mps": 0.1368245679529707
+  },
+  {
+   "band_km": "1-1.5",
+   "ground_range_m": 1385.4156643048966,
+   "height_m": 286.0232506003062,
+   "detected": true,
+   "h_err_m": 0.48313812467665246,
+   "v_err_m": 2.4549392467744724,
+   "radial_err_mps": 0.2549863224079303
+  },
+  {
+   "band_km": "1-1.5",
+   "ground_range_m": 1295.1190416342185,
+   "height_m": 82.67076360381617,
+   "detected": false
+  },
+  {
+   "band_km": "1-1.5",
+   "ground_range_m": 1365.6125256191222,
+   "height_m": 87.66693368098828,
+   "detected": false
+  },
+  {
+   "band_km": "1-1.5",
+   "ground_range_m": 1058.4055925692337,
+   "height_m": 150.25575325618075,
+   "detected": true,
+   "h_err_m": 0.37604701361231485,
+   "v_err_m": 2.4178937987847178,
+   "radial_err_mps": 0.07594256704848945
+  },
+  {
+   "band_km": "1-1.5",
+   "ground_range_m": 1486.7228978507915,
+   "height_m": 124.45783542955739,
+   "detected": true,
+   "h_err_m": 4.84085690282738,
+   "v_err_m": 2.213102330901066,
+   "radial_err_mps": 0.29011309644758754
+  },
+  {
+   "band_km": "1-1.5",
+   "ground_range_m": 1443.4167503201609,
+   "height_m": 79.21229337818528,
+   "detected": false
+  },
+  {
+   "band_km": "1-1.5",
+   "ground_range_m": 1239.7837571652237,
+   "height_m": 269.4049994182176,
+   "detected": true,
+   "h_err_m": 2.844257266299353,
+   "v_err_m": 7.7994816245113725,
+   "radial_err_mps": 0.3424219560065396
+  },
+  {
+   "band_km": "1-1.5",
+   "ground_range_m": 1219.7166587294575,
+   "height_m": 48.28322303349593,
+   "detected": true,
+   "h_err_m": 0.06635588374585297,
+   "v_err_m": 1.5794261359780535,
+   "radial_err_mps": 0.09908390931612754
+  },
+  {
+   "band_km": "1-1.5",
+   "ground_range_m": 1164.2097870273174,
+   "height_m": 297.15155002608867,
+   "detected": true,
+   "h_err_m": 1.3566152655617851,
+   "v_err_m": 5.847200187754311,
+   "radial_err_mps": 0.12234957897787879
+  },
+  {
+   "band_km": "1-1.5",
+   "ground_range_m": 1406.0840643405386,
+   "height_m": 176.66001209029636,
+   "detected": true,
+   "h_err_m": 9.475272512749774,
+   "v_err_m": 8.423815943339946,
+   "radial_err_mps": 0.038343539469790855
+  },
+  {
+   "band_km": "1-1.5",
+   "false_detections": 1
+  },
+  {
+   "band_km": "1.5-2",
+   "ground_range_m": 1579.427625340434,
+   "height_m": 246.231084764796,
+   "detected": false
+  },
+  {
+   "band_km": "1.5-2",
+   "ground_range_m": 1721.7094755837209,
+   "height_m": 257.56010863689426,
+   "detected": true,
+   "h_err_m": 14.532701488507314,
+   "v_err_m": 5.147705237757748,
+   "radial_err_mps": 0.051579158814318404
+  },
+  {
+   "band_km": "1.5-2",
+   "ground_range_m": 1664.4873052306334,
+   "height_m": 288.95418553049086,
+   "detected": true,
+   "h_err_m": 6.750529302252485,
+   "v_err_m": 0.5655916471181399,
+   "radial_err_mps": 0.2042480536846938
+  },
+  {
+   "band_km": "1.5-2",
+   "ground_range_m": 1712.9276890303913,
+   "height_m": 188.2711469380902,
+   "detected": true,
+   "h_err_m": 8.871405562518426,
+   "v_err_m": 5.789388448650442,
+   "radial_err_mps": 0.19028000301331005
+  },
+  {
+   "band_km": "1.5-2",
+   "ground_range_m": 1682.1183224769675,
+   "height_m": 187.07046081180758,
+   "detected": true,
+   "h_err_m": 1.3960046584978636,
+   "v_err_m": 10.129456300283692,
+   "radial_err_mps": 0.03462805173412864
+  },
+  {
+   "band_km": "1.5-2",
+   "ground_range_m": 1847.1082286771607,
+   "height_m": 96.77024493044811,
+   "detected": false
+  },
+  {
+   "band_km": "1.5-2",
+   "ground_range_m": 1855.627115038437,
+   "height_m": 138.48631161202792,
+   "detected": false
+  },
+  {
+   "band_km": "1.5-2",
+   "ground_range_m": 1999.4819679386776,
+   "height_m": 50.05016634315292,
+   "detected": false
+  },
+  {
+   "band_km": "1.5-2",
+   "ground_range_m": 1567.1972763043334,
+   "height_m": 60.233431527211486,
+   "detected": true,
+   "h_err_m": 0.52453946748746,
+   "v_err_m": 8.557358592901501,
+   "radial_err_mps": 0.03578976306710091
+  },
+  {
+   "band_km": "1.5-2",
+   "ground_range_m": 1840.9213916221634,
+   "height_m": 253.43116226494766,
+   "detected": true,
+   "h_err_m": 0.4539196528755827,
+   "v_err_m": 0.9912700764967042,
+   "radial_err_mps": 0.2818081503745731
+  },
+  {
+   "band_km": "1.5-2",
+   "ground_range_m": 1873.858999413001,
+   "height_m": 153.78414153173645,
+   "detected": false
+  },
+  {
+   "band_km": "1.5-2",
+   "ground_range_m": 1627.187018876341,
+   "height_m": 112.03444430172964,
+   "detected": true,
+   "h_err_m": 5.458116962335577,
+   "v_err_m": 2.6110991483972867,
+   "radial_err_mps": 0.028875641334356494
+  },
+  {
+   "band_km": "1.5-2",
+   "ground_range_m": 1740.0404638080574,
+   "height_m": 145.67187247664182,
+   "detected": true,
+   "h_err_m": 6.4328473957180705,
+   "v_err_m": 9.185733752392593,
+   "radial_err_mps": 0.29622461090762897
+  },
+  {
+   "band_km": "1.5-2",
+   "ground_range_m": 1728.7815858908882,
+   "height_m": 156.91572415975955,
+   "detected": false
+  },
+  {
+   "band_km": "1.5-2",
+   "ground_range_m": 1882.8544763211694,
+   "height_m": 168.97533141004993,
+   "detected": true,
+   "h_err_m": 5.674248625113521,
+   "v_err_m": 2.7106544200671863,
+   "radial_err_mps": 0.07902936708118258
+  },
+  {
+   "band_km": "1.5-2",
+   "false_detections": 5
+  },
+  {
+   "band_km": "1.5-2",
+   "ground_range_m": 1566.3825888891863,
+   "height_m": 245.264794963156,
+   "detected": false
+  },
+  {
+   "band_km": "1.5-2",
+   "ground_range_m": 1778.8571172802529,
+   "height_m": 103.82054901929918,
+   "detected": true,
+   "h_err_m": 5.1248695883515305,
+   "v_err_m": 15.663695966260406,
+   "radial_err_mps": 0.00977829102882799
+  },
+  {
+   "band_km": "1.5-2",
+   "ground_range_m": 1630.2593811612714,
+   "height_m": 179.91220919783746,
+   "detected": false
+  },
+  {
+   "band_km": "1.5-2",
+   "ground_range_m": 1938.0784253396084,
+   "height_m": 139.83296453406552,
+   "detected": false
+  },
+  {
+   "band_km": "1.5-2",
+   "ground_range_m": 1945.100288522837,
+   "height_m": 231.2403729970291,
+   "detected": false
+  },
+  {
+   "band_km": "1.5-2",
+   "ground_range_m": 1974.6507539863178,
+   "height_m": 106.99657725484272,
+   "detected": true,
+   "h_err_m": 2.917701769274764,
+   "v_err_m": 2.914352840536168,
+   "radial_err_mps": null
+  },
+  {
+   "band_km": "1.5-2",
+   "ground_range_m": 1627.4123379562316,
+   "height_m": 78.68266416885918,
+   "detected": false
+  },
+  {
+   "band_km": "1.5-2",
+   "ground_range_m": 1634.0025452724708,
+   "height_m": 286.4803561339748,
+   "detected": false
+  },
+  {
+   "band_km": "1.5-2",
+   "ground_range_m": 1841.3084820332115,
+   "height_m": 280.7124585396334,
+   "detected": true,
+   "h_err_m": 8.162254119789655,
+   "v_err_m": 6.8029345267953545,
+   "radial_err_mps": 0.3272542020492395
+  },
+  {
+   "band_km": "1.5-2",
+   "ground_range_m": 1765.5573080383385,
+   "height_m": 97.4570133621959,
+   "detected": true,
+   "h_err_m": 5.766900083828622,
+   "v_err_m": 6.986147424594776,
+   "radial_err_mps": 0.062213370153708425
+  },
+  {
+   "band_km": "1.5-2",
+   "ground_range_m": 1905.1111714579026,
+   "height_m": 239.16100890121342,
+   "detected": true,
+   "h_err_m": 2.266882823454315,
+   "v_err_m": 13.594909536465423,
+   "radial_err_mps": 0.010120821865330587
+  },
+  {
+   "band_km": "1.5-2",
+   "ground_range_m": 1859.7577036772827,
+   "height_m": 166.0689056877921,
+   "detected": true,
+   "h_err_m": 9.429148070997815,
+   "v_err_m": 4.465370393539871,
+   "radial_err_mps": 0.17695220451408744
+  },
+  {
+   "band_km": "1.5-2",
+   "ground_range_m": 1948.8677837715688,
+   "height_m": 251.81028893982617,
+   "detected": true,
+   "h_err_m": 2.183600628271693,
+   "v_err_m": 16.502735361522554,
+   "radial_err_mps": 0.4881795765047059
+  },
+  {
+   "band_km": "1.5-2",
+   "ground_range_m": 1689.9532901178327,
+   "height_m": 115.50620123440144,
+   "detected": false
+  },
+  {
+   "band_km": "1.5-2",
+   "ground_range_m": 1711.9819470805296,
+   "height_m": 285.58224002860055,
+   "detected": true,
+   "h_err_m": 3.3794629674565826,
+   "v_err_m": 4.979237262999334,
+   "radial_err_mps": 0.07109055498248384
+  },
+  {
+   "band_km": "1.5-2",
+   "false_detections": 6
+  },
+  {
+   "band_km": "2-2.5",
+   "ground_range_m": 2159.2792326676554,
+   "height_m": 257.0278138528914,
+   "detected": false
+  },
+  {
+   "band_km": "2-2.5",
+   "ground_range_m": 2059.3664060826795,
+   "height_m": 32.55088067132504,
+   "detected": false
+  },
+  {
+   "band_km": "2-2.5",
+   "ground_range_m": 2157.496173267792,
+   "height_m": 169.78154486899672,
+   "detected": false
+  },
+  {
+   "band_km": "2-2.5",
+   "ground_range_m": 2119.0853378523893,
+   "height_m": 86.75613357092288,
+   "detected": false
+  },
+  {
+   "band_km": "2-2.5",
+   "ground_range_m": 2246.334513145981,
+   "height_m": 109.37053236662096,
+   "detected": true,
+   "h_err_m": 9.568551876079987,
+   "v_err_m": 15.290977163054777,
+   "radial_err_mps": 0.30059427726684973
+  },
+  {
+   "band_km": "2-2.5",
+   "ground_range_m": 2386.73697557465,
+   "height_m": 128.81576631489287,
+   "detected": false
+  },
+  {
+   "band_km": "2-2.5",
+   "ground_range_m": 2141.6829466588392,
+   "height_m": 73.3200821744525,
+   "detected": false
+  },
+  {
+   "band_km": "2-2.5",
+   "ground_range_m": 2359.887451731152,
+   "height_m": 28.710130698681766,
+   "detected": false
+  },
+  {
+   "band_km": "2-2.5",
+   "ground_range_m": 2010.144292528241,
+   "height_m": 236.14118716662844,
+   "detected": true,
+   "h_err_m": 1.1131406967115764,
+   "v_err_m": 3.577125944609776,
+   "radial_err_mps": 0.5302124457780764
+  },
+  {
+   "band_km": "2-2.5",
+   "ground_range_m": 2190.4196974026704,
+   "height_m": 217.5695181067661,
+   "detected": false
+  },
+  {
+   "band_km": "2-2.5",
+   "ground_range_m": 2465.502262519516,
+   "height_m": 231.23373791242474,
+   "detected": true,
+   "h_err_m": 10.923520273474043,
+   "v_err_m": 14.1737698967884,
+   "radial_err_mps": 0.591227508020971
+  },
+  {
+   "band_km": "2-2.5",
+   "ground_range_m": 2304.2741731120277,
+   "height_m": 117.68751718798757,
+   "detected": false
+  },
+  {
+   "band_km": "2-2.5",
+   "ground_range_m": 2302.6450615764393,
+   "height_m": 58.7767921616357,
+   "detected": false
+  },
+  {
+   "band_km": "2-2.5",
+   "ground_range_m": 2140.5018538307713,
+   "height_m": 60.68526086472679,
+   "detected": false
+  },
+  {
+   "band_km": "2-2.5",
+   "ground_range_m": 2497.913095277147,
+   "height_m": 135.90216949719377,
+   "detected": false
+  },
+  {
+   "band_km": "2-2.5",
+   "false_detections": 7
+  },
+  {
+   "band_km": "2-2.5",
+   "ground_range_m": 2458.8845326481132,
+   "height_m": 54.256610532226546,
+   "detected": true,
+   "h_err_m": 5.725821842131052,
+   "v_err_m": 9.947091837634972,
+   "radial_err_mps": 0.09536630427887616
+  },
+  {
+   "band_km": "2-2.5",
+   "ground_range_m": 2485.658895649213,
+   "height_m": 250.91877847008905,
+   "detected": true,
+   "h_err_m": 9.50371418079757,
+   "v_err_m": 10.458801240158465,
+   "radial_err_mps": 0.2017735649732888
+  },
+  {
+   "band_km": "2-2.5",
+   "ground_range_m": 2062.5363716217194,
+   "height_m": 247.49346925122325,
+   "detected": false
+  },
+  {
+   "band_km": "2-2.5",
+   "ground_range_m": 2278.685483407815,
+   "height_m": 219.1046432556923,
+   "detected": false
+  },
+  {
+   "band_km": "2-2.5",
+   "ground_range_m": 2450.6437061945667,
+   "height_m": 34.899302243143055,
+   "detected": false
+  },
+  {
+   "band_km": "2-2.5",
+   "ground_range_m": 2122.494189499626,
+   "height_m": 64.48352796090805,
+   "detected": false
+  },
+  {
+   "band_km": "2-2.5",
+   "ground_range_m": 2493.6583457799093,
+   "height_m": 126.53522948265366,
+   "detected": false
+  },
+  {
+   "band_km": "2-2.5",
+   "ground_range_m": 2184.1065035020815,
+   "height_m": 211.6426751209025,
+   "detected": false
+  },
+  {
+   "band_km": "2-2.5",
+   "ground_range_m": 2240.0868412373115,
+   "height_m": 27.837756921342244,
+   "detected": false
+  },
+  {
+   "band_km": "2-2.5",
+   "ground_range_m": 2279.536911016119,
+   "height_m": 271.3090880983678,
+   "detected": false
+  },
+  {
+   "band_km": "2-2.5",
+   "ground_range_m": 2354.973637564665,
+   "height_m": 112.95284883689229,
+   "detected": true,
+   "h_err_m": 3.344669262488426,
+   "v_err_m": 5.747487869759439,
+   "radial_err_mps": 0.5251045324310013
+  },
+  {
+   "band_km": "2-2.5",
+   "ground_range_m": 2022.9255916409772,
+   "height_m": 106.495421180685,
+   "detected": true,
+   "h_err_m": 16.47996035292346,
+   "v_err_m": 5.234402678170355,
+   "radial_err_mps": 0.17808570200466178
+  },
+  {
+   "band_km": "2-2.5",
+   "ground_range_m": 2343.3688620920643,
+   "height_m": 276.96832069961573,
+   "detected": false
+  },
+  {
+   "band_km": "2-2.5",
+   "ground_range_m": 2280.353076697952,
+   "height_m": 266.2991298213884,
+   "detected": false
+  },
+  {
+   "band_km": "2-2.5",
+   "ground_range_m": 2224.197872196884,
+   "height_m": 140.68009608222275,
+   "detected": false
+  },
+  {
+   "band_km": "2-2.5",
+   "false_detections": 10
+  },
+  {
+   "band_km": "2.5-3",
+   "ground_range_m": 2802.6901387208172,
+   "height_m": 281.8478908442425,
+   "detected": false
+  },
+  {
+   "band_km": "2.5-3",
+   "ground_range_m": 2706.530430019772,
+   "height_m": 242.62104582543367,
+   "detected": false
+  },
+  {
+   "band_km": "2.5-3",
+   "ground_range_m": 2886.79421673217,
+   "height_m": 274.55218619374614,
+   "detected": false
+  },
+  {
+   "band_km": "2.5-3",
+   "ground_range_m": 2601.852335813843,
+   "height_m": 279.01023849694514,
+   "detected": false
+  },
+  {
+   "band_km": "2.5-3",
+   "ground_range_m": 2620.9462563118022,
+   "height_m": 283.6760951679654,
+   "detected": false
+  },
+  {
+   "band_km": "2.5-3",
+   "ground_range_m": 2690.1517199853492,
+   "height_m": 160.48545044255118,
+   "detected": false
+  },
+  {
+   "band_km": "2.5-3",
+   "ground_range_m": 2898.6360001618777,
+   "height_m": 134.69622349432103,
+   "detected": false
+  },
+  {
+   "band_km": "2.5-3",
+   "ground_range_m": 2526.1679578128005,
+   "height_m": 174.26234887399733,
+   "detected": false
+  },
+  {
+   "band_km": "2.5-3",
+   "ground_range_m": 2855.1576660412506,
+   "height_m": 42.64852184531014,
+   "detected": false
+  },
+  {
+   "band_km": "2.5-3",
+   "ground_range_m": 2699.7610376430002,
+   "height_m": 67.86114653120929,
+   "detected": false
+  },
+  {
+   "band_km": "2.5-3",
+   "ground_range_m": 2785.7358432029314,
+   "height_m": 261.47847451094145,
+   "detected": false
+  },
+  {
+   "band_km": "2.5-3",
+   "ground_range_m": 2582.9374425412216,
+   "height_m": 65.04242513137585,
+   "detected": false
+  },
+  {
+   "band_km": "2.5-3",
+   "ground_range_m": 2942.4183608056705,
+   "height_m": 258.8774995187472,
+   "detected": false
+  },
+  {
+   "band_km": "2.5-3",
+   "ground_range_m": 2944.9179988116493,
+   "height_m": 198.20381228344732,
+   "detected": false
+  },
+  {
+   "band_km": "2.5-3",
+   "ground_range_m": 2504.4982735424737,
+   "height_m": 118.69979909364739,
+   "detected": false
+  },
+  {
+   "band_km": "2.5-3",
+   "false_detections": 9
+  },
+  {
+   "band_km": "2.5-3",
+   "ground_range_m": 2663.6918795490824,
+   "height_m": 112.42626440744591,
+   "detected": false
+  },
+  {
+   "band_km": "2.5-3",
+   "ground_range_m": 2550.257437478729,
+   "height_m": 168.37682765430515,
+   "detected": false
+  },
+  {
+   "band_km": "2.5-3",
+   "ground_range_m": 2780.271346181204,
+   "height_m": 105.2144177746624,
+   "detected": false
+  },
+  {
+   "band_km": "2.5-3",
+   "ground_range_m": 2722.545083986447,
+   "height_m": 296.08235796171607,
+   "detected": false
+  },
+  {
+   "band_km": "2.5-3",
+   "ground_range_m": 2938.3220727716484,
+   "height_m": 190.52362613131885,
+   "detected": false
+  },
+  {
+   "band_km": "2.5-3",
+   "ground_range_m": 2971.283072499938,
+   "height_m": 135.18137205317316,
+   "detected": false
+  },
+  {
+   "band_km": "2.5-3",
+   "ground_range_m": 2564.8695660888884,
+   "height_m": 46.689138544187635,
+   "detected": false
+  },
+  {
+   "band_km": "2.5-3",
+   "ground_range_m": 2975.2907022464074,
+   "height_m": 94.79062154954399,
+   "detected": false
+  },
+  {
+   "band_km": "2.5-3",
+   "ground_range_m": 2978.6340430843693,
+   "height_m": 126.43621848252937,
+   "detected": false
+  },
+  {
+   "band_km": "2.5-3",
+   "ground_range_m": 2893.504059852117,
+   "height_m": 176.39899042257161,
+   "detected": false
+  },
+  {
+   "band_km": "2.5-3",
+   "ground_range_m": 2725.4728603751705,
+   "height_m": 144.81375769249726,
+   "detected": false
+  },
+  {
+   "band_km": "2.5-3",
+   "ground_range_m": 2790.6525049146617,
+   "height_m": 92.99875750337658,
+   "detected": false
+  },
+  {
+   "band_km": "2.5-3",
+   "ground_range_m": 2636.23268989633,
+   "height_m": 259.794628479586,
+   "detected": false
+  },
+  {
+   "band_km": "2.5-3",
+   "ground_range_m": 2901.795206191655,
+   "height_m": 92.60592129607907,
+   "detected": false
+  },
+  {
+   "band_km": "2.5-3",
+   "ground_range_m": 2601.36088652287,
+   "height_m": 129.76468947710504,
+   "detected": false
+  },
+  {
+   "band_km": "2.5-3",
+   "false_detections": 14
+  }
+ ]
+}

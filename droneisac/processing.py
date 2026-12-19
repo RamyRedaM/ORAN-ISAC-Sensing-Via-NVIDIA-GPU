@@ -44,6 +44,9 @@ class ProcParams:
     unfold_min_snr_db: float = 15.0
     unfold_margin: float = 0.6      # unfold only if coarse and fine path rates differ by > 0.6 interval
     unfold_window_bins: int = 6
+    weak_pfa: float | None = None   # v0.14.1 (Tier 6 item 6.4): also report moving-target peaks above this looser
+                                    # CFAR level, outside the regions found at ``pfa``, marked ``weak`` (for
+                                    # soft fusion across sites); None: off, detections exactly as before
 
 
 @dataclass
@@ -208,6 +211,18 @@ def spatial_detect(s1: dict, cfg: NRConfig, link: Link, state: LinkState, pp: Pr
         dd, rr = np.nonzero(lab == j)
         i = int(np.argmax(P_c[dd, rr]))
         peaks.append((int(dd[i]), int(rr[i])))
+    n_strong = len(peaks)
+    if pp.weak_pfa is not None:                                   # v0.14.1: weak candidates for soft fusion
+        alpha_w = np.log(nb / pp.weak_pfa) / hb * 1.35
+        det_w = B.to_cpu(P > alpha_w * mu)
+        det_w[D0 - pp.notch_bins:D0 + pp.notch_bins + 1, :] = False
+        det_w[:, :r_min] = False
+        det_w &= ~ndimage.binary_dilation(det_c, iterations=2)
+        lab_w, n_w = ndimage.label(det_w)
+        for j in range(1, n_w + 1):
+            dd, rr = np.nonzero(lab_w == j)
+            i = int(np.argmax(P_c[dd, rr]))
+            peaks.append((int(dd[i]), int(rr[i])))
     snaps = B.to_cpu(Xd[:, xp.asarray([p[0] for p in peaks], dtype=xp.int64),
                         xp.asarray([p[1] for p in peaks], dtype=xp.int64)]) if peaks else None
     for j, (d, r) in enumerate(peaks):
@@ -224,6 +239,9 @@ def spatial_detect(s1: dict, cfg: NRConfig, link: Link, state: LinkState, pp: Pr
             fd, k_alias = unfold_doppler(s1, snap, r, fd, cfg, pp, 10 * np.log10(P_c[d, r] / max(mu_c[d, r], 1e-30)))
         m = _meas(cfg, link, "point", rf * cfg.path_bin, fd, u, P_c[d, r], mu_c[d, r], snap, A, K, M)
         m["doppler_fold"] = k_alias
+        if j >= n_strong:
+            m["weak"] = True
+            m["cfar_margin_db"] = float(10 * np.log10(P_c[d, r] / max(alpha * mu_c[d, r], 1e-30)))
         out["detections"].append(m)
 
     # ---- (b) rotor stripe detector (multirotor micro-Doppler, incl. hover)
@@ -374,7 +392,8 @@ def _meas(cfg, link, kind, path, fd, u, peak, noise, snap, A, K, M):
 def merge_link_detections(dets, cfg: NRConfig, path_bins=4.0, ang_deg=8.0):
     """One target can give several peaks (body line + rotor lines).
     Keep the strongest peak per range/angle cell, count the Doppler lines."""
-    dets = sorted(dets, key=lambda d: -d["snr_db"])
+    weak = [d for d in dets if d.get("weak")]
+    dets = sorted([d for d in dets if not d.get("weak")], key=lambda d: -d["snr_db"])
     kept = []
     for d in dets:
         for k in kept:
@@ -388,6 +407,14 @@ def merge_link_detections(dets, cfg: NRConfig, path_bins=4.0, ang_deg=8.0):
             d["n_lines"] = 1
             d["support"] = [d["kind"]]
             kept.append(d)
+    for d in sorted(weak, key=lambda d: -d["snr_db"]):     # v0.14.1: weak candidates never change the others
+        if any(abs(d["path"] - k["path"]) < path_bins * cfg.path_bin and
+               np.degrees(np.arccos(np.clip(d["u"] @ k["u"], -1, 1))) < ang_deg for k in kept):
+            continue
+        d = dict(d)
+        d["n_lines"] = 1
+        d["support"] = [d["kind"]]
+        kept.append(d)
     return kept
 
 

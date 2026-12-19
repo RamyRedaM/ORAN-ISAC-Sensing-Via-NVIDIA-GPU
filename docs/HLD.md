@@ -3,7 +3,7 @@
 <table>
 <tr><td><b>Document</b></td><td>DISAC-HLD-001, High-Level Design</td></tr>
 <tr><td><b>System</b></td><td>GPU-accelerated 5G NR Integrated Sensing and Communication (ISAC) for low-altitude drone detection</td></tr>
-<tr><td><b>Issue</b></td><td>2.7, 18 December 2026</td></tr>
+<tr><td><b>Issue</b></td><td>2.8, 20 December 2026</td></tr>
 <tr><td><b>Status</b></td><td>Research prototype. Validated in simulation; the measured-data path is implemented and unit tested</td></tr>
 <tr><td><b>Author</b></td><td>Ramy Reda (Master's research, Electrical Engineering, Electrical Communications)</td></tr>
 <tr><td><b>Companion documents</b></td><td><a href="LLD.md">LLD</a> · <a href="REQUIREMENTS.md">Requirements</a> · <a href="ROADMAP.md">Roadmap</a> · <a href="AUDIT.md">Audit</a> · <a href="LIMITATIONS.md">Limitations</a> · <a href="GPU_SETUP.md">GPU setup</a></td></tr>
@@ -18,6 +18,7 @@
 | 2.0 | Dec 2026 | Document control, requirement identifiers, interface catalogue. New uplink SRS sensing mode. Interoperability with NVIDIA Aerial (E3 replay traces, aerial-isac-sdk metrics). Restyled diagrams |
 | 2.1 | Dec 2026 | Doppler unfolding and full range window (v0.4.0). Joint multistatic association closes risk R4 (v0.5.0) |
 | 2.2 | Dec 2026 | Mode M3 extended to several UEs at once; head-to-head with the NVIDIA ISAC SDK 1.1 (v0.6.0) |
+| 2.8 | Dec 2026 | Tier 6, second release (v0.14.1): fusion across sites on the TR 38.765 profile (hybrid: missed detection 15 % to 2 %, objective met); sensing scheduler with communication cost against TS 22.137 refresh rates; three-sector pooling as a general step; long-range and high-altitude study |
 | 2.7 | Dec 2026 | Tier 6, first release (v0.14.0): micro-Doppler-aware detection (rotor and limb lines merged into their target, on by default; closes risk R8); rotor rate from per-symbol samples by a multi-rotor fit; optional track-before-detect for weak drones (risk R9) |
 | 2.6 | Dec 2026 | Tier 5 (v0.13.0): uplink sensing from PUSCH channel estimates (Aerial Sense level 2) through NVIDIA's E3 agent, with DMRS-pair Doppler unfolding; E3 portability to the cuBB v1.0 shared-memory layout and raw-grid streams of OpenAirInterface's E3 agent (client side); camera fusion as a Holoscan application (Aerial Sense level 3); a run kit for the GPU, NeuralMTI, Holoscan and measured-dataset items |
 | 2.5 | Dec 2026 | Tier 4 (v0.12.0): TR 38.765 profile and scorecard; Rel-19 ISAC target channel (large scale) and RCS model 1; measurement levels C and D with 3GPP quantisation; TS 23.137 procedures (request content, gNB selection, Sensing Measurement ID, modify, fulfilment); security and privacy (TR 33.777, ETSI GR ISC 004); ETSI compliance matrix |
