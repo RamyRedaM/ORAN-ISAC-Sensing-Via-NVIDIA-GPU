@@ -170,7 +170,8 @@ hardware.
   targets on one path in the same direction (within the 2x2 panel's resolution) would also merge.
 * **Weak drones (v0.14.0).** Optional track-before-detect sees a drone a few dB under the CFAR threshold on more
   links (48 % to 86 % of frames on 2 or more links), but weak detections fuse into poor positions with the 2x2
-  panel, so the end-to-end gain is small; it is off by default until soft fusion across sites.
+  panel, so the end-to-end gain is small; it is off by default. The fusion across sites of v0.14.1 is not yet in
+  the uplink chain.
 
 ## Tier 6, v0.14.1
 

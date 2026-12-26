@@ -43,7 +43,7 @@ when no GPU is present).
 6. [Test cases and audit](#test-cases-and-audit)
 7. [Validation status and limitations](#validation-status-and-limitations)
 8. [Release history](#release-history)
-9. [Roadmap and sponsorship opportunities](#roadmap-and-sponsorship-opportunities)
+9. [Roadmap and sponsorship opportunities](#roadmap-and-sponsorship-opportunities): [Tier status](#development-tiers) · [Every item](#every-item-tiers-4-to-10) · [Programme phases](#programme-phases-to-an-operator-pilot) · [Work packages](#work-packages-open-to-sponsors-and-partners)
 10. [Research context](#research-context) · [Citation and license](#citation-and-license) · [References](#references)
 
 ---
@@ -94,15 +94,24 @@ Headline results (simulation, CPU):
 | TR 38.765 missed detection with fusion across sites (v0.14.1) | **2.0 %** with hybrid fusion of 3 neighbour sites (15.0 % at the centre site alone; objective 5 %); held-out seed 2: 2.3 % |
 | Functional audit (`scripts/audit.py`, 65 checks) | **61 pass, 4 warnings (C40, C49, C61, C65), 0 failures** ([AUDIT.md](docs/AUDIT.md)) |
 
-**Open items.** Not yet run on an NVIDIA GPU or on the measured `aerial-isac-srs-iq` dataset (neither was reachable
-from the build environment); NeuralMTI results wait for the trained weights; the dApp has run against NVIDIA's E3
-agent in replay, not on a live cuBB L1. Simulation gaps: uplink class gates (C40), weak drones whose detections
-fuse into poor positions (track-before-detect finds them per link but helps little end to end until soft fusion,
-Tier 6 item 6.4), on the TR 38.765 profile with one site, missed detection (14 %; 2 % with hybrid fusion across sites since v0.14.1)
-and single-CPI type-1 false alarm, and one site's reach beyond about 1 km (v0.14.1 long-range study). Tier 5 items that need an NVIDIA GPU, Hugging Face or the Holoscan
-SDK (first GPU run, drone NeuralMTI training, the Holoscan run, the measured dataset) are packaged in one run kit;
-OpenAirInterface's own E3 agent has not been run yet. Full list: [Validation status](#validation-status-and-limitations) and
-[AUDIT.md](docs/AUDIT.md).
+**Roadmap status.** Tiers up to 4 are done in simulation, Tier 5 is closed on CPU, Tier 6 has one item left that needs a
+GPU, and Tiers 7 to 10 remain: 13 of 42 items done, 3 partly ([full table](#development-tiers)).
+
+**Open items:**
+
+* **Not yet run on hardware or measured data.** No NVIDIA GPU and no access to the measured `aerial-isac-srs-iq`
+  dataset in the build environment. The first GPU run, drone NeuralMTI training, the Holoscan run and the dataset run
+  are packaged in one run kit (`scripts/tier5_gpu_kit.py`).
+* **Not yet on a live network.** The dApp has run against NVIDIA's E3 agent in replay, not on a live cuBB L1;
+  OpenAirInterface's own E3 agent has not been run.
+* **One site alone misses too much.** On the TR 38.765 profile one site misses 14 % of drones (objective 5 %), and 23 %
+  or more beyond about 1 km. Fusion with 3 neighbouring sites brings that to about 2 % inside the cell.
+* **False alarms and velocity.** Single-CPI type-1 false alarms stay above the 5 % objective, with or without fusion
+  (tracking removes them); tracked 3-D velocity is about 23 m/s off at the 90th percentile.
+* **Weak drones and classes.** Track-before-detect finds weak drones per link but adds little end to end on the uplink
+  chain; the uplink class gates are close but not all met (audit C40).
+
+Full list: [Validation status](#validation-status-and-limitations) and [AUDIT.md](docs/AUDIT.md).
 
 ## See it in action
 
@@ -437,7 +446,7 @@ detection meets 4 of the 6 objectives:
 
 Misses are mostly slow or crossing drones in the clutter notch; tracked 3-D velocity is poor because one monostatic
 site measures only radial speed. Since v0.14.1, hybrid fusion with three neighbouring sites brings missed detection to
-2.0 % (met) with no higher false-alarm rate ([section 8](#tier-6-second-release-v0141-fusion-scheduling-coverage-range)).
+2.0 % (met; 2.3 % on a held-out seed, with one more single-CPI false alarm in 10 target-free drops) ([section 8](#tier-6-second-release-v0141-fusion-scheduling-coverage-range)).
 
 | Item | What was added | Result |
 |---|---|---|
@@ -772,8 +781,8 @@ frames in which 2 or more of 4 links see it rise from 48 % (CFAR) to 86 % (TBD),
 | -28 dB | 0.70 -> 0.77 | 0.40 -> 0.29 |
 | none (drone-free) | | 0.03 -> 0.02 |
 
-So TBD ships off by default (`MultiUeConfig(tbd=TbdConfig())` turns it on). Soft fusion across sites (item 6.4,
-v0.14.1) is the step that should turn the per-link gain into tracks.
+So TBD ships off by default (`MultiUeConfig(tbd=TbdConfig())` turns it on). The fusion across sites of v0.14.1 (item
+6.4) runs on the TR 38.765 profile; bringing it to this uplink chain, to turn the per-link gain into tracks, is open.
 
 #### Tier 6 sample outputs
 
@@ -788,8 +797,8 @@ From `python scripts/tier6_samples.py` on the v0.14.0 code ([`results/tier6_samp
 ![Weak drone per link, CFAR against track-before-detect](results/tier6_samples/tbd_links.png)
 
 Per link, TBD fills two long gaps on UE ..0001 where the drone is under the CFAR threshold (blue), so it is seen on
-2 or more links in 86 % of CPIs instead of 48 %. Turning those detections into an accurate track is the job of soft
-fusion (item 6.4).
+2 or more links in 86 % of CPIs instead of 48 %. Turning those detections into an accurate track
+still needs soft fusion in the uplink chain.
 
 #### Tier 6, second release (v0.14.1): fusion, scheduling, coverage, range
 
@@ -1215,7 +1224,7 @@ are not installed.
 | Rotor ghost tracks (v0.11.2, v0.14.0) | `test_same_path_floor.py` | With a rotor drone, v0.13.0 grouping gives more than 3 ghost tracks per frame; the same-path floor halves them; the default micro-Doppler merge brings them to 0.3 or less; every target kept |
 | Function-level audit additions | `test_function_audit.py` | Doppler axis; reference smoothing keeps the carrier offset and removes target Doppler; link profile ignores the notch; downlink classifier save and load; CPU backend; checkpoint download refuses a wrong hash; tracker hybrid rate mode keeps 97.5 % coverage; report saving; U-plane PRB size and pcap packet source; camera class; model card command |
 
-### Audit checks C01 to C61
+### Audit checks C01 to C65
 
 `scripts/audit.py` runs 65 checks against analytic ground truth or recorded results and prints the measured value
 next to each verdict (`--only C40` runs one, `--json` saves them). Full table with numbers: [docs/AUDIT.md](docs/AUDIT.md).
@@ -1327,7 +1336,7 @@ merges such lines into their target when they also come from the same direction 
 | Bistatic in TDD | Assumes the receiving site can listen while the network transmits; needs sensing slots or UE illuminators in practice |
 | Classifier | Downlink and uplink (v0.10.0) classifiers trained and tested on simulated data; the measured data has no drones, so the drone class needs flight data |
 | Rotor lines, uplink | Merged into their target since v0.14.0 (chain E8: 0.07 false tracks per frame, was 5.3). Two real targets at one path and in one direction (within the 2x2 panel's resolution) would also merge |
-| Weak drones (v0.14.0) | Optional track-before-detect sees a drone below the CFAR threshold on more links (48 % to 86 % of frames on 2 or more links), but weak detections fuse into poor positions on the 2x2 panel: small end-to-end gain, off by default until soft fusion (Tier 6 item 6.4) |
+| Weak drones (v0.14.0) | Optional track-before-detect sees a drone below the CFAR threshold on more links (48 % to 86 % of frames on 2 or more links), but weak detections fuse into poor positions on the 2x2 panel: small end-to-end gain, off by default. The fusion across sites of v0.14.1 is not yet in the uplink chain |
 | Camera fusion and rotor micro-Doppler | Camera fusion tested on a synthetic camera in the dataset's layout, not yet on the dataset; rotor flag and, since v0.14.0, rotor rate from per-symbol samples work in simulation (all rotors of a drone at one rate assumed) |
 | Drone NeuralMTI | Tooling only; not trained or published (needs a GPU) |
 | Doppler ambiguity | Resolved from the range walk inside each CPI (up to at least 80 m/s radial); needs about 15 dB SNR |
@@ -1372,7 +1381,89 @@ detector that had been in place since v0.3.0. They are fixed, and every SRS figu
 
 ## Roadmap and sponsorship opportunities
 
-Eighteen months to an operator pilot ([ROADMAP.md](docs/ROADMAP.md)). Work packages open to sponsors and partners:
+Status on 26 December 2026, at v0.14.1. "Done" means built and passing its test gate **in simulation**; nothing has
+run on an NVIDIA GPU, on measured data or on a live network yet. Work items, gates and history:
+[ROADMAP.md](docs/ROADMAP.md).
+
+### Development tiers
+
+| Tier | Theme | Release | Effort (weeks) | Items done | Status |
+|---|---|---|---|---|---|
+| Up to 3 | Simulator, uplink SRS, dApp and fronthaul, camera fusion, classes, drone height | v0.1.0 to v0.11.0 | | | **Done** in simulation |
+| 4 | Alignment with 3GPP and ETSI | v0.12.x | 16 | 6 of 6 | **Done** |
+| 5 | NVIDIA Aerial Sense and the first GPU run | v0.13.x | 13 + NVIDIA tools | 1 of 7, 2 partly | **Closed on CPU**; the rest waits for hardware and access |
+| 6 | Detection, classification, fusion, scheduling | v0.14.x | 22 | 6 of 8, 1 partly | **Nearly done**; the classifier upgrade needs a GPU |
+| 7 | Integration for counter-drone operations | v0.15.x | 12 | 0 of 7 | **Remaining**, next in order |
+| 8 | Sensing fidelity and signal processing | v0.16.x | 22 | 0 of 5 | **Remaining**; can be brought forward, each item changes reported results |
+| 9 | Standards alignment, Rel-20 to 6G | v0.17.x | 13 | 0 of 4 | **Remaining**; 9.1 waits for the Rel-20 Stage 3 freeze (March 2027) |
+| 10 | Security, platform and field benchmarks | v0.18.x | 18 | 0 of 5 | **Remaining** |
+
+Tiers 4 to 10 hold 42 improvements, about 116 person-weeks for one researcher: **13 done, 3 partly done, 26
+remaining**. They come from two reviews of 3GPP, ETSI, ITU, O-RAN, NVIDIA Aerial and 2026 research (28 items, then 14
+more in December 2026). A release ships only when the audit, regression G1 to G11 and the end-to-end audit show no
+unintended change; intended changes are recorded with before and after values.
+
+### Every item, Tiers 4 to 10
+
+| Item | Status | Result, or what it needs |
+|---|---|---|
+| **Tier 4** TR 38.765 profile and scorecard; Rel-19 target channel; measurement levels C and D; TS 23.137 procedures; security and privacy; ETSI compliance matrix | Done | v0.12.0; one site meets 4 of 6 TR 38.765 objectives |
+| **5.1** First GPU run and timing | Remaining | NVIDIA GPU host; run kit ready |
+| **5.2** Train and publish the drone NeuralMTI | Remaining | NVIDIA GPU host, Sionna RT; run kit ready |
+| **5.3** Sensing from PUSCH channel estimates | Done | v0.13.0; bit exact through NVIDIA's E3 agent |
+| **5.4** dApp on other E3 implementations | Partly | OpenAirInterface layout read on the dApp side; its own agent needs asn1c 1.5.1 or newer |
+| **5.5** Camera fusion on Holoscan | Partly | stages verified without Holoscan; the run needs an NVIDIA GPU host |
+| **5.6** Measured dataset (chain E11) | Remaining | Hugging Face access; run kit ready |
+| **5.7** RU-level raw IQ for rotors | Remaining | NVIDIA's 2027 RU tools |
+| **6.1** Micro-Doppler-aware detection | Done | v0.14.0; false tracks 5.3 to 0.07 per frame (chain E8) |
+| **6.2** Classifier upgrade | Remaining | GPU to train; closes audit warning C40 |
+| **6.3** Rotor-rate fix | Done | v0.14.0; 9 of 9 drones within 10 % (chain E9) |
+| **6.4** Fusion across sites | Done | v0.14.1; missed detection 15.0 % to 2.0 % (held-out seed 16.0 % to 2.3 %) |
+| **6.5** Track-before-detect | Partly | v0.14.0, opt-in; finds weak drones per link, small gain end to end |
+| **6.6** Sensing scheduler with communication cost | Done | v0.14.1; TS 22.137 categories 1, 2 and 4 within 5 % of the downlink; category 3 (0.05 s) open |
+| **6.7** Three sectors pooled to 360 degrees | Done | v0.14.1; 36 of 36 bearings, no duplicates |
+| **6.8** Long range and high altitude | Done | v0.14.1; results reported per band; one site alone misses the 5 % objective in every band |
+| **7.1** Track output in SAPIENT (BSI Flex 335) | Remaining | first in Tier 7 |
+| **7.2** Identity check against TS 23.256 and Remote ID | Remaining | identity feed (synthetic to start) |
+| **7.3** Fusion with passive RF sensors | Remaining | CPU |
+| **7.4** No-fly-zone alerts and an operator view | Remaining | CPU |
+| **7.5** Latency and continuity figures | Remaining | CPU |
+| **7.6** One non-drone TR 22.837 use case | Remaining | CPU |
+| **7.7** Drone flight campaign | Remaining | partner network, drones, permits |
+| **8.1** Range migration compensation | Remaining | CPU |
+| **8.2** Beyond-cyclic-prefix model and multi-target compensation | Remaining | CPU |
+| **8.3** Trajectory-level false-track filter | Remaining | GPU to train |
+| **8.4** Monostatic self-interference model | Remaining | CPU |
+| **8.5** Optional chirp sensing symbols | Remaining | CPU, lower priority |
+| **9.1** Rel-20 gNB-to-sensing-function signalling | Remaining | Stage 3 freeze March 2027, ASN.1 June 2027 |
+| **9.2** 6G TRP-to-UE and UE-to-TRP modes, AGV and human classes | Remaining | CPU |
+| **9.3** ITU IMT-2030 ISAC scorecard | Remaining | published ITU evaluation guidelines |
+| **9.4** ETSI ISAC Release 2 matrix (GR 005 to 009) | Remaining | published reports |
+| **10.1** Spoofing and replay resistance | Remaining | CPU |
+| **10.2** UE downlink IQ sensing layer | Remaining | CPU; GPU for scale |
+| **10.3** O-RAN nGRG dApp alignment, cuSense benchmark | Remaining | cuSense access |
+| **10.4** Validation against published field results | Remaining | CPU |
+| **10.5** Camera-cued beam steering | Remaining | CPU |
+
+**Also open from v0.14.1:** one 3-D velocity from several sites' radial speeds (tracked velocity error about 23 m/s at
+the 90th percentile, objective 5 m/s), and fusion across sites for the uplink chain, which today runs on the TR 38.765
+profile only.
+
+### Programme phases to an operator pilot
+
+The tiers above are software. The programme plan covers 18 months and adds hardware, sites and flights:
+
+| Phase | Months | Status |
+|---|---|---|
+| P1 Real data and GPU | M0 to M2 | **In progress**: trace reader, SRS chain and dataset runner done; GPU profiling and measured data open |
+| P1b Standards and ecosystem alignment | alongside P1, P2 | **In progress**: A4 (dApp) and A6 (tracker) done; A5 (height) met in simulation; A1 (channel model) and A3 (dataset) partly; A2, A7, A8 not started |
+| P2 Live multistatic testbed | M2 to M6 | Not started; needs O-RAN sites and an IQ tap |
+| P3 Monostatic sensing RU | M6 to M12 | Not started; needs RF hardware |
+| P4 Flight campaign and classifier | M4 to M12 | Not started; classifier trained on simulated data only |
+| B1 to B3 Bands n41 / n77, FR3, FR2 | M6 to M18 | Not started in hardware; band study done in simulation |
+| P5 Operator pilot | M12 to M18 | Not started |
+
+### Work packages open to sponsors and partners
 
 | Work package | What a sponsor gets | Typical contribution |
 |---|---|---|
@@ -1385,23 +1476,6 @@ Eighteen months to an operator pilot ([ROADMAP.md](docs/ROADMAP.md)). Work packa
 | WP7 Standards and ecosystem alignment | Full 3GPP Release 19 ISAC channel model (clusters, rays and background; the large-scale part is done in v0.12.0), benchmarks against open ISAC baselines, NeuralMTI comparison | Joint research, GPU time, testbed access |
 
 Sponsors can shape priorities, get early access to results and datasets, and co-author publications.
-
-**Improvement tiers after Tier 3.** A review of 3GPP Rel-19 and Rel-20, ETSI ISG ISAC, O-RAN, NVIDIA Aerial and
-2026 research gave 28 improvements in four tiers; a second review in December 2026 (3GPP Rel-20 and 6G, ITU
-IMT-2030, ETSI ISAC Release 2, O-RAN nGRG) added 14 more in Tiers 8 to 10. In total 42 improvements, about 116
-person-weeks for one researcher. Each item has an effort
-estimate and a test gate; a release ships only when the audit, regression G1 to G11 and the end-to-end audit show
-no earlier result changed.
-
-| Tier | Theme | Release | Effort (weeks) | Status | Main items |
-|---|---|---|---|---|---|
-| 4 | Alignment with 3GPP and ETSI | v0.12.x | 16 | **Done** (v0.12.0, v0.12.1) | TR 38.765 profile and scorecard; Rel-19 target channel; measurement levels C and D; TS 23.137 procedures; security and privacy; ETSI compliance matrix |
-| 5 | NVIDIA Aerial Sense and the first GPU run | v0.13.x | 13 + NVIDIA tools | **Closed on CPU** (v0.13.0): PUSCH sensing, OAI dApp side, Holoscan stages done; GPU run, NeuralMTI, measured dataset and OAI agent run wait for hardware and access (run kit ready) | first GPU run and timing; train and publish the drone NeuralMTI; sensing from PUSCH channel estimates; dApp on other E3 implementations; camera fusion on Holoscan; measured dataset (chain E11); RU-level raw IQ for rotors |
-| 6 | Detection, classification, fusion, scheduling | v0.14.x | 22 | **Partly done** (v0.14.0, v0.14.1): micro-Doppler-aware detection, rotor-rate fix, track-before-detect (opt-in), fusion across sites, scheduler, sector pooling, long-range study; classifier upgrade (needs a GPU) open | micro-Doppler-aware detection (replaces the same-path floor); classifier upgrade; rotor-rate fix; soft fusion across sites; track-before-detect; sensing scheduler with communication cost; three sectors pooled to 360 deg; long-range and high-altitude cases |
-| 7 | Integration for counter-drone operations | v0.15.x | 12 | Planned | track output in SAPIENT (BSI Flex 335); identity cross-check against TS 23.256 UAV identity and Remote ID; fusion with passive RF sensors; no-fly-zone alerts and an operator view; latency and continuity figures; one non-drone TR 22.837 use case; drone flight campaign |
-| 8 | Sensing fidelity and signal processing | v0.16.x | 22 | Planned | range migration compensation; beyond-cyclic-prefix model and multi-target compensation; trajectory-level false-track filter; monostatic self-interference model; optional chirp sensing symbols |
-| 9 | Standards alignment, Rel-20 to 6G | v0.17.x | 13 | Planned | Rel-20 gNB-to-sensing-function signalling for levels C and D; 6G TRP-to-UE and UE-to-TRP modes with AGV and human classes; ITU IMT-2030 scorecard; ETSI ISAC Release 2 matrix |
-| 10 | Security, platform and field benchmarks | v0.18.x | 18 | Planned | spoofing and replay resistance; UE downlink IQ sensing layer; O-RAN nGRG dApp alignment and cuSense benchmark; validation against published field results; camera-cued beam steering |
 
 ## Research context
 

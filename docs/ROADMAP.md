@@ -1,5 +1,9 @@
 # Roadmap
 
+**Status, 26 December 2026 (v0.14.1):** Tiers up to 4 done in simulation; Tier 5 closed on CPU (1 of 7 done, 2 partly);
+Tier 6 6 of 8 done, 1 partly, the classifier upgrade (6.2) open; Tiers 7 to 10 remaining. 13 of 42 items done, 3
+partly, 26 remaining. Status per item and per programme phase: [README](../README.md#roadmap-and-sponsorship-opportunities).
+
 ## 1. Programme phases
 
 <p align="center"><img src="diagrams/roadmap-phases.png" alt="Programme phases" width="100%"/></p>
@@ -64,19 +68,18 @@ Tier 7 item 7.1 (SAPIENT track output) moves to the front of Tier 7: shared coun
 agreed between allied governments and SAPIENT is already a national standard.
 
 **Done in v0.14.1 (Tier 6, second release):** fusion across sites (6.4: hybrid fusion with 3 neighbour sites takes the
-TR 38.765 missed detection from 15.0 % to 2.0 %, the 5 % objective met, false alarms not higher, audit C62); sensing
+TR 38.765 missed detection from 15.0 % to 2.0 %, the 5 % objective met; held-out seed 2 16.0 % to 2.3 % with single-CPI type-1 false alarms 30 % to
+40 %, one more of 10 target-free drops, removed by tracking; audit C62); sensing
 scheduler (6.6: TS 22.137 categories 1, 2 and 4 met at 0.5 % to 4.6 % resource share per site with fusion, C63);
 three sectors pooled (6.7: 36 of 36 bearings, no duplicates, C64); long range and high altitude (6.8: reported per
 band, C65 WARN). Open in Tier 6: the classifier upgrade (6.2, needs a GPU), 3-D velocity from several sites' radial
-speeds, category 3 (0.05 s) with fusion.
+speeds, category 3 (0.05 s) with fusion, fusion across sites in the uplink chain (what track-before-detect needs).
 
 **Done in v0.14.0 (Tier 6, first release: detection):** micro-Doppler-aware detection, on by default (6.1: rotor and
 limb lines at a target's path from the same direction merged into it; chain E8 false tracks 5.3 to 0.07 per frame,
 audit C59); rotor rate from per-symbol samples (6.3: multi-rotor dictionary fit; chain E9 3 to 9 of 9 within 10 %,
 audit C60); track-before-detect, opt-in (6.5: a sub-CFAR drone seen on 2 or more links in 86 % of frames against 48 %,
-audit C61 WARN, small end-to-end gain until soft fusion). Next: v0.14.1 with soft fusion across sites (6.4), the
-sensing scheduler (6.6), 360-degree sectors (6.7) and long-range cases (6.8); v0.14.2 with the classifier upgrade
-(6.2, needs a GPU to train).
+audit C61 WARN, small end-to-end gain).
 
 **Done in v0.13.0 (Tier 5, the part a CPU-only environment can do):** uplink sensing from PUSCH channel estimates
 through NVIDIA's E3 agent, bit exact, with DMRS-pair Doppler unfolding (5.3); E3 portability to OpenAirInterface's
@@ -167,7 +170,7 @@ multi-band case is an extension of link selection, not a new architecture.
 ## 3. Engineering backlog
 
 * GPU: batched cuFFT across links, CUDA Graphs, fused kernels, CUDA streams, DOCA GPUNetIO ingest.
-* Detection: track-before-detect for very small RCS; staggered sensing occasions as a second Doppler-unfolding method for weak fast targets.
+* Detection: soft fusion in the uplink chain for track-before-detect (6.5); staggered sensing occasions as a second Doppler-unfolding method for weak fast targets.
 * Classification: CNN on spectrograms, trained on flight data; open-set "unknown drone" class.
 * Calibration: fit clutter and RCS models on recorded data; Sionna RT digital twin of each site.
 * Robustness: interference from neighbour cells, multipath, rain clutter at FR2.

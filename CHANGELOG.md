@@ -46,6 +46,14 @@ produced it:
 
 ---
 
+## [Unreleased]
+
+### Changed (documents only, no code change since v0.14.1)
+- README roadmap rewritten: status per tier (13 of 42 items done, 3 partly, 26 remaining), per item with result or
+  what it needs, and per programme phase; open items as a short list.
+- Statements that predated v0.14.1 corrected: fusion across sites runs on the TR 38.765 profile, not yet in the uplink
+  chain that track-before-detect uses; its single-CPI type-1 false alarm was one drop in 10 higher on the held-out seed.
+
 ## [0.14.1] - 2026-12-20
 
 Tier 6, second release: items 6.4, 6.6, 6.7 and 6.8 of the Tier 6 plan.

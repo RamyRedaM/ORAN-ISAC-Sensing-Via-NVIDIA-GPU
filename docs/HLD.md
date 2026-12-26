@@ -194,7 +194,7 @@ captures is the next step of roadmap phase P1.
 | R6 | The dApp and the fronthaul parser have run on replayed and synthetic data only | Live integration effort unknown | E3 tested against NVIDIA's own agent (v0.8.0); next: a cuBB L1, a real RU capture, and the GPU path |
 | R7 | A slow drone body inside the MTI notch: its rotor line is read as the body's Doppler on one link | Wrong fused velocity, a track that coasts away (the printed PLA quad, 11.5 m RMSE before v0.8.0) | Mitigated in v0.8.0: vertical-speed plausibility of the fused velocity (audit C34); optional per-link rate gating in the tracker |
 | R8 | A rotor drone's blade lines reported as separate detections in the uplink chain | Ghost tracks (5.3 per frame on end-to-end chain E8) | Closed in v0.14.0: lines at a target's path from the same direction are merged into it (audit C59; E8 0.07 per frame) |
-| R9 | A small drone a few dB under the CFAR threshold on every CPI | Never reported | Partly mitigated in v0.14.0: optional track-before-detect sees it on more links (audit C61); end-to-end gain small until soft fusion across sites (Tier 6 item 6.4) |
+| R9 | A small drone a few dB under the CFAR threshold on every CPI | Never reported | Partly mitigated in v0.14.0: optional track-before-detect sees it on more links (audit C61); end-to-end gain small; the fusion across sites of v0.14.1 (Tier 6 item 6.4) is not yet in the uplink chain |
 
 ## 12. Terms and abbreviations
 
