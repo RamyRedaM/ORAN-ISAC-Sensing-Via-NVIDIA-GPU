@@ -64,7 +64,7 @@ changes.
 - `Profile(velocity="sites")` on the TR 38.765 profile: every site's radial speed updates the track. Held-out seed 2,
   hybrid fusion, 3 neighbour sites: tracked velocity error 23.3 to 0.76 m/s at the 90th percentile (objective 5),
   horizontal 5.3 to 0.52 m, vertical 3.2 to 0.39 m; missed detection and false alarms unchanged.
-- `scripts/migration_study.py`, `scripts/v0150_figures.py`, `--velocity` in `scripts/site_fusion_study.py`; audit
+- `scripts/migration_study.py`, `scripts/v0150_figures.py`, `scripts/v0150_samples.py` (README samples), `--velocity` in `scripts/site_fusion_study.py`; audit
   checks C66 to C68; `tests/test_v0150.py`.
 
 ### Known limits
