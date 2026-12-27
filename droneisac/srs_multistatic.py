@@ -18,6 +18,7 @@ link is solved for a position and scored on path-sum residuals, a height prior, 
 """
 from __future__ import annotations
 
+import itertools
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -216,6 +217,8 @@ SIGMA_PATH_M = 1.0          # bistatic path after peak grouping, 98 MHz SRS (abo
 SIGMA_RATE_MPS = 0.35
 SIGMA_AZ = np.deg2rad(6.0)
 ASSOC_GAIN = 11.34
+FOLD_COST_PER_DB = 2.0      # cost of a Doppler fold that its link found one dB weaker
+FOLD_MAX_DB = 3.0           # folds weaker than this are not reconsidered
 
 
 @dataclass
@@ -457,10 +460,29 @@ class MultiUeSrsSensor:
         G = np.array([((x - lk.tx_pos) / np.linalg.norm(x - lk.tx_pos) + (x - lk.rx_pos) / np.linalg.norm(x - lk.rx_pos))[:2]
                       for lk, _ in members])
         y = np.array([d.rate_mps for _, d in members])
+        if len(members) > 2 and any(getattr(d, "fold_alts", ()) for _, d in members):
+            y = self._joint_folds(G, y, members)
         v, *_ = np.linalg.lstsq(G, y, rcond=None)
         res = y - G @ v
         rms = float(np.sqrt(np.mean(res ** 2))) if len(members) > 2 else 0.0
         return np.array([v[0], v[1], 0.0]), rms
+
+    @staticmethod
+    def _joint_folds(G, y, members):
+        """Rates under the Doppler folds that fit one velocity best (migration search, item 8.1).
+
+        One link tells folds apart by range walk only, about 1 dB apart at 100 slots/s; three or more links must also
+        agree on one velocity. Each alternative pays ``FOLD_COST_PER_DB`` for every dB its link found it weaker."""
+        opts = [[(d.rate_mps, 0.0)] + [(r, -FOLD_COST_PER_DB * min(db, 0.0)) for r, db in getattr(d, "fold_alts", ())
+                                       if db > -FOLD_MAX_DB] for _, d in members]
+        combos = list(itertools.product(*opts))
+        if len(combos) == 1:
+            return y
+        Y = np.array([[o[0] for o in c] for c in combos])
+        pay = np.array([sum(o[1] for o in c) for c in combos])
+        R = np.eye(len(y)) - G @ np.linalg.pinv(G)
+        cost = np.sum((Y @ R) ** 2, axis=1) / SIGMA_RATE_MPS ** 2 + pay
+        return Y[int(np.argmin(cost))]
 
     # ---- one frame
     def fuse_frame(self, per_link: list) -> list:

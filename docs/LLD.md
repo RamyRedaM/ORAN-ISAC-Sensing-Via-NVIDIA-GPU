@@ -2,7 +2,7 @@
 
 <table>
 <tr><td><b>Document</b></td><td>DISAC-LLD-001, Low-Level Design</td></tr>
-<tr><td><b>Issue</b></td><td>2.9, 20 December 2026</td></tr>
+<tr><td><b>Issue</b></td><td>2.10, 27 December 2026</td></tr>
 <tr><td><b>Status</b></td><td>Research prototype</td></tr>
 <tr><td><b>Author</b></td><td>Ramy Reda (Master's research, Electrical Engineering, Electrical Communications)</td></tr>
 <tr><td><b>Parent</b></td><td><a href="HLD.md">DISAC-HLD-001</a>. Link identifiers L1 to L12 are also used in <a href="REQUIREMENTS.md">REQUIREMENTS.md</a></td></tr>
@@ -15,6 +15,7 @@
 | 2.1 | Dec 2026 | Joint multistatic association in `localize.py`; optional Stone Soup trackers; tracker benchmark (v0.5.0) |
 | 2.2 | Dec 2026 | Multi-UE SRS multistatic sensing (section 5.1), UE map, SDK observations exchange; three SRS detector fixes (v0.6.0) |
 | 2.3 | Dec 2026 | Uplink SRS map on CuPy (`srs_gpu.py`); NeuralMTI optional stage, native and range-tiled (`neural_mti.py`) (v0.7.0) |
+| 2.10 | Dec 2026 | v0.15.0: `range_migration.py`, `migration` options and `fold_alts` in `srs_sensing`, joint folds in `srs_multistatic`; `tr38765.site_rates`; section 5.5 and verification rows |
 | 2.9 | Dec 2026 | Tier 6 (v0.14.1): `ProcParams.weak_pfa` and weak candidates; `tr38765` neighbour sites and `combine_sites`; `sensing_scheduler.py`; `localize.pool_sectors`, `scenario.three_sector_site`; section 5.4 and verification rows |
 | 2.8 | Dec 2026 | Tier 6 (v0.14.0): micro-Doppler-aware grouping (`srs_sensing.merge_lines`, step 7a, in `srs_sensing`, `srs_gpu`, `pusch_sensing`); multi-rotor rate fit in `micro_doppler_raw`; `tbd.py` and step 7b; TBD confirmation rule in `tracker.py`; section 5.3 and verification rows |
 | 2.7 | Dec 2026 | Tier 5: `pusch_sensing.py` (PUSCH records, synthetic captures, DMRS-pair detector, `PuschMultiUeSensor`), `holoscan_fusion.py`; `e3_client.py` PUSCH H-estimate path, cuBB v1.0 header, flat indications, `srs_row_from_fh`; section 5.2 and the PUSCH rows of section 6 (v0.13.0) |
@@ -245,6 +246,26 @@ else the lowest. `doppler_floor_mps(N) = (notch_bins + 1) lambda / (2 N t_slot)`
 a copy within 3 m of range and 2 m/s of path rate (modulo the blind rate) of a kept one, and a no-Doppler detection
 within 12 m of a moving one. `scenario.three_sector_site(site, pos)` builds the three nodes.
 
+### 5.5 Range migration search and 3-D velocity (v0.15.0)
+
+**Search** (`range_migration.detect_migrating`, called by `detect_cpis` and `detect_pusch` when `migration="search"`):
+
+1. Window in slow time, then keystone per Doppler fold `m` (chirp-z resampling about the CPI centre). The window comes
+   first: an unwindowed CPI leaves interpolation errors that appear as false echoes at half the slot rate.
+2. Path accelerations `a` in steps of `2 lambda / T^2` up to 60 m/s^2; range-Doppler map and CFAR per `(m, a)`.
+   Rates beyond 35 m/s are discarded. For PUSCH the DMRS phase must point to the same fold.
+3. Candidates strongest first. The echoes already picked are fitted per antenna by least squares; a candidate is kept
+   if at least 50 % of its power is not explained by them and that part passes the CFAR threshold. The pick is refined
+   by one parabolic step in path, rate and acceleration.
+4. The picks are subtracted from the CSI and steps 1 to 3 run once more (share threshold 25 %).
+5. `fold_alts` lists the other folds with their power relative to the pick (SRS only).
+
+**Joint folds** (`MultiUeSrsSensor._joint_folds`): for three or more links, the combination of folds with the lowest rate
+residual against one velocity, plus 2 per dB that a link found its fold weaker; folds more than 3 dB weaker are left out.
+
+**3-D velocity** (`tr38765.site_rates`): the nearest detection of each site within 15 m of a fused measurement adds
+`(site, gradient, path rate)` to it; the tracker applies them with `rate_update="per_link"`.
+
 ## 6. E3 replay trace format
 
 This format is implemented byte for byte in `droneisac/e3trace.py`, following [R6]. All fields are
@@ -365,6 +386,7 @@ continuity. The 3 m SDK metric is stricter, and it is the one to quote when comp
 | `classify_tracks.py` | **v0.10.0:** track features (kinematics, height, per-UE Doppler column), calibrated random forest with an `unknown` answer |
 | `micro_doppler_raw.py` | **v0.14.0:** body tone over the window, multi-rotor dictionary rate fit with octave check (`fit_rotor_rate`). **v0.10.0:** per-symbol samples in uplink slots, body removal, rotor flag (relative to body and floor) |
 | `sensing_scheduler.py` | **v0.14.1:** cost model, TS 22.137 refresh rates, `plan`, `tradeoff`, Doppler floor (section 5.4) |
+| `range_migration.py` | **v0.15.0:** keystone, acceleration bank, energy test, subtraction (section 5.5); optional |
 | `tbd.py` | **v0.14.0:** track-before-detect per link: score recursion along rate-consistent paths, noise-map calibration, CFAR blanking (section 5.3) |
 | `neural_mti_drone.py` | **v0.11.0:** library drones as SDK point targets per rigid part, run planning, checkpoint SHA-256 check, Hugging Face loader, model card |
 | `dapp_core.py` | **v0.8.0:** `SrsDappCore`: slot-by-slot ingest of the E3 SRS row (fp16 IQ, UE table, ToA), per-UE despreading, CPI clock, batched maps and detections, UE-link fusion and tracking; `replay_trace` emulates the E3 replay |
@@ -409,3 +431,5 @@ continuity. The 3 m SDK metric is stricter, and it is the one to quote when comp
 | Sensing scheduler | Audit C63, `test_cost_model`, `test_plan_picks_the_shortest_cpi_that_meets_the_target`, `scripts/scheduler_study.py` |
 | Sector pooling | Audit C64, `test_pool_sectors_keeps_one_copy_per_target`, `scripts/sector_sweep.py` |
 | Long range and high altitude | Audit C65, `scripts/long_range_study.py` |
+| Range migration search, joint folds | Audit C66, C67, `tests/test_v0150.py`, `scripts/migration_study.py` |
+| 3-D velocity from several sites | Audit C68, `scripts/site_fusion_study.py --velocity sites` |

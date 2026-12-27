@@ -12,7 +12,8 @@ release commit; "Audit" is the result of `scripts/audit.py` recorded in [docs/AU
 
 | System version | Date | Commit | HLD issue | LLD issue | Audit | Tests | NVIDIA components tested against |
 |---|---|---|---|---|---|---|---|
-| **0.14.1** | 2026-12-20 | tag `v0.14.1` | 2.8 | 2.9 | 61 PASS, 4 WARN, 0 FAIL (C40, C49, C61, C65) | 119 | as 0.14.0; TR 38.765 profile optionally with 3 or 6 neighbour sites and hybrid fusion |
+| **0.15.0** | 2026-12-27 | tag `v0.15.0` | 2.9 | 2.10 | 63 PASS, 5 WARN, 0 FAIL (C40, C49, C61, C65, C67) | 129 | as 0.14.1; two new options, both off by default |
+| 0.14.1 | 2026-12-20 | tag `v0.14.1` | 2.8 | 2.9 | 61 PASS, 4 WARN, 0 FAIL (C40, C49, C61, C65) | 119 | as 0.14.0; TR 38.765 profile optionally with 3 or 6 neighbour sites and hybrid fusion |
 | 0.14.0 | 2026-12-18 | tag `v0.14.0` | 2.7 | 2.8 | 58 PASS, 3 WARN, 0 FAIL (C40, C49, C61) | 111 | as 0.13.0; dApp with the micro-Doppler merge and optional TBD through NVIDIA's E3 agent (G7: 2400 of 2400 slots, bit exact, same tracks as offline; chain E13 PUSCH bit exact) |
 | 0.13.0 | 2026-12-14 | tag `v0.13.0` | 2.6 | 2.7 | 56 PASS, 2 WARN, 0 FAIL (C40, C49) | 100 | NVIDIA E3 agent standalone (PUSCH H-estimate ring, bit exact), E3 trace v1.2.0 PUSCH records; OAI L1-KPM shared-memory layout (header v1); Holoscan 5.1 run kit (not run: no GPU) |
 | 0.12.1 | 2026-12-13 | tag `v0.12.1` | 2.5 | 2.6 | 51 PASS, 2 WARN, 0 FAIL (C40, C49) | 87 | as 0.12.0; sample outputs of the Tier 4 features |
@@ -47,6 +48,30 @@ produced it:
 ---
 
 ## [Unreleased]
+
+## [0.15.0] - 2026-12-27
+
+Roadmap item 8.1 and the 3-D velocity left open by v0.14.1. Both are options and off by default, so no earlier result
+changes.
+
+### Added
+- `droneisac/range_migration.py` and `SrsDetectionConfig(migration="search")` for the SRS and PUSCH chains: keystone
+  transform per Doppler fold, path-acceleration bank, an energy test that tells a second target from an image of the
+  first, subtraction of the echoes found and a second sweep. Detections carry `accel_mps2` and `fold_alts`; with three
+  or more links the fusion settles the Doppler folds jointly. Held-out seeds 12 and 13, 15 m/s car of the Tier 5
+  scene: tracked 0.33 to 1.00 (SRS 400/s), 0.52 to 0.98 (SRS 100/s), 0.84 to 0.93 (PUSCH TDMA), 0.12 to 0.74 (PUSCH
+  FDMA). **The 0.9 gate is met by three of four illuminators, so item 8.1 is recorded as partly met.**
+- `Profile(velocity="sites")` on the TR 38.765 profile: every site's radial speed updates the track. Held-out seed 2,
+  hybrid fusion, 3 neighbour sites: tracked velocity error 23.3 to 0.76 m/s at the 90th percentile (objective 5),
+  horizontal 5.3 to 0.52 m, vertical 3.2 to 0.39 m; missed detection and false alarms unchanged.
+- `scripts/migration_study.py`, `scripts/v0150_figures.py`, `--velocity` in `scripts/site_fusion_study.py`; audit
+  checks C66 to C68; `tests/test_v0150.py`.
+
+### Known limits
+- False tracks rise with the search on the loop scene for three of four illuminators, and at 100 slots/s also on the
+  slow scene (0.14 to 0.67 per frame).
+- The search takes about 4 s per link and CPI on a 2-core CPU; it is not available in the dApp's batched path,
+  with track-before-detect or with `keep_maps`, which raise `NotImplementedError`.
 
 ### Changed (documents only, no code change since v0.14.1)
 - README roadmap rewritten: status per tier (13 of 42 items done, 3 partly, 26 remaining), per item with result or

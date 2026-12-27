@@ -1,8 +1,8 @@
 # Roadmap
 
-**Status, 26 December 2026 (v0.14.1):** Tiers up to 4 done in simulation; Tier 5 closed on CPU (1 of 7 done, 2 partly);
-Tier 6 6 of 8 done, 1 partly, the classifier upgrade (6.2) open; Tiers 7 to 10 remaining. 13 of 42 items done, 3
-partly, 26 remaining. Status per item and per programme phase: [README](../README.md#roadmap-and-sponsorship-opportunities).
+**Status, 27 December 2026 (v0.15.0):** Tiers up to 4 done in simulation; Tier 5 closed on CPU (1 of 7 done, 2 partly);
+Tier 6 6 of 8 done, 1 partly, the classifier upgrade (6.2) open; Tier 8 started (8.1 partly); Tiers 7, 9 and 10
+remaining. 13 of 42 items done, 4 partly, 25 remaining. Status per item and per programme phase: [README](../README.md#roadmap-and-sponsorship-opportunities).
 
 ## 1. Programme phases
 
@@ -67,13 +67,18 @@ earlier result changed.
 Tier 7 item 7.1 (SAPIENT track output) moves to the front of Tier 7: shared counter-drone data standards are being
 agreed between allied governments and SAPIENT is already a national standard.
 
+**Done in v0.15.0:** range migration search (8.1, **partly met**: on held-out seeds the 15 m/s car is tracked at 1.00,
+0.98 and 0.93 with SRS at 400/s, SRS at 100/s and whole-band PUSCH, 0.74 with quarter-band PUSCH against the 0.9 gate;
+1.00 with all four on a straight road; audit C66, C67 WARN); 3-D velocity from several sites' radial speeds (the item
+left open by 6.4: 23.3 to 0.76 m/s at the 90th percentile, held-out seed 2, audit C68). Both are options, off by
+default, so G4 is unchanged. Open in 8.1: quarter-band PUSCH, false tracks at 100 slots/s, the dApp's batched path.
+
 **Done in v0.14.1 (Tier 6, second release):** fusion across sites (6.4: hybrid fusion with 3 neighbour sites takes the
 TR 38.765 missed detection from 15.0 % to 2.0 %, the 5 % objective met; held-out seed 2 16.0 % to 2.3 % with single-CPI type-1 false alarms 30 % to
 40 %, one more of 10 target-free drops, removed by tracking; audit C62); sensing
 scheduler (6.6: TS 22.137 categories 1, 2 and 4 met at 0.5 % to 4.6 % resource share per site with fusion, C63);
 three sectors pooled (6.7: 36 of 36 bearings, no duplicates, C64); long range and high altitude (6.8: reported per
-band, C65 WARN). Open in Tier 6: the classifier upgrade (6.2, needs a GPU), 3-D velocity from several sites' radial
-speeds, category 3 (0.05 s) with fusion, fusion across sites in the uplink chain (what track-before-detect needs).
+band, C65 WARN). Open in Tier 6: the classifier upgrade (6.2, needs a GPU), category 3 (0.05 s) with fusion, fusion across sites in the uplink chain (what track-before-detect needs).
 
 **Done in v0.14.0 (Tier 6, first release: detection):** micro-Doppler-aware detection, on by default (6.1: rotor and
 limb lines at a target's path from the same direction merged into it; chain E8 false tracks 5.3 to 0.07 per frame,

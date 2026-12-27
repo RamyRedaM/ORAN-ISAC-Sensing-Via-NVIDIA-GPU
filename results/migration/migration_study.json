@@ -1,0 +1,397 @@
+{
+ "held_out_seeds": [
+  12,
+  13
+ ],
+ "duration_s": {
+  "ground": 4.8,
+  "straight": 2.4,
+  "fast": 4.8
+ },
+ "summary": [
+  {
+   "scene": "ground",
+   "config": "srs400",
+   "migration": "none",
+   "seeds": [
+    12,
+    13
+   ],
+   "tracked": 1.0,
+   "car": 1.0,
+   "pedestrian": 1.0,
+   "false_per_frame": 0.0,
+   "rmse_m": 0.200165003784754,
+   "gospa_m": 0.26423335933149206,
+   "rate_within_1mps": 0.9171122994652406
+  },
+  {
+   "scene": "ground",
+   "config": "srs400",
+   "migration": "search",
+   "seeds": [
+    12,
+    13
+   ],
+   "tracked": 1.0,
+   "car": 1.0,
+   "pedestrian": 1.0,
+   "false_per_frame": 0.0,
+   "rmse_m": 0.25844297600966276,
+   "gospa_m": 0.3248086446888781,
+   "rate_within_1mps": 0.8695705123000731
+  },
+  {
+   "scene": "ground",
+   "config": "srs100",
+   "migration": "none",
+   "seeds": [
+    12,
+    13
+   ],
+   "tracked": 0.9482758620689655,
+   "car": 0.896551724137931,
+   "pedestrian": 1.0,
+   "false_per_frame": 0.13793103448275862,
+   "rmse_m": 0.7848982916225542,
+   "gospa_m": 1.2979134178022935,
+   "rate_within_1mps": 0.6138039867109635
+  },
+  {
+   "scene": "ground",
+   "config": "srs100",
+   "migration": "search",
+   "seeds": [
+    12,
+    13
+   ],
+   "tracked": 0.9741379310344828,
+   "car": 0.9655172413793103,
+   "pedestrian": 0.9827586206896552,
+   "false_per_frame": 0.6724137931034483,
+   "rmse_m": 0.9193076139443564,
+   "gospa_m": 1.9004563660431326,
+   "rate_within_1mps": 0.5427431610942249
+  },
+  {
+   "scene": "ground",
+   "config": "pusch_tdma",
+   "migration": "none",
+   "seeds": [
+    12,
+    13
+   ],
+   "tracked": 1.0,
+   "car": 1.0,
+   "pedestrian": 1.0,
+   "false_per_frame": 0.0,
+   "rmse_m": 0.22992449330679354,
+   "gospa_m": 0.30281941321417594,
+   "rate_within_1mps": 0.982807881773399
+  },
+  {
+   "scene": "ground",
+   "config": "pusch_tdma",
+   "migration": "search",
+   "seeds": [
+    12,
+    13
+   ],
+   "tracked": 1.0,
+   "car": 1.0,
+   "pedestrian": 1.0,
+   "false_per_frame": 0.0,
+   "rmse_m": 0.2310061587102796,
+   "gospa_m": 0.2861295507842181,
+   "rate_within_1mps": 0.9847700038654813
+  },
+  {
+   "scene": "ground",
+   "config": "pusch_fdma",
+   "migration": "none",
+   "seeds": [
+    12,
+    13
+   ],
+   "tracked": 0.7327586206896552,
+   "car": 1.0,
+   "pedestrian": 0.4655172413793104,
+   "false_per_frame": 0.5344827586206896,
+   "rmse_m": 1.499673941809775,
+   "gospa_m": 2.730410890512551,
+   "rate_within_1mps": 0.8657295085866514
+  },
+  {
+   "scene": "ground",
+   "config": "pusch_fdma",
+   "migration": "search",
+   "seeds": [
+    12,
+    13
+   ],
+   "tracked": 1.0,
+   "car": 1.0,
+   "pedestrian": 1.0,
+   "false_per_frame": 0.0,
+   "rmse_m": 1.055200285653324,
+   "gospa_m": 1.371998548430299,
+   "rate_within_1mps": 0.873198746954403
+  },
+  {
+   "scene": "straight",
+   "config": "srs400",
+   "migration": "none",
+   "seeds": [
+    12,
+    13
+   ],
+   "tracked": 0.6785714285714286,
+   "car": 0.35714285714285715,
+   "pedestrian": 1.0,
+   "false_per_frame": 1.3571428571428572,
+   "rmse_m": 0.3774358974712269,
+   "gospa_m": 2.7814730364410787,
+   "rate_within_1mps": 0.586641697877653
+  },
+  {
+   "scene": "straight",
+   "config": "srs400",
+   "migration": "search",
+   "seeds": [
+    12,
+    13
+   ],
+   "tracked": 1.0,
+   "car": 1.0,
+   "pedestrian": 1.0,
+   "false_per_frame": 0.0,
+   "rmse_m": 0.38020631938084004,
+   "gospa_m": 0.47301854628767626,
+   "rate_within_1mps": 0.7828201565128355
+  },
+  {
+   "scene": "straight",
+   "config": "srs100",
+   "migration": "none",
+   "seeds": [
+    12,
+    13
+   ],
+   "tracked": 0.625,
+   "car": 0.5,
+   "pedestrian": 0.75,
+   "false_per_frame": 1.3571428571428572,
+   "rmse_m": 0.7572595857213358,
+   "gospa_m": 3.0127258069753733,
+   "rate_within_1mps": 0.3674751607247224
+  },
+  {
+   "scene": "straight",
+   "config": "srs100",
+   "migration": "search",
+   "seeds": [
+    12,
+    13
+   ],
+   "tracked": 0.9821428571428572,
+   "car": 1.0,
+   "pedestrian": 0.9642857142857143,
+   "false_per_frame": 0.6071428571428572,
+   "rmse_m": 0.8159558654948129,
+   "gospa_m": 1.9014958479916477,
+   "rate_within_1mps": 0.47784496431403645
+  },
+  {
+   "scene": "straight",
+   "config": "pusch_tdma",
+   "migration": "none",
+   "seeds": [
+    12,
+    13
+   ],
+   "tracked": 0.8571428571428572,
+   "car": 1.0,
+   "pedestrian": 0.7142857142857143,
+   "false_per_frame": 0.0,
+   "rmse_m": 0.352546386622556,
+   "gospa_m": 0.9552450082747924,
+   "rate_within_1mps": 0.9652147610405324
+  },
+  {
+   "scene": "straight",
+   "config": "pusch_tdma",
+   "migration": "search",
+   "seeds": [
+    12,
+    13
+   ],
+   "tracked": 1.0,
+   "car": 1.0,
+   "pedestrian": 1.0,
+   "false_per_frame": 0.0,
+   "rmse_m": 0.13961153155731681,
+   "gospa_m": 0.18529876888272212,
+   "rate_within_1mps": 0.9418604651162791
+  },
+  {
+   "scene": "straight",
+   "config": "pusch_fdma",
+   "migration": "none",
+   "seeds": [
+    12,
+    13
+   ],
+   "tracked": 1.0,
+   "car": 1.0,
+   "pedestrian": 1.0,
+   "false_per_frame": 0.0,
+   "rmse_m": 1.3367608207116857,
+   "gospa_m": 1.8651795387819372,
+   "rate_within_1mps": 0.9454365079365079
+  },
+  {
+   "scene": "straight",
+   "config": "pusch_fdma",
+   "migration": "search",
+   "seeds": [
+    12,
+    13
+   ],
+   "tracked": 1.0,
+   "car": 1.0,
+   "pedestrian": 1.0,
+   "false_per_frame": 0.0,
+   "rmse_m": 0.749582291903673,
+   "gospa_m": 0.945729076712542,
+   "rate_within_1mps": 0.9684944684944685
+  },
+  {
+   "scene": "fast",
+   "config": "srs400",
+   "migration": "none",
+   "seeds": [
+    12,
+    13
+   ],
+   "tracked": 0.6379310344827587,
+   "car": 0.3275862068965517,
+   "pedestrian": 0.9655172413793103,
+   "false_per_frame": 0.5344827586206896,
+   "rmse_m": 0.6912809041062051,
+   "gospa_m": 2.361892367004442,
+   "rate_within_1mps": 0.6501610305958132
+  },
+  {
+   "scene": "fast",
+   "config": "srs400",
+   "migration": "search",
+   "seeds": [
+    12,
+    13
+   ],
+   "tracked": 1.0,
+   "car": 1.0,
+   "pedestrian": 1.0,
+   "false_per_frame": 0.46551724137931033,
+   "rmse_m": 0.6018438277062546,
+   "gospa_m": 1.4380212256028448,
+   "rate_within_1mps": 0.7224169194825121
+  },
+  {
+   "scene": "fast",
+   "config": "srs100",
+   "migration": "none",
+   "seeds": [
+    12,
+    13
+   ],
+   "tracked": 0.3103448275862069,
+   "car": 0.5172413793103449,
+   "pedestrian": 0.1206896551724138,
+   "false_per_frame": 0.5517241379310345,
+   "rmse_m": 1.6155677047886758,
+   "gospa_m": 3.146863170090546,
+   "rate_within_1mps": 0.32272727272727275
+  },
+  {
+   "scene": "fast",
+   "config": "srs100",
+   "migration": "search",
+   "seeds": [
+    12,
+    13
+   ],
+   "tracked": 0.7931034482758621,
+   "car": 0.9827586206896552,
+   "pedestrian": 0.603448275862069,
+   "false_per_frame": 1.0517241379310345,
+   "rmse_m": 0.7632377004868651,
+   "gospa_m": 2.4236719629648205,
+   "rate_within_1mps": 0.5869565217391305
+  },
+  {
+   "scene": "fast",
+   "config": "pusch_tdma",
+   "migration": "none",
+   "seeds": [
+    12,
+    13
+   ],
+   "tracked": 0.5086206896551724,
+   "car": 0.8448275862068966,
+   "pedestrian": 0.20689655172413793,
+   "false_per_frame": 0.3275862068965517,
+   "rmse_m": 0.4934232992480546,
+   "gospa_m": 2.417823430690693,
+   "rate_within_1mps": 0.9311926605504588
+  },
+  {
+   "scene": "fast",
+   "config": "pusch_tdma",
+   "migration": "search",
+   "seeds": [
+    12,
+    13
+   ],
+   "tracked": 0.896551724137931,
+   "car": 0.9310344827586207,
+   "pedestrian": 0.8620689655172413,
+   "false_per_frame": 0.4482758620689655,
+   "rmse_m": 0.2958495182393036,
+   "gospa_m": 1.2236346181831221,
+   "rate_within_1mps": 0.8837846060237298
+  },
+  {
+   "scene": "fast",
+   "config": "pusch_fdma",
+   "migration": "none",
+   "seeds": [
+    12,
+    13
+   ],
+   "tracked": 0.2844827586206896,
+   "car": 0.12068965517241378,
+   "pedestrian": 0.4482758620689655,
+   "false_per_frame": 0.034482758620689655,
+   "rmse_m": 1.1626249657791994,
+   "gospa_m": 2.68690041092865,
+   "rate_within_1mps": 0.9428403449176901
+  },
+  {
+   "scene": "fast",
+   "config": "pusch_fdma",
+   "migration": "search",
+   "seeds": [
+    12,
+    13
+   ],
+   "tracked": 0.5689655172413793,
+   "car": 0.7413793103448276,
+   "pedestrian": 0.43103448275862066,
+   "false_per_frame": 0.6896551724137931,
+   "rmse_m": 1.291963608237622,
+   "gospa_m": 2.9043422388034266,
+   "rate_within_1mps": 0.8929977628635347
+  }
+ ]
+}

@@ -1,0 +1,23 @@
+{
+ "config": "srs400",
+ "seed": 13,
+ "snapshots_per_s_per_ue": 400.0,
+ "bandwidth_mhz": 98.0,
+ "frames": 29,
+ "tracked": 1.0,
+ "tracked_each": [
+  1.0,
+  1.0
+ ],
+ "false_per_frame": 0.0,
+ "rmse_m": 0.2182992143166622,
+ "gospa_m": 0.2676260697773455,
+ "target_detections": 218,
+ "rate_within_1mps": 0.8807339449541285,
+ "rate_err_median_mps": 0.002654980667387674,
+ "seconds": 312.0,
+ "scene": "ground",
+ "migration": "search",
+ "pedestrian": 1.0,
+ "car": 1.0
+}

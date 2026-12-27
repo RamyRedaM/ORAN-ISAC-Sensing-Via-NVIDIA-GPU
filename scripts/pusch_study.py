@@ -84,8 +84,10 @@ def link_scores(per_link: list, targets: list) -> dict:
             "rate_err_median_mps": float(np.median(errs)) if errs else None}
 
 
-def run_one(cfg: str, targets: list, duration: float, seed: int, work: Path) -> dict:
-    mu = MultiUeConfig(detection=SrsDetectionConfig(cpi_slots=128, hop_slots=64))
+def run_one(cfg: str, targets: list, duration: float, seed: int, work: Path, migration: str = "none") -> dict:
+    """``migration``: "search" runs the range migration search (item 8.1); "none" is the published chain."""
+    det = SrsDetectionConfig(cpi_slots=128, hop_slots=64, migration=migration)
+    mu = MultiUeConfig(detection=det)
     t0 = time.perf_counter()
     if cfg.startswith("srs"):
         rate = 400.0 if cfg == "srs400" else 100.0
@@ -95,7 +97,7 @@ def run_one(cfg: str, targets: list, duration: float, seed: int, work: Path) -> 
         net["nr"]["slot_rate_hz"] = rate
         Path(w["network"]).write_text(json.dumps(net))
         n = int(round(0.32 * rate))
-        mu = MultiUeConfig(detection=SrsDetectionConfig(cpi_slots=n, hop_slots=n // 2))
+        mu = MultiUeConfig(detection=SrsDetectionConfig(cpi_slots=n, hop_slots=n // 2, migration=migration))
         sen = MultiUeSrsSensor(w["network"], mu)
         snaps = rate
         bw_mhz = 98.0
@@ -103,14 +105,17 @@ def run_one(cfg: str, targets: list, duration: float, seed: int, work: Path) -> 
         mode = "fdma" if "fdma" in cfg else "tdma"
         cap = PuschCapture(targets=targets, duration_s=duration, mode=mode, seed=seed)
         w = cap.write(work)
-        sen = PuschMultiUeSensor(w["network"], mu, PuschDetectionConfig(unfold=not cfg.endswith("folded")))
+        sen = PuschMultiUeSensor(w["network"], mu, PuschDetectionConfig(detection=det, unfold=not cfg.endswith("folded")))
         snaps = 2 * (400.0 if mode == "fdma" else 100.0)
         bw_mhz = (68 if mode == "fdma" else 273) * 12 * 30e3 / 1e6
     times, est, _, per = sen.run(w["trace"])
     world = json.loads(Path(w["world"]).read_text())
     s = score_tracks(est, [truth(world, t) for t in times])
+    near = [[bool(len(e)) and min(np.linalg.norm((np.asarray(x)[:2] - p[:2])) for x in e) <= 3.0 for p in truth(world, t)]
+            for e, t in zip(est, times)]
     return {"config": cfg, "seed": seed, "snapshots_per_s_per_ue": snaps, "bandwidth_mhz": round(bw_mhz, 1),
-            "frames": len(times), "tracked": s["target_tracked"], "false_per_frame": s["false_per_frame"],
+            "frames": len(times), "tracked": s["target_tracked"],
+            "tracked_each": [float(v) for v in np.mean(near, axis=0)], "false_per_frame": s["false_per_frame"],
             "rmse_m": s["horizontal_rmse_m"], "gospa_m": s["gospa_m"], **link_scores(per, targets),
             "seconds": round(time.perf_counter() - t0, 1)}
 

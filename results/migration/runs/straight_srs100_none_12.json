@@ -1,0 +1,23 @@
+{
+ "config": "srs100",
+ "seed": 12,
+ "snapshots_per_s_per_ue": 100.0,
+ "bandwidth_mhz": 98.0,
+ "frames": 14,
+ "tracked": 0.6071428571428571,
+ "tracked_each": [
+  0.7857142857142857,
+  0.42857142857142855
+ ],
+ "false_per_frame": 1.3571428571428572,
+ "rmse_m": 0.5248989356308668,
+ "gospa_m": 2.9666609093758325,
+ "target_detections": 59,
+ "rate_within_1mps": 0.3728813559322034,
+ "rate_err_median_mps": 16.212276698746322,
+ "seconds": 7.3,
+ "scene": "straight",
+ "migration": "none",
+ "pedestrian": 0.7857142857142857,
+ "car": 0.42857142857142855
+}

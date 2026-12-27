@@ -76,6 +76,9 @@ class Profile:
     soft_min_sites: int = 2                   # sites a fused neighbour detection needs ("hybrid") ...
     soft_sum_db: float = 14.0                 # ... with this summed SNR (dB, linear sum over the sites)
     solo_snr_db: float = 25.0                 # a neighbour detection alone counts from this SNR ("hybrid")
+    velocity: str = "legacy"                  # "sites": every site's radial speed of a UAV updates its track, so three
+                                              # sites give a 3-D velocity; "legacy": position history only (v0.14.1)
+    rate_gate_m: float = 15.0                 # a site's detection lends its speed to a measurement this close
 
     def nr(self) -> NRConfig:
         return NRConfig(fc=self.fc_hz, scs=30e3, n_prb=273, comb=2, n_slow=self.n_slow, pri=0.5e-3,
@@ -159,6 +162,23 @@ def combine_sites(site_meas: dict, p: Profile) -> list[dict]:
         kept.append(fused)
         used.update(j for j, _ in group.values())
     return kept
+
+
+def site_rates(meas: list[dict], site_meas: dict, origins: dict, gate_m: float) -> list[dict]:
+    """Give every measurement the radial speed of each site that sees the same UAV (strong or weak, nearest within
+    ``gate_m``): ``rates = [(site, gradient of the path rate, path rate)]`` for the tracker's per-link update, which
+    drops a speed that does not fit the track. One site alone observes only one component of the velocity."""
+    out = []
+    for m in meas:
+        rates = []
+        for site, ms in site_meas.items():
+            best = min(((float(np.linalg.norm(x["pos"] - m["pos"])), k) for k, x in enumerate(ms)
+                        if np.isfinite(x["meas"][0].get("path_rate", np.nan))), default=None)
+            if best is not None and best[0] <= gate_m:
+                u = m["pos"] - origins[site]
+                rates.append((site, 2 * u / np.linalg.norm(u), float(ms[best[1]]["meas"][0]["path_rate"])))
+        out.append({**m, "rates": rates})
+    return out
 
 
 def _in_hexagon(xy, r):
@@ -258,7 +278,11 @@ def run_drop(p: Profile, cfg: NRConfig, nodes: list[Node], targets: list, clutte
     by = {lk.name: lk for lk in links}
     states = {lk.name: LinkState() for lk in links}
     modes = tuple(compare) if compare else (p.fusion,)
-    trackers = {mode: Tracker(p.frame_dt_s) for mode in modes}
+    if p.velocity not in ("legacy", "sites"):
+        raise ValueError(f"velocity must be 'legacy' or 'sites', not {p.velocity!r}")
+    multi = p.velocity == "sites"
+    origins = {lk.rx.site: np.asarray(lk.rx.pos, float) for lk in links}
+    trackers = {mode: Tracker(p.frame_dt_s, rate_update="per_link" if multi else "fused") for mode in modes}
     last, conf = {mode: [] for mode in modes}, {mode: [] for mode in modes}
     for f in range(p.background_frames):                 # clutter map learned before the drop (no targets)
         t0 = t_eval - (p.frames + p.background_frames - f) * p.frame_dt_s
@@ -285,6 +309,9 @@ def run_drop(p: Profile, cfg: NRConfig, nodes: list[Node], targets: list, clutte
         for mode in modes:
             pm = replace(p, fusion=mode)
             meas = combine_sites(site_meas, pm) if len(site_meas) > 1 or mode == "hybrid" else site_meas["centre"]
+            if multi:                                    # the centre-only mode keeps to its own site
+                meas = site_rates(meas, {"centre": site_meas["centre"]} if mode == "centre" else site_meas, origins,
+                                  p.rate_gate_m)
             conf[mode] = trackers[mode].step(meas, t0 + cfg.n_slow * cfg.pri / 2)
             last[mode] = meas
     res = {}

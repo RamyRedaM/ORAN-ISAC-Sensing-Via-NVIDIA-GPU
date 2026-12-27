@@ -173,11 +173,22 @@ hardware.
   panel, so the end-to-end gain is small; it is off by default. The fusion across sites of v0.14.1 is not yet in
   the uplink chain.
 
+## v0.15.0: range migration search
+
+* **The 0.9 gate is not met with quarter-band PUSCH** (0.74 on held-out seeds): 24 MHz gives cells of about 12 m and 6 dB
+  less energy than the whole band.
+* **More false tracks in places.** On the loop scene they rise for three of four illuminators; at 100 slots/s also on
+  the slow scene (0.14 to 0.67 per frame), because the range walk separates neighbouring folds by only about 1 dB.
+* **Cost.** About 4 s per link and CPI on a 2-core CPU. Not in the dApp's batched path, not with
+  track-before-detect or `keep_maps`.
+* **Scenes.** Synthetic. The loop turns its corners in no time, which no real car can do. Parameters were chosen on seed
+  11 and checked on seeds 12 and 13, two seeds only.
+
 ## Tier 6, v0.14.1
 
 * **Fusion across sites is on the TR 38.765 profile only.** Neighbour sites are monostatic and fused at the detection
-  level (hybrid rule). Their radial speeds are not combined into one 3-D velocity yet (tracked velocity error about
-  23 m/s at the 90th percentile). The hybrid thresholds were tuned on seeds 0 and 1 and checked on seed 2.
+  level (hybrid rule). Their radial speeds are combined into one 3-D velocity only with `velocity="sites"` (v0.15.0);
+  the default keeps the 23 m/s error at the 90th percentile. The hybrid thresholds were tuned on seeds 0 and 1 and checked on seed 2.
 * **Scheduler cost is a model.** One reference-signal symbol of 14 per slot, 100 MHz, DDDSU and an assumed 5 bit/s/Hz;
   no scheduler interaction with real traffic. TS 22.137 category 3 (0.05 s refresh) is not yet measured with fusion.
 * **Long range with one site.** Missed detection rises past 1 km (23 % at 1 to 1.5 km, 77 % at 2 to 2.5 km); position

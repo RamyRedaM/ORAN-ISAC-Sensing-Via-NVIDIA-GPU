@@ -1,0 +1,23 @@
+{
+ "config": "srs100",
+ "seed": 13,
+ "snapshots_per_s_per_ue": 100.0,
+ "bandwidth_mhz": 98.0,
+ "frames": 29,
+ "tracked": 1.0,
+ "tracked_each": [
+  1.0,
+  1.0
+ ],
+ "false_per_frame": 0.20689655172413793,
+ "rmse_m": 0.6178917702407614,
+ "gospa_m": 1.0533174621410861,
+ "target_detections": 224,
+ "rate_within_1mps": 0.5535714285714286,
+ "rate_err_median_mps": 0.11654443893517641,
+ "seconds": 380.6,
+ "scene": "ground",
+ "migration": "search",
+ "pedestrian": 1.0,
+ "car": 1.0
+}

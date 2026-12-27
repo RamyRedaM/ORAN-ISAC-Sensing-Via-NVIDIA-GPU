@@ -95,4 +95,14 @@ the held-out check (`results/site_fusion/site_fusion_seed2.json`): missed detect
 14.7 % -> 2.0 % tracked, type-2 false alarm 4.6 % -> 4.0 %, tracked type-1 0 % -> 0 %, but single-CPI type-1 false
 alarm 30 % -> 40 % (one more of 10 target-free drops), which tracking removes. The centre-site column differs from the v0.12.0 scorecard above (15.0 % against 14.0 %)
 because the neighbour links draw from the same random stream. Tracked 3-D velocity stays at about 23 m/s at the 90th
-percentile: the sites' radial speeds are not yet combined into one velocity.
+percentile in this release.
+
+## 3-D velocity from several sites (v0.15.0)
+
+`Profile(velocity="sites")` gives each fused measurement the radial speed of every site that sees the same drone
+(nearest detection within 15 m) and updates the track with each as a scalar, gated on its own innovation. Three
+directions fix all three velocity components. Held-out seed 2, hybrid fusion, 3 neighbour sites, 300 UAVs, tracked, 90th
+percentile: velocity 23.3 -> 0.76 m/s (objective 5), horizontal 5.3 -> 0.52 m, vertical 3.2 -> 0.39 m; missed detection
+2.0 % and false alarms unchanged. All six objectives are then met by tracks; the single-CPI type-1 false alarm is not.
+Reproduce: `python scripts/site_fusion_study.py --neighbors 3 --drops 20 --empty 10 --seed 2 --velocity sites`.
+The default stays `velocity="legacy"`.

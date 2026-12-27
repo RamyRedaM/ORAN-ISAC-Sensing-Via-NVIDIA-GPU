@@ -36,7 +36,7 @@ when no GPU is present).
    5. [Camera fusion, target classes, drone height, rotor micro-Doppler](#5-camera-fusion-target-classes-drone-height-rotor-micro-doppler)
    6. [Alignment with 3GPP and ETSI](#6-alignment-with-3gpp-and-etsi) · [Sample outputs](#sample-outputs)
    7. [NVIDIA Aerial Sense: PUSCH sensing, E3 portability, Holoscan, GPU run kit](#7-nvidia-aerial-sense-pusch-sensing-e3-portability-holoscan-gpu-run-kit) · [Tier 5 sample outputs](#tier-5-sample-outputs)
-   8. [Tier 6: detection, micro-Doppler and weak drones](#8-tier-6-detection-micro-doppler-and-weak-drones) · [Tier 6 sample outputs](#tier-6-sample-outputs) · [v0.14.1: fusion, scheduling, coverage, range](#tier-6-second-release-v0141-fusion-scheduling-coverage-range)
+   8. [Tier 6: detection, micro-Doppler and weak drones](#8-tier-6-detection-micro-doppler-and-weak-drones) · [Tier 6 sample outputs](#tier-6-sample-outputs) · [v0.14.1: fusion, scheduling, coverage, range](#tier-6-second-release-v0141-fusion-scheduling-coverage-range) · [v0.15.0: fast targets, 3-D velocity](#v0150-fast-targets-in-the-uplink-chain-3-d-velocity-from-several-sites)
 3. [System architecture](#system-architecture)
 4. [Running on NVIDIA GPUs](#running-on-nvidia-gpus)
 5. [Getting started](#getting-started): [Quick start](#quick-start) · [Software per network element](#software-per-network-element) · [Hardware and standards](#hardware-and-standards) · [Band roadmap](#band-roadmap) · [Repository layout](#repository-layout)
@@ -68,7 +68,7 @@ What the system does:
   NeuralMTI, camera fusion as a Holoscan application; the dApp side also reads OpenAirInterface's E3 layout.
 * **Speaks 3GPP.** TS 23.137 roles and procedures, TR 38.765 evaluation profile and metrics, Rel-19 target channel,
   measurement levels C and D, TR 33.777 security, ETSI GR ISC compliance matrix.
-* **Is checked at five levels.** 119 tests, 65 audit checks, 11 regression golden checks, a function-level audit
+* **Is checked at five levels.** 129 tests, 68 audit checks, 11 regression golden checks, a function-level audit
   and 13 end-to-end chains.
 
 Headline results (simulation, CPU):
@@ -92,10 +92,12 @@ Headline results (simulation, CPU):
 | Rotor drone in the uplink dApp chain (chain E8, v0.14.0) | **0.07 false tracks per frame** (was 5.3 from rotor lines), drone tracked every frame, height RMSE 1.8 m |
 | Rotor rate from per-symbol uplink samples (chain E9, v0.14.0) | **9 of 9 drones within 10 %** (was 3 of 9) |
 | TR 38.765 missed detection with fusion across sites (v0.14.1) | **2.0 %** with hybrid fusion of 3 neighbour sites (15.0 % at the centre site alone; objective 5 %); held-out seed 2: 2.3 % |
-| Functional audit (`scripts/audit.py`, 65 checks) | **61 pass, 4 warnings (C40, C49, C61, C65), 0 failures** ([AUDIT.md](docs/AUDIT.md)) |
+| 15 m/s car in the uplink chain, range migration search on (v0.15.0, held-out seeds) | tracked **1.00** with SRS at 400/s (was 0.33), 0.98 at 100/s (0.52), 0.93 with whole-band PUSCH (0.84); 0.74 with quarter-band PUSCH (0.12), below the 0.9 gate |
+| Tracked 3-D velocity with 3 neighbour sites (v0.15.0, held-out seed) | **0.76 m/s** at the 90th percentile (was 23.3; objective 5) |
+| Functional audit (`scripts/audit.py`, 68 checks) | **63 pass, 5 warnings (C40, C49, C61, C65, C67), 0 failures** ([AUDIT.md](docs/AUDIT.md)) |
 
 **Roadmap status.** Tiers up to 4 are done in simulation, Tier 5 is closed on CPU, Tier 6 has one item left that needs a
-GPU, and Tiers 7 to 10 remain: 13 of 42 items done, 3 partly ([full table](#development-tiers)).
+GPU, Tier 8 has begun, and Tiers 7, 9 and 10 remain: 13 of 42 items done, 4 partly ([full table](#development-tiers)).
 
 **Open items:**
 
@@ -106,8 +108,10 @@ GPU, and Tiers 7 to 10 remain: 13 of 42 items done, 3 partly ([full table](#deve
   OpenAirInterface's own E3 agent has not been run.
 * **One site alone misses too much.** On the TR 38.765 profile one site misses 14 % of drones (objective 5 %), and 23 %
   or more beyond about 1 km. Fusion with 3 neighbouring sites brings that to about 2 % inside the cell.
-* **False alarms and velocity.** Single-CPI type-1 false alarms stay above the 5 % objective, with or without fusion
-  (tracking removes them); tracked 3-D velocity is about 23 m/s off at the 90th percentile.
+* **False alarms.** Single-CPI type-1 false alarms stay above the 5 % objective, with or without fusion (tracking
+  removes them).
+* **Fast targets.** The range migration search is an option, slow on a CPU and not yet in the dApp; it adds false
+  tracks at 100 slots/s and misses its gate with quarter-band PUSCH.
 * **Weak drones and classes.** Track-before-detect finds weak drones per link but adds little end to end on the uplink
   chain; the uplink class gates are close but not all met (audit C40).
 
@@ -826,8 +830,8 @@ The hybrid thresholds were tuned on seeds 0 and 1; on seed 2, which tuning never
 16.0 % to 2.3 % (tracked 14.7 % to 2.0 %), with one more single-CPI type-1 false alarm (3 to 4 of 10 target-free
 drops) that tracking removes. Hard fusion (the union of every site's decisions) also finds the missed drones, but doubles the single-CPI false alarms
 (30 % to 60 %). Hybrid fusion keeps them at the centre site's level: a neighbour's detection needs a second site's
-support, or a clear echo. Tracked 3-D velocity stays poor (23 m/s at the 90th percentile): each site still reports
-monostatic radial speed only, combining them into one velocity is the next step.
+support, or a clear echo. Tracked 3-D velocity was still poor in this release (23 m/s at the 90th percentile);
+[v0.15.0](#v0150-fast-targets-in-the-uplink-chain-3-d-velocity-from-several-sites) combines the sites' radial speeds.
 
 ![Sensing scheduler](results/tier6_samples/scheduler.png)
 
@@ -847,6 +851,50 @@ One site with a small UAV (RCS about -13 dBsm): missed detection rises past 1 km
 objective near 1.5 km; low drones (25 to 100 m) are missed most, the Rel-19 channel's lower line-of-sight probability
 near the ground. Fusion across sites (6.4) and longer CPIs (6.6) are the levers; a sparser comb or a longer symbol
 would extend the 2.5 km ambiguity.
+
+#### v0.15.0: fast targets in the uplink chain, 3-D velocity from several sites
+
+Two options, both off by default, so every earlier result stands as published.
+
+**Range migration search** (roadmap item 8.1, `SrsDetectionConfig(migration="search")`, SRS and PUSCH). A 15 m/s car
+crosses several metres of path inside one 0.32 s processing interval and its Doppler drifts, so the plain
+range-Doppler map smears its echo and folds its speed. The search refocuses the echo:
+
+1. a keystone transform removes the range walk, one per Doppler fold;
+2. a bank of path accelerations removes the Doppler drift;
+3. each echo found is subtracted, and the remainder is searched once more for weaker targets beside it;
+4. the links settle the Doppler fold together, because all of them must agree on one velocity.
+
+| Share of time tracked (held-out seeds 12 and 13) | SRS 400/s | SRS 100/s | PUSCH in turn, whole band | PUSCH, quarter band |
+|---|---|---|---|---|
+| 15 m/s car, loop with instant corners (gate scene, 0.9 asked) | 0.33 to **1.00** | 0.52 to **0.98** | 0.84 to **0.93** | 0.12 to 0.74 (**not met**) |
+| 15 m/s car, straight road | 0.36 to **1.00** | 0.50 to **1.00** | 1.00 to 1.00 | 1.00 to 1.00 |
+| Pedestrian beside the car, loop scene | 0.97 to 1.00 | 0.12 to 0.60 | 0.21 to 0.86 | 0.45 to 0.43 |
+| False tracks per frame, loop scene | 0.53 to 0.47 | 0.55 to 1.05 | 0.33 to 0.45 | 0.03 to 0.69 |
+| 4 m/s car and pedestrian, both tracked | 1.00 to 1.00 | 0.95 to 0.97 | 1.00 to 1.00 | 0.73 to 1.00 |
+
+![Range migration search](results/migration/migration_study.png)
+
+**What it does not solve.** PUSCH on a quarter of the band misses the gate on the loop scene: 24 MHz leaves cells of
+about 12 m and 6 dB less energy. False tracks rise for three of the four illuminators on that scene, and at 100
+slots/s also on slow scenes (0.14 to 0.67 per frame), because neighbouring folds differ by only about 1 dB there. The loop turns its corners in no time, which no real car can do. The search takes about 4 s
+per link and interval on a 2-core CPU, and the dApp's batched path does not support it yet. Parameters were
+chosen on seed 11.
+
+**3-D velocity from several sites** (`Profile(velocity="sites")`, TR 38.765 profile with neighbour sites). One site
+measures only the speed towards itself. Now each site's radial speed updates the same track:
+
+| Tracked drones, 90th percentile, held-out seed 2 | v0.14.1 | Speeds from all sites | Objective |
+|---|---|---|---|
+| 3-D velocity error | 23.3 m/s | **0.76 m/s** | 5 m/s |
+| Horizontal error | 5.3 m | **0.52 m** | 10 m |
+| Vertical error | 3.2 m | **0.39 m** | 10 m |
+| Missed detection, type-1 and type-2 false alarms | 2.0 %, 0 %, 0.6 % | unchanged | 5 % |
+
+![3-D velocity from several sites](results/site_fusion/site_velocity.png)
+
+With it, tracked results with 3 neighbour sites meet **all six TR 38.765 objectives** in simulation; the single-CPI
+type-1 false alarm (40 % on this seed) still does not.
 
 ## System architecture
 
@@ -1163,6 +1211,7 @@ droneisac/
   fuse_detect.py fuse-then-detect on a position grid (optional detector)
   metrics.py     KPIs aligned with aerial-isac-sdk (3 m gate, false per frame, GOSPA)
   localize.py    monostatic / bistatic geometry, joint multistatic association, Gauss-Newton fusion, 3D velocity
+  range_migration.py  keystone and acceleration search for fast targets (v0.15.0, optional)
   tracker.py     3D constant-velocity Kalman filter with GNN association
   stonesoup_trackers.py  optional JPDA and GM-PHD trackers (Stone Soup) on the same fused measurements
   classify.py    micro-Doppler features, range-gate search, random forest
@@ -1173,7 +1222,7 @@ scripts/         run_senf_demo, srs_trace_pipeline, fronthaul_study, band_study,
                  tracker_benchmark, scene_b_benchmark, dataset_benchmark, neural_mti_study, gpu_rd_benchmark,
                  e3_replay_test, fronthaul_parser_benchmark, fuse_detect_study, camera_fusion_study,
                  target_class_study, height_study, micro_doppler_study, neural_mti_drone,
-                 tr38765_scorecard, tier4_samples, pusch_e3_test, pusch_study, tier5_gpu_kit, tier5_samples, tbd_study, site_fusion_study, scheduler_study, sector_sweep, long_range_study, tier6_samples, e2e_audit, benchmark, gpu_check, audit, audit_record, regression_check;
+                 tr38765_scorecard, tier4_samples, pusch_e3_test, pusch_study, tier5_gpu_kit, tier5_samples, tbd_study, site_fusion_study, scheduler_study, sector_sweep, long_range_study, tier6_samples, migration_study, v0150_figures, e2e_audit, benchmark, gpu_check, audit, audit_record, regression_check;
                  video/ (precompute.py + render.py for the demo video)
 dapp/            droneisac-srs: Triton model, Dockerfile and config for NVIDIA's isac-dapp-002
 media/           demo video (MP4), GIF preview and poster
@@ -1189,11 +1238,11 @@ tests/           unit tests
 
 The system is checked at five levels. Each level has its own command and answers a different question:
 
-| Level | Command | Question it answers | Result (v0.14.1) |
+| Level | Command | Question it answers | Result (v0.15.0) |
 |---|---|---|---|
-| Unit and integration tests | `python -m pytest -q` | Does each building block do what its documentation says? | 119 passed |
-| Audit checks | `python scripts/audit.py` | Does the physics and the system match ground truth? | 61 PASS, 4 WARN, 0 FAIL |
-| Regression golden checks | `python scripts/regression_check.py --full` | Did a new feature change any earlier result? | 11 PASS (G6 against the values accepted in v0.14.0; G8 is timing-sensitive and passed on rerun) |
+| Unit and integration tests | `python -m pytest -q` | Does each building block do what its documentation says? | 129 passed |
+| Audit checks | `python scripts/audit.py` | Does the physics and the system match ground truth? | 63 PASS, 5 WARN, 0 FAIL |
+| Regression golden checks | `python scripts/regression_check.py --full` | Did a new feature change any earlier result? | 11 PASS (G6 against the values accepted in v0.14.0) |
 | Function-level audit | coverage over all of the above | Was every function actually run and checked? | 410 of 421 package functions traced, the other 11 run in a separate process; 94 % of statements (v0.12.1, before the Tier 5 modules) |
 | End-to-end audit | `python scripts/e2e_audit.py --agent <e3agent>` | Does every complete chain work, from input data to the final output, on scenes it has never seen? | 11 PASS, 1 WARN, 0 FAIL, 1 SKIP (13 chains) |
 
@@ -1203,7 +1252,7 @@ FAIL with the measured number; a golden check compares against the frozen v0.8.0
 
 ### Unit and integration tests (pytest)
 
-119 test cases in 24 files under `tests/`. Tests that need the NVIDIA ISAC SDK or PyTorch skip themselves when those
+129 test cases in 25 files under `tests/`. Tests that need the NVIDIA ISAC SDK or PyTorch skip themselves when those
 are not installed.
 
 | Area | Files | What the test cases check |
@@ -1221,12 +1270,13 @@ are not installed.
 | Tier 5: NVIDIA Aerial Sense (v0.13.0) | `test_tier5.py` | PUSCH trace structs equal NVIDIA's (34 and 73 B); per-UE H-estimate slices round trip; the agent's row cap enforced; DMRS-pair unfolding picks the right alias; a car receding at 15 m/s keeps its true 22 m/s rate (folded without the pair); OAI's 64-byte shared-memory header read right; SRS symbols cut from a raw grid; PUSCH streams leave the SRS subscription unchanged; Holoscan stages equal the dApp replay; the GPU kit reports missing prerequisites as NOT RUN |
 | Tier 6: fusion, scheduler, sectors (v0.14.1) | `test_tier6_v0141.py` | Neighbour sites face the centre; centre / hard / hybrid fusion keep the right detections (a weak candidate needs a second site, a modest neighbour echo alone does not count, a clear one does, nothing outside the cell); resource-share formula; the plan picks the shortest CPI that meets the target and only CPIs that fit the refresh period; the Doppler floor halves when the CPI doubles; a three-sector site; sector pooling keeps one copy per target |
 | Tier 6: detection (v0.14.0) | `test_tier6.py` | The body's Doppler found as one tone; rotor rate right for the 60 and 140 rev/s pair that aliases about 400 Hz; lines from one direction merge into their target and other directions stay; merge on and TBD off by default; TBD declares a weak mover that follows its own rate, keeps noise declarations near the design rate and leaves CFAR targets and their sidelobes alone; a TBD-made track needs M-of-N hits |
+| Fast targets and 3-D velocity (v0.15.0) | `test_v0150.py` | One echo gives one pick with its true path, unfolded rate and acceleration; more than 10 dB of smeared power recovered; a weak slow target beside a fast one kept; noise alone gives nothing; the default chain unchanged; links settle a Doppler fold together; three sites' radial speeds give a 3-D velocity |
 | Rotor ghost tracks (v0.11.2, v0.14.0) | `test_same_path_floor.py` | With a rotor drone, v0.13.0 grouping gives more than 3 ghost tracks per frame; the same-path floor halves them; the default micro-Doppler merge brings them to 0.3 or less; every target kept |
 | Function-level audit additions | `test_function_audit.py` | Doppler axis; reference smoothing keeps the carrier offset and removes target Doppler; link profile ignores the notch; downlink classifier save and load; CPU backend; checkpoint download refuses a wrong hash; tracker hybrid rate mode keeps 97.5 % coverage; report saving; U-plane PRB size and pcap packet source; camera class; model card command |
 
-### Audit checks C01 to C65
+### Audit checks C01 to C68
 
-`scripts/audit.py` runs 65 checks against analytic ground truth or recorded results and prints the measured value
+`scripts/audit.py` runs 68 checks against analytic ground truth or recorded results and prints the measured value
 next to each verdict (`--only C40` runs one, `--json` saves them). Full table with numbers: [docs/AUDIT.md](docs/AUDIT.md).
 
 | Group | Checks | What is checked |
@@ -1241,13 +1291,14 @@ next to each verdict (`--only C40` runs one, `--json` saves them). Full table wi
 | Protection of earlier work | C46, C47 | Frozen interfaces; imports without optional extras |
 | Tier 5 | C54 to C58 | PUSCH trace format; DMRS-pair Doppler unfolding; PUSCH estimates through NVIDIA's E3 agent; OAI shared-memory layout and grid-to-SRS path; Holoscan camera fusion stages |
 | Tier 6 | C59 to C65 | Rotor lines merged into their drone (C59: false tracks 3.7 to 0.2 per frame); rotor rate within 10 % including the 400 Hz mirror pair (C60); track-before-detect finds a sub-CFAR drone on more links with drone-free tracks identical (C61, WARN: small end-to-end gain); fusion across sites lowers TR 38.765 missed detection by 3 points or more at no higher false alarm (C62); the scheduler meets a TS 22.137 refresh rate within 5 % resource share (C63); three pooled sectors cover 360 degrees without duplicates (C64); long-range results reported per band (C65, WARN: one site meets no band's objective) |
+| v0.15.0 | C66 to C68 | Range migration search on known echoes (C66); the fast-car study against its 0.9 gate (C67, WARN: quarter-band PUSCH below it); 3-D velocity from several sites within 5 m/s on a held-out seed (C68) |
 | Tier 4 | C48 to C53 | Rel-19 target channel and RCS model 1; TR 38.765 scorecard (C49, WARN: missed detection and type-1 false alarm not met); measurement levels C and D; TS 23.137 procedures; security and privacy; ETSI compliance matrix |
 
 ### Regression golden checks G1 to G11
 
 `scripts/regression_check.py` reruns the v0.8.0 workloads on the current code and compares with the frozen results
 (`--fast` runs G1, G2, G3, G10 and G11 in about 15 minutes; `--full` runs all eleven, about an hour on a 2-core CPU).
-Records: [v0.11.0](results/regression/v0.11.0.md), [v0.12.0](results/regression/v0.12.0.md), [v0.12.1](results/regression/v0.12.1.md), [v0.13.0](results/regression/v0.13.0.md), [v0.14.0](results/regression/v0.14.0.md), [v0.14.1](results/regression/v0.14.1.md).
+Records: [v0.11.0](results/regression/v0.11.0.md), [v0.12.0](results/regression/v0.12.0.md), [v0.12.1](results/regression/v0.12.1.md), [v0.13.0](results/regression/v0.13.0.md), [v0.14.0](results/regression/v0.14.0.md), [v0.14.1](results/regression/v0.14.1.md), [v0.15.0](results/regression/v0.15.0.md).
 An intended change to a frozen result is recorded with its before and after value in
 [`results/baseline/accepted_changes.json`](results/baseline/accepted_changes.json) and in the CHANGELOG (design rule
 5); the exact checks then compare against the accepted value, so any further drift still fails. v0.14.0 accepted four
@@ -1351,6 +1402,7 @@ Full details per release, and the version matrix, in [CHANGELOG.md](CHANGELOG.md
 
 | Release | Main change | Effect |
 |---|---|---|
+| **v0.15.0** | Range migration search for fast targets in the uplink chain (item 8.1, optional); 3-D velocity from several sites (optional) | 15 m/s car tracked 0.33 to 1.00 with SRS at 400/s, gate met by 3 of 4 illuminators; tracked velocity error 23.3 to 0.76 m/s |
 | **v0.14.1** | Tier 6: fusion across sites (hybrid), sensing scheduler with communication cost, three-sector pooling, long-range study | TR 38.765 missed detection 15.0 % to 2.0 % (met); TS 22.137 categories 1, 2, 4 within 5 % resource share; 36 of 36 bearings |
 | v0.14.0 | Tier 6, detection: micro-Doppler-aware grouping (on by default), multi-rotor rate fit, optional track-before-detect | Chain E8 false tracks 5.3 to 0.07 per frame; rotor rate 3 to 9 of 9 within 10 %; TBD finds weak drones per link, small end-to-end gain |
 | **v0.13.0** | Tier 5: sensing from PUSCH channel estimates through NVIDIA's E3 agent with DMRS-pair Doppler unfolding; dApp side of OpenAirInterface's E3 layout; camera fusion as Holoscan operators; GPU run kit | PUSCH bit exact through the agent; Scene B as good as SRS (tracked 1.00, 0 false tracks) |
@@ -1381,7 +1433,7 @@ detector that had been in place since v0.3.0. They are fixed, and every SRS figu
 
 ## Roadmap and sponsorship opportunities
 
-Status on 26 December 2026, at v0.14.1. "Done" means built and passing its test gate **in simulation**; nothing has
+Status on 27 December 2026, at v0.15.0. "Done" means built and passing its test gate **in simulation**; nothing has
 run on an NVIDIA GPU, on measured data or on a live network yet. Work items, gates and history:
 [ROADMAP.md](docs/ROADMAP.md).
 
@@ -1393,12 +1445,12 @@ run on an NVIDIA GPU, on measured data or on a live network yet. Work items, gat
 | 4 | Alignment with 3GPP and ETSI | v0.12.x | 16 | 6 of 6 | **Done** |
 | 5 | NVIDIA Aerial Sense and the first GPU run | v0.13.x | 13 + NVIDIA tools | 1 of 7, 2 partly | **Closed on CPU**; the rest waits for hardware and access |
 | 6 | Detection, classification, fusion, scheduling | v0.14.x | 22 | 6 of 8, 1 partly | **Nearly done**; the classifier upgrade needs a GPU |
-| 7 | Integration for counter-drone operations | v0.15.x | 12 | 0 of 7 | **Remaining**, next in order |
-| 8 | Sensing fidelity and signal processing | v0.16.x | 22 | 0 of 5 | **Remaining**; can be brought forward, each item changes reported results |
-| 9 | Standards alignment, Rel-20 to 6G | v0.17.x | 13 | 0 of 4 | **Remaining**; 9.1 waits for the Rel-20 Stage 3 freeze (March 2027) |
-| 10 | Security, platform and field benchmarks | v0.18.x | 18 | 0 of 5 | **Remaining** |
+| 7 | Integration for counter-drone operations | v0.16.x | 12 | 0 of 7 | **Remaining**, next in order |
+| 8 | Sensing fidelity and signal processing | v0.15.0, v0.17.x | 22 | 0 of 5, 1 partly | **Started** with 8.1; the rest can follow in any order |
+| 9 | Standards alignment, Rel-20 to 6G | v0.18.x | 13 | 0 of 4 | **Remaining**; 9.1 waits for the Rel-20 Stage 3 freeze (March 2027) |
+| 10 | Security, platform and field benchmarks | v0.19.x | 18 | 0 of 5 | **Remaining** |
 
-Tiers 4 to 10 hold 42 improvements, about 116 person-weeks for one researcher: **13 done, 3 partly done, 26
+Tiers 4 to 10 hold 42 improvements, about 116 person-weeks for one researcher: **13 done, 4 partly done, 25
 remaining**. They come from two reviews of 3GPP, ETSI, ITU, O-RAN, NVIDIA Aerial and 2026 research (28 items, then 14
 more in December 2026). A release ships only when the audit, regression G1 to G11 and the end-to-end audit show no
 unintended change; intended changes are recorded with before and after values.
@@ -1430,7 +1482,7 @@ unintended change; intended changes are recorded with before and after values.
 | **7.5** Latency and continuity figures | Remaining | CPU |
 | **7.6** One non-drone TR 22.837 use case | Remaining | CPU |
 | **7.7** Drone flight campaign | Remaining | partner network, drones, permits |
-| **8.1** Range migration compensation | Remaining | CPU |
+| **8.1** Range migration compensation | Partly | v0.15.0, opt-in; 15 m/s car at 0.93 to 1.00 with 3 of 4 illuminators, 0.74 with quarter-band PUSCH (gate 0.9) |
 | **8.2** Beyond-cyclic-prefix model and multi-target compensation | Remaining | CPU |
 | **8.3** Trajectory-level false-track filter | Remaining | GPU to train |
 | **8.4** Monostatic self-interference model | Remaining | CPU |
@@ -1445,9 +1497,9 @@ unintended change; intended changes are recorded with before and after values.
 | **10.4** Validation against published field results | Remaining | CPU |
 | **10.5** Camera-cued beam steering | Remaining | CPU |
 
-**Also open from v0.14.1:** one 3-D velocity from several sites' radial speeds (tracked velocity error about 23 m/s at
-the 90th percentile, objective 5 m/s), and fusion across sites for the uplink chain, which today runs on the TR 38.765
-profile only.
+**Also open:** fusion across sites for the uplink chain, which today runs on the TR 38.765 profile only, and the range
+migration search in the dApp's batched path. The 3-D velocity left open by v0.14.1 is closed in v0.15.0 (23.3 to
+0.76 m/s at the 90th percentile with 3 neighbour sites, objective 5 m/s).
 
 ### Programme phases to an operator pilot
 

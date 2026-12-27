@@ -28,15 +28,18 @@ def main(argv=None):
     ap.add_argument("--drops", type=int, default=20)
     ap.add_argument("--empty", type=int, default=10)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--velocity", choices=("legacy", "sites"), default="legacy",
+                    help="sites: every site's radial speed updates the tracks (v0.15.0)")
     ap.add_argument("--out", default=str(ROOT / "results" / "site_fusion"))
     a = ap.parse_args(argv)
     t = time.time()
-    p = Profile(neighbor_sites=a.neighbors, fusion="hybrid")
+    p = Profile(neighbor_sites=a.neighbors, fusion="hybrid", velocity=a.velocity)
     r = evaluate(a.drops, a.empty, a.seed, p, log=lambda s: print(s, flush=True), compare=("centre", "hard", "hybrid"))
     r["wall_s"] = round(time.time() - t)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    (out / "site_fusion.json").write_text(json.dumps(r, indent=1, default=float) + "\n")
+    name = "site_fusion.json" if a.velocity == "legacy" else f"site_velocity_seed{a.seed}.json"
+    (out / name).write_text(json.dumps(r, indent=1, default=float) + "\n")
     for m, v in r["modes"].items():
         c, tr = v["single_cpi"], v["tracked"]
         print(f"{m:7s} single CPI: missed {c['missed_detection']:.3f}, FA1 {c['false_alarm_type1']:.2f}, "

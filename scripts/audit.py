@@ -1322,6 +1322,66 @@ def _():
                                         f"worst band below the ambiguity is {worst[0]} km")
 
 
+@check("C66 range migration search (Tier 8 item 8.1): one pick per echo, unfolded rate, recovered power")
+def _():
+    from droneisac.range_migration import detect_migrating
+    from droneisac.srs_sensing import SrsDetectionConfig, range_doppler
+    lam, S, K, df, fs = 299792458.0 / 3.625e9, 128, 1632, 60e3, 400.0
+    t, f = (np.arange(S) - (S - 1) / 2) / fs, df * np.arange(K)
+    rng, cfg = np.random.default_rng(66), SrsDetectionConfig(migration="search")
+    err_r, err_v, picks, gains = [], [], [], []
+    for p0, v, a in ((40.0, 5.0, 0.0), (60.0, 29.0, 12.0), (35.0, -25.0, 55.0)):
+        w = p0 + v * t + 0.5 * a * t ** 2
+        H = np.repeat(np.exp(-2j * np.pi * (1 / lam + f[None] / 299792458.0) * w[:, None])[None], 4, axis=0)
+        H = H + rng.standard_normal(H.shape) + 1j * rng.standard_normal(H.shape)
+        d = detect_migrating([H], [H], tone_spacing_hz=df, slot_rate_hz=fs, wavelength_m=lam, cfg=cfg)
+        picks.append(len(d))
+        if d:
+            err_r.append(abs(d[0].path_m - p0))
+            err_v.append(abs(d[0].rate_mps - v))
+            gains.append(10 * np.log10(d[0].power / range_doppler(H, df, fs, lam, SrsDetectionConfig())[0].max()))
+    ok = picks == [1, 1, 1] and max(err_r) < 0.3 and max(err_v) < 0.1 and gains[-1] > 10 and abs(gains[0]) < 0.5
+    return ("PASS" if ok else "FAIL"), (f"picks per echo {picks}; largest error {max(err_r, default=np.nan):.2f} m in path, "
+                                        f"{max(err_v, default=np.nan):.3f} m/s in rate (two rates beyond the +-16.5 m/s fold); gain over "
+                                        f"the plain map {', '.join(f'{g:.1f}' for g in gains)} dB")
+
+
+@check("C67 range migration study (item 8.1 gate): fast car tracked at 0.9 with every illuminator, slow scene kept")
+def _():
+    import json as _json
+    p = Path(__file__).resolve().parents[1] / "results" / "migration" / "migration_study.json"
+    if not p.exists():
+        return "FAIL", "results/migration/migration_study.json missing (run scripts/migration_study.py)"
+    rows = {(r["scene"], r["config"], r["migration"]): r for r in _json.loads(p.read_text())["summary"]}
+    cfgs = ("srs400", "srs100", "pusch_tdma", "pusch_fdma")
+    if any((sc, c, m) not in rows for sc in ("ground", "straight", "fast") for c in cfgs for m in ("none", "search")):
+        return "FAIL", "the study is incomplete"
+    car = {c: (rows["fast", c, "none"]["car"], rows["fast", c, "search"]["car"]) for c in cfgs}
+    slow = {c: (rows["ground", c, "none"]["tracked"], rows["ground", c, "search"]["tracked"]) for c in cfgs}
+    missed = [c for c in cfgs if car[c][1] < 0.9]
+    worse = [c for c in cfgs if slow[c][1] < slow[c][0] - 0.05]
+    better = all(b >= a for a, b in car.values())
+    txt = "; ".join(f"{c} {a:.2f} -> {b:.2f}" for c, (a, b) in car.items())
+    return ("FAIL" if not better else "WARN" if missed or worse else "PASS"), (
+        f"held-out seeds, 15 m/s car of the Tier 5 scene tracked: {txt}. Below the 0.9 gate: {missed or 'none'}; "
+        f"slow scene worse by more than 0.05: {worse or 'none'}")
+
+
+@check("C68 3-D velocity from several sites (Tier 6 item 6.4 follow-up) against the 5 m/s objective of TR 38.765")
+def _():
+    import json as _json
+    d = Path(__file__).resolve().parents[1] / "results" / "site_fusion"
+    f = d / "site_velocity_seed2.json"
+    if not f.exists():
+        return "FAIL", f"{f.name} missing (run scripts/site_fusion_study.py --seed 2 --velocity sites)"
+    a = _json.loads((d / "site_fusion_seed2.json").read_text())["modes"]["hybrid"]["tracked"]
+    b = _json.loads(f.read_text())["modes"]["hybrid"]["tracked"]
+    va, vb = a["velocity_error_p90_mps"], b["velocity_error_p90_mps"]
+    ok = vb <= 5.0 and b["missed_detection"] <= a["missed_detection"] + 0.005
+    return ("PASS" if ok else "FAIL"), (f"held-out seed 2, tracked velocity error p90 {va:.1f} -> {vb:.2f} m/s (objective 5); missed "
+                                        f"detection {a['missed_detection']:.3f} -> {b['missed_detection']:.3f}")
+
+
 def main(argv=None):
     import argparse
     import json

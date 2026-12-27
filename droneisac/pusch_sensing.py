@@ -37,7 +37,7 @@ from scipy import ndimage
 from . import e3trace as E
 from .srs_multistatic import (PANEL_SPACING_M, SCENE_B_GNB, SCENE_B_UES, SCENE_B_YAW_DEG, LinkDetections,
                               MultiUeConfig, MultiUeSrsSensor, scene_b_network, scene_b_targets)
-from .srs_sensing import (C, merge_lines, SrsDetection, SrsDetectionConfig, align_to_direct_path, azimuth_ambiguous,
+from .srs_sensing import (C, merge_lines, migration_detections, SrsDetection, SrsDetectionConfig, align_to_direct_path, azimuth_ambiguous,
                           bartlett_azimuth, bartlett_elevation, cfar, doppler_band_stop, range_doppler,
                           spatial_null)
 
@@ -262,7 +262,27 @@ def detect_pusch(Hd: np.ndarray, t_s: np.ndarray, *, dmrs_dt_s: float, tone_spac
     win = slot_rate_hz                         # Doppler window of one sequence (Hz)
     dets, times, maps = [], [], []
     use = range(D) if cfg.combine == "sum" else range(1)
+    if dc.migration not in ("none", "search"):
+        raise ValueError(f"migration must be 'none' or 'search', not {dc.migration!r}")
+    if dc.migration == "search" and keep_maps:
+        raise NotImplementedError("the migration search keeps no single map: use it without keep_maps")
     for s0 in range(0, S - dc.cpi_slots + 1, dc.hop_slots):
+        if dc.migration == "search":                                              # Tier 8 item 8.1
+            from .range_migration import detect_migrating
+            pre = [doppler_band_stop(q[:, s0:s0 + dc.cpi_slots], slot_rate_hz, dc.clutter_band_hz)
+                   if dc.clutter_band_hz is not None else q[:, s0:s0 + dc.cpi_slots] for q in (seqs[d] for d in use)]
+            nul = [spatial_null(h, seqs[d][:, s0:s0 + dc.cpi_slots].mean(axis=1), dc.spatial_null_rank)
+                   for h, d in zip(pre, use)]
+
+            def fold(xa, xb, rate):
+                r = unfold_rate(rate, xa, xb, (D - 1) * dmrs_dt_s, wavelength_m, win, cfg.max_alias)
+                return int(round((rate - r) / (win * wavelength_m)))
+            tc = float(t_s[s0:s0 + dc.cpi_slots].mean())
+            times.append(tc)
+            dets += migration_detections(detect_migrating(nul, pre, tone_spacing_hz=tone_spacing_hz, slot_rate_hz=slot_rate_hz,
+                                                          wavelength_m=wavelength_m, cfg=dc, unfold=fold if cfg.unfold and len(nul) > 1 else None), tc, wavelength_m,
+                                         array, dc, dv_m)
+            continue
         Xs, Xpre, P = [], [], None
         for d in range(D):
             h = seqs[d][:, s0:s0 + dc.cpi_slots, :]

@@ -62,6 +62,11 @@ class SrsDetectionConfig:
     # which keeps the lines' rates and relative powers as its micro-Doppler signature. None: off (v0.13.0).
     md_path_m: float | None = 1.6
     md_corr_min: float = 0.8
+    # Tier 8 item 8.1: "search" compensates range walk (keystone) and Doppler migration (path acceleration) inside
+    # the CPI and resolves the Doppler fold from the walk (droneisac.range_migration). "none": off, results unchanged.
+    migration: str = "none"
+    migration_max_rate_mps: float = 35.0     # largest unfolded path rate searched
+    migration_max_accel_mps2: float = 60.0   # largest path acceleration searched
 
 
 @dataclass
@@ -77,6 +82,8 @@ class SrsDetection:
     md_rates_mps: tuple = ()             # merged micro-Doppler lines: rate of each (v0.14.0)
     md_rel_db: tuple = ()                # their power relative to this detection (dB, <= 0)
     tbd: bool = False                    # declared by track-before-detect, not by CFAR (v0.14.0, item 6.5)
+    accel_mps2: float = 0.0              # path acceleration of the focusing hypothesis (migration search, item 8.1)
+    fold_alts: tuple = ()             # (rate m/s, power dB relative to this one) under other Doppler folds
 
 
 # --------------------------------------------------------------------------- preprocessing
@@ -344,6 +351,26 @@ def merge_micro_doppler(kept: list, P: np.ndarray, X, ax, cfg) -> dict:
     return merge_lines(kept, ax.excess_m, lambda i, j: X[:, i, j], cfg)
 
 
+def migration_detections(picks: list, tc: float, wavelength_m: float, array, cfg, dv_m: float | None = None) -> list:
+    """Picks of the migration search as detections: micro-Doppler lines merged (item 6.1), angles from the snapshots."""
+    n_rows, n_cols, dh, yaw = array
+    excess = np.array([p.path_m for p in picks])
+    md = merge_lines([(i, i) for i in range(len(picks))], excess, lambda i, j: picks[i].snap, cfg)
+    out = []
+    for (i, _), lines in md.items():
+        p = picks[i]
+        az = bartlett_azimuth(p.snap, n_rows, n_cols, dh, wavelength_m, yaw) if n_cols > 1 else float("nan")
+        d = SrsDetection(tc, p.path_m, p.rate_mps, p.snr_db, az, azimuth_ambiguous(dh, wavelength_m), accel_mps2=p.accel_mps2,
+                         fold_alts=p.fold_alts,
+                         md_rates_mps=tuple(picks[k].rate_mps for k, _ in lines),
+                         md_rel_db=tuple(float(10 * np.log10(picks[k].power / p.power)) for k, _ in lines))
+        if dv_m is not None and n_rows > 1:
+            d.el_sf = bartlett_elevation(p.snap, n_rows, n_cols, dh, dv_m, wavelength_m)
+            d.el_ambiguous = azimuth_ambiguous(dv_m, wavelength_m)
+        out.append(d)
+    return out
+
+
 def detect_cpis(H: np.ndarray, t_s: np.ndarray, *, tone_spacing_hz: float, slot_rate_hz: float,
                 wavelength_m: float, cfg: SrsDetectionConfig | None = None, array=(2, 2, 0.145, 0.0),
                 keep_maps: bool = False, tbd=None):
@@ -355,6 +382,10 @@ def detect_cpis(H: np.ndarray, t_s: np.ndarray, *, tone_spacing_hz: float, slot_
     with ``tbd=True``.
     """
     cfg = cfg or SrsDetectionConfig()
+    if cfg.migration not in ("none", "search"):
+        raise ValueError(f"migration must be 'none' or 'search', not {cfg.migration!r}")
+    if cfg.migration == "search" and (tbd is not None or keep_maps):
+        raise NotImplementedError("the migration search keeps no single map: use it without tbd and keep_maps")
     if cfg.align:
         H, _ = align_to_direct_path(H, tone_spacing_hz, per_chain=cfg.align_per_chain,
                                     smooth_slots=cfg.align_smooth_slots)
@@ -366,6 +397,13 @@ def detect_cpis(H: np.ndarray, t_s: np.ndarray, *, tone_spacing_hz: float, slot_
         static = h.mean(axis=1)
         h = doppler_band_stop(h, slot_rate_hz, cfg.clutter_band_hz) if cfg.clutter_band_hz is not None else h
         hn = spatial_null(h, static, cfg.spatial_null_rank)
+        if cfg.migration == "search":
+            from .range_migration import detect_migrating
+            tc = float(t_s[s0:s0 + cfg.cpi_slots].mean())
+            times.append(tc)
+            dets += migration_detections(detect_migrating([hn], [h], tone_spacing_hz=tone_spacing_hz, wavelength_m=wavelength_m,
+                                                          slot_rate_hz=slot_rate_hz, cfg=cfg), tc, wavelength_m, array, cfg)
+            continue
         P, _, ax = range_doppler(hn, tone_spacing_hz, slot_rate_hz, wavelength_m, cfg)
         # DoA from the cube before the null, which bends the antenna vector
         X = range_doppler(h, tone_spacing_hz, slot_rate_hz, wavelength_m, cfg)[1] if cfg.spatial_null_rank else _

@@ -201,6 +201,8 @@ def detect_batch(H, t_center, *, tone_spacing_hz: float, slot_rate_hz: float, wa
     from scipy import ndimage as ndi_cpu
     from .srs_sensing import RdAxes, SrsDetection, azimuth_ambiguous, bartlett_azimuth, bartlett_elevation, merge_lines
     cfg = cfg or SrsDetectionConfig()
+    if cfg.migration != "none":
+        raise NotImplementedError("the migration search (item 8.1) runs in detect_cpis and detect_pusch, not in the batched path")
     xp = _xp_of(H)
     ex: dict = {}
     P, hits = rd_map_xp(H, tone_spacing_hz=tone_spacing_hz, slot_rate_hz=slot_rate_hz, wavelength_m=wavelength_m,

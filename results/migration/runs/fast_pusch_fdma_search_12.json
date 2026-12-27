@@ -1,0 +1,23 @@
+{
+ "config": "pusch_fdma",
+ "seed": 12,
+ "snapshots_per_s_per_ue": 800.0,
+ "bandwidth_mhz": 24.5,
+ "frames": 29,
+ "tracked": 0.6379310344827587,
+ "tracked_each": [
+  0.4827586206896552,
+  0.8275862068965517
+ ],
+ "false_per_frame": 0.6896551724137931,
+ "rmse_m": 1.0244396991868252,
+ "gospa_m": 2.6831599359606884,
+ "target_detections": 150,
+ "rate_within_1mps": 0.8866666666666667,
+ "rate_err_median_mps": 0.11919730277822893,
+ "seconds": 156.5,
+ "scene": "fast",
+ "migration": "search",
+ "pedestrian": 0.4827586206896552,
+ "car": 0.8275862068965517
+}
