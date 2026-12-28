@@ -27,7 +27,7 @@ when no GPU is present).
 
 ## Contents
 
-1. [At a glance](#at-a-glance) · [See it in action](#see-it-in-action) · [Why this matters](#why-this-matters)
+1. [At a glance](#at-a-glance) · [Roadmap at a glance](#roadmap-at-a-glance) · [See it in action](#see-it-in-action) · [Why this matters](#why-this-matters)
 2. [Features](#features)
    1. [Downlink monostatic and multistatic sensing](#1-downlink-monostatic-and-multistatic-sensing)
    2. [Uplink SRS sensing on NVIDIA's data format](#2-uplink-srs-sensing-on-nvidias-data-format)
@@ -100,11 +100,8 @@ Headline results (simulation, CPU):
 | 15 m/s car in the uplink chain, range migration search on (v0.15.0, held-out seeds) | tracked **1.00** with SRS at 400/s (was 0.33), 0.98 at 100/s (0.52), 0.93 with whole-band PUSCH (0.84); 0.74 with quarter-band PUSCH (0.12), below the 0.9 gate |
 | Tracked 3-D velocity with 3 neighbour sites (v0.15.0, held-out seed) | **0.76 m/s** at the 90th percentile (was 23.3; objective 5) |
 | Identity check, tracks with the right verdict (v0.16.1, synthetic feeds, two unseen sets) | **96.5 % and 97.0 %** (gate 95 %); shifted position flagged in 99.7 % |
-| SAPIENT track output through Dstl's middleware, all its checks on (v0.16.0) | **783 of 783 track reports** arrived, none refused; official Windows test harness still to be run |
+| SAPIENT track output through Dstl's middleware, all its checks on (item 7.1, re-run at v0.16.1) | **783 of 783 track reports** arrived, none refused; official Windows test harness still to be run |
 | Functional audit (`scripts/audit.py`, 72 checks) | **66 pass, 6 warnings (C40, C49, C61, C65, C67, C70), 0 failures** ([AUDIT.md](docs/AUDIT.md)) |
-
-**Roadmap status.** Tiers up to 4 are done in simulation, Tier 5 is closed on CPU, Tier 6 has one item left that needs a
-GPU, Tiers 7 and 8 have begun, and Tiers 9 and 10 remain: 14 of 42 items done, 5 partly ([full table](#development-tiers)).
 
 **Open items:**
 
@@ -123,6 +120,28 @@ GPU, Tiers 7 and 8 have begun, and Tiers 9 and 10 remain: 14 of 42 items done, 5
   chain; the uplink class gates are close but not all met (audit C40).
 
 Full list: [Validation status](#validation-status-and-limitations) and [AUDIT.md](docs/AUDIT.md).
+
+## Roadmap at a glance
+
+**14 of 42 items done, 5 partly, 23 remaining** (28 December 2026, v0.16.1). "Done" means built and passing its test gate in
+simulation; nothing has run on an NVIDIA GPU, on measured data or on a live network yet.
+
+| Tier | Theme | Done | Partly | Remaining | Status |
+|---|---|---|---|---|---|
+| Up to 3 | Simulator, uplink SRS, dApp and fronthaul, camera fusion, classes | all | | | Done |
+| 4 | Alignment with 3GPP and ETSI | 6 | 0 | 0 | Done |
+| 5 | NVIDIA Aerial Sense and the first GPU run | 1 | 2 | 4 | Closed on CPU; waits for hardware and access |
+| 6 | Detection, classification, fusion, scheduling | 6 | 1 | 1 | Nearly done; the last item needs a GPU |
+| 7 | Integration for counter-drone operations | 1 | 1 | 5 | **In progress** |
+| 8 | Sensing fidelity and signal processing | 0 | 1 | 4 | Started |
+| 9 | Standards alignment, Rel-20 to 6G | 0 | 0 | 4 | Not started |
+| 10 | Security, platform and field benchmarks | 0 | 0 | 5 | Not started |
+
+**Latest:** 7.2, identity check of the tracks against Remote ID and 3GPP drone identities (v0.16.1).
+**Next:** 7.3, fusion with passive RF sensors.
+
+Details: [tiers and progress by release](#development-tiers), [every item with its result](#every-item-tiers-4-to-10),
+[phases to an operator pilot](#programme-phases-to-an-operator-pilot), [work packages for sponsors](#work-packages-open-to-sponsors-and-partners).
 
 ## See it in action
 
