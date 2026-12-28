@@ -63,6 +63,7 @@ Roadmap item 7.1, the first of Tier 7. New output only; no earlier result change
   Optional dependency: `pip install droneisac[sapient]` (protobuf).
 - `scripts/sapient_test.py`: live test through Dstl's Apex middleware 4.2.0, unmodified, all nine message checks on: 285 of
   285 track reports of three simulated scenes arrived, none refused; a faulty message was refused.
+- `scripts/sapient_samples.py`: map and session figures from the messages that a fusion node decoded.
 - Audit checks C69 and C70, `tests/test_sapient.py`.
 
 ### Known limits

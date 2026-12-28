@@ -969,6 +969,17 @@ A message with two faults put in on purpose was refused, tasks were answered, an
 fields in our two outputs, 19 are sent and 6 are listed as not sent, each with its reason (`FIELD_MAP`). Real messages:
 [sample_messages.json](results/sapient/sample_messages.json).
 
+**Sample: the picture at the fusion node.** Drawn only from the messages it decoded: 224 detection reports of 8 objects in
+3 s (downlink scene, three sites, simulation). Each track starts unclassified and gets its class after a few frames. The
+classes shown are the system's own verdicts, not the truth.
+
+![Tracks as the fusion node receives them](results/sapient/fusion_node_map.png)
+
+**Sample: one live session**, uplink scene, every message at its own time. Hollow dots: the unknown task is rejected, and
+at the end the tracks are reported lost and the node says goodbye.
+
+![Messages of one live session](results/sapient/session.png)
+
 **Rules built in.** A height that comes from a prior is left out rather than sent as a measurement. A track that enters
 an exclusion zone goes silent, without the "lost" report that would give it away. The number of track updates is sent as
 a count, not as a detection probability, which the tracker does not estimate.
@@ -1178,6 +1189,7 @@ python scripts/v0150_samples.py                                # sample simulati
 
 # 9. Tier 7: SAPIENT output
 python scripts/sapient_test.py --apex-python apexenv/bin/python  # live test through Dstl's Apex middleware (setup in the script)
+python scripts/sapient_samples.py --apex-python apexenv/bin/python  # the two sample figures of a live session
 
 # Timing and checks
 python scripts/benchmark.py                                    # per-CPI timing on the active device
@@ -1314,7 +1326,7 @@ scripts/         run_senf_demo, srs_trace_pipeline, fronthaul_study, band_study,
                  tracker_benchmark, scene_b_benchmark, dataset_benchmark, neural_mti_study, gpu_rd_benchmark,
                  e3_replay_test, fronthaul_parser_benchmark, fuse_detect_study, camera_fusion_study,
                  target_class_study, height_study, micro_doppler_study, neural_mti_drone,
-                 tr38765_scorecard, tier4_samples, pusch_e3_test, pusch_study, tier5_gpu_kit, tier5_samples, tbd_study, site_fusion_study, scheduler_study, sector_sweep, long_range_study, tier6_samples, migration_study, v0150_figures, v0150_samples, sapient_test, e2e_audit, benchmark, gpu_check, audit, audit_record, regression_check;
+                 tr38765_scorecard, tier4_samples, pusch_e3_test, pusch_study, tier5_gpu_kit, tier5_samples, tbd_study, site_fusion_study, scheduler_study, sector_sweep, long_range_study, tier6_samples, migration_study, v0150_figures, v0150_samples, sapient_test, sapient_samples, e2e_audit, benchmark, gpu_check, audit, audit_record, regression_check;
                  video/ (precompute.py + render.py for the demo video)
 dapp/            droneisac-srs: Triton model, Dockerfile and config for NVIDIA's isac-dapp-002
 media/           demo video (MP4), GIF preview and poster
@@ -1558,8 +1570,11 @@ run on an NVIDIA GPU, on measured data or on a live network yet. Work items, gat
 | v0.15.0 | 27 Dec 2026 | 8.1 partly; 3-D velocity, left open by 6.4, closed | 13 of 42, 4 partly |
 | **v0.16.0** | 28 Dec 2026 | 7.1 partly | 13 of 42, 5 partly |
 
-**Next:** 7.2, the identity check. It needs no GPU. Waiting for others: a run of the SAPIENT test harness on a Windows PC
-(7.1), an NVIDIA GPU host (5.1, 5.2, 5.5, 6.2, 8.3) and access to the measured dataset (5.6).
+**Next:** 7.2, the identity check. Of the 24 remaining items, 13 can start now on a CPU (7.2 to 7.6, 8.2, 8.4, 8.5, 9.2, 10.1,
+10.2, 10.4, 10.5) and 4 need an NVIDIA GPU host (5.1, 5.2, 6.2, 8.3). The others wait for access, partners or standards: the
+measured dataset (5.6), NVIDIA's RU tools (5.7), a flight campaign (7.7), the Rel-20 freeze (9.1), ITU and ETSI documents
+(9.3, 9.4) and cuSense (10.3). Among the partly done items, 7.1 needs a run of the SAPIENT test harness on a Windows PC and
+5.5 a GPU host.
 
 Tiers 4 to 10 hold 42 improvements, about 116 person-weeks for one researcher: **13 done, 5 partly done, 24
 remaining**. They come from two reviews of 3GPP, ETSI, ITU, O-RAN, NVIDIA Aerial and 2026 research (28 items, then 14
