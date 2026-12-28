@@ -3,7 +3,7 @@
 <table>
 <tr><td><b>Document</b></td><td>DISAC-HLD-001, High-Level Design</td></tr>
 <tr><td><b>System</b></td><td>GPU-accelerated 5G NR Integrated Sensing and Communication (ISAC) for low-altitude drone detection</td></tr>
-<tr><td><b>Issue</b></td><td>2.10, 28 December 2026</td></tr>
+<tr><td><b>Issue</b></td><td>2.11, 28 December 2026</td></tr>
 <tr><td><b>Status</b></td><td>Research prototype. Validated in simulation; the measured-data path is implemented and unit tested</td></tr>
 <tr><td><b>Author</b></td><td>Ramy Reda (Master's research, Electrical Engineering, Electrical Communications)</td></tr>
 <tr><td><b>Companion documents</b></td><td><a href="LLD.md">LLD</a> · <a href="REQUIREMENTS.md">Requirements</a> · <a href="ROADMAP.md">Roadmap</a> · <a href="AUDIT.md">Audit</a> · <a href="LIMITATIONS.md">Limitations</a> · <a href="GPU_SETUP.md">GPU setup</a></td></tr>
@@ -18,6 +18,7 @@
 | 2.0 | Dec 2026 | Document control, requirement identifiers, interface catalogue. New uplink SRS sensing mode. Interoperability with NVIDIA Aerial (E3 replay traces, aerial-isac-sdk metrics). Restyled diagrams |
 | 2.1 | Dec 2026 | Doppler unfolding and full range window (v0.4.0). Joint multistatic association closes risk R4 (v0.5.0) |
 | 2.2 | Dec 2026 | Mode M3 extended to several UEs at once; head-to-head with the NVIDIA ISAC SDK 1.1 (v0.6.0) |
+| 2.11 | Dec 2026 | v0.16.1: identity check of the tracks against broadcast Remote ID and 3GPP drone identities, with alerts for contradicted declarations, sent on over SAPIENT (item 7.2) |
 | 2.10 | Dec 2026 | v0.16.0: SAPIENT (BSI Flex 335 v2.0) output towards counter-drone fusion nodes, from the dApp's tracks or the sensing function's results after exposure control (item 7.1, partly: official test harness open) |
 | 2.9 | Dec 2026 | v0.15.0: optional range migration search in the uplink chains for fast targets (item 8.1, partly met); optional 3-D velocity from several sites' radial speeds on the TR 38.765 profile (23.3 to 0.76 m/s, objective met) |
 | 2.8 | Dec 2026 | Tier 6, second release (v0.14.1): fusion across sites on the TR 38.765 profile (hybrid: missed detection 15 % to 2 %, objective met); sensing scheduler with communication cost against TS 22.137 refresh rates; three-sector pooling as a general step; long-range and high-altitude study |

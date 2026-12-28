@@ -89,6 +89,21 @@
          "category": "DETECTION_REPORT_CATEGORY_OBJECT",
          "type": "camera distance",
          "units": "metres"
+        },
+        {
+         "category": "DETECTION_REPORT_CATEGORY_OBJECT",
+         "type": "identity",
+         "units": "cooperative, non_cooperative, not_applicable, pending"
+        },
+        {
+         "category": "DETECTION_REPORT_CATEGORY_OBJECT",
+         "type": "identity assurance",
+         "units": "text"
+        },
+        {
+         "category": "DETECTION_REPORT_CATEGORY_OBJECT",
+         "type": "declared position offset",
+         "units": "metres"
         }
        ],
        "detection_class_definition": [
@@ -195,7 +210,7 @@
     {
      "manufacturer": "droneisac (open source)",
      "model": "5G NR ISAC",
-     "software_version": "0.16.0"
+     "software_version": "0.16.1"
     }
    ]
   }

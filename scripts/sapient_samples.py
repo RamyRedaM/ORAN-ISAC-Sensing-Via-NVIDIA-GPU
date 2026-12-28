@@ -27,7 +27,7 @@ def simulate(python: str) -> dict:
     import sapient_test as T
     out = {}
     with tempfile.TemporaryDirectory(prefix="sapient_") as td:
-        src = T.sources(Path(td), 4.8)
+        src = T.sources(Path(td), 4.8, senf_duration=6.0)
         apex = T.Apex(python, Path(td) / "apex")
         try:
             fusion = T.FusionNode(apex.peer)

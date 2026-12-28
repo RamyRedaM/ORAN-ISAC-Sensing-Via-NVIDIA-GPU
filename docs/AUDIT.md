@@ -1,7 +1,7 @@
 # Functional Audit
 
 **Date:** 9 December 2026 · **Backend:** CPU (NumPy); no NVIDIA GPU in the audit environment
-**Reproduce:** `python scripts/audit.py` (70 checks, exit code 1 on any failure; `--json` writes the results) and `python scripts/regression_check.py --full` (golden checks G1 to G11 against v0.8.0) and the script runs below.
+**Reproduce:** `python scripts/audit.py` (72 checks, exit code 1 on any failure; `--json` writes the results) and `python scripts/regression_check.py --full` (golden checks G1 to G11 against v0.8.0) and the script runs below.
 
 Every module was checked against ground truth (known target position, speed, angle, timing offset) and every
 script was run end to end. PASS = works as specified, WARN = works but reaches a documented limit, FAIL = bug.
@@ -10,7 +10,7 @@ Function-level audit of every function (coverage, static analysis, targeted chec
 
 ## 1. Result after fixes
 
-**64 PASS · 6 WARN · 0 FAIL** in v0.16.0 (C70 WARN: the SAPIENT messages pass Dstl's middleware, the Windows test harness has not been run; C67 WARN: the range migration search meets its 0.9 gate with three of four illuminators; C65 WARN: one site meets no long-range band's missed-detection objective; C40 WARN: the uplink class gates are close but not all met on synthetic data; C49 WARN: TR 38.765 missed detection and type-1 false alarm not met; C61 WARN: track-before-detect sees a sub-CFAR drone on more links but gains little end to end). History: checks C01 to C25 before fixes: 17 PASS · 1 WARN · 5 FAIL; C26 to C28 added in v0.3.0; C13 and C23 fixed and C29 added in v0.4.0; C24 fixed and C30 added in v0.5.0; C31 and C32 added in v0.6.0; C33 in v0.7.0; C34 to C37 in v0.8.0; C38, C39, C46, C47 in v0.9.0; C40 to C44 in v0.10.0; C45 in v0.11.0; C48 to C53 in v0.12.0; C54 to C58 in v0.13.0; C59 to C61 in v0.14.0; C62 to C65 in v0.14.1; C66 to C68 in v0.15.0; C69 and C70 in v0.16.0
+**66 PASS · 6 WARN · 0 FAIL** in v0.16.1 (C70 WARN: the SAPIENT messages pass Dstl's middleware, the Windows test harness has not been run; C67 WARN: the range migration search meets its 0.9 gate with three of four illuminators; C65 WARN: one site meets no long-range band's missed-detection objective; C40 WARN: the uplink class gates are close but not all met on synthetic data; C49 WARN: TR 38.765 missed detection and type-1 false alarm not met; C61 WARN: track-before-detect sees a sub-CFAR drone on more links but gains little end to end). History: checks C01 to C25 before fixes: 17 PASS · 1 WARN · 5 FAIL; C26 to C28 added in v0.3.0; C13 and C23 fixed and C29 added in v0.4.0; C24 fixed and C30 added in v0.5.0; C31 and C32 added in v0.6.0; C33 in v0.7.0; C34 to C37 in v0.8.0; C38, C39, C46, C47 in v0.9.0; C40 to C44 in v0.10.0; C45 in v0.11.0; C48 to C53 in v0.12.0; C54 to C58 in v0.13.0; C59 to C61 in v0.14.0; C62 to C65 in v0.14.1; C66 to C68 in v0.15.0; C69 and C70 in v0.16.0; C71 and C72 in v0.16.1
 
 | # | Check | Result | Measured |
 |---|---|---|---|
@@ -77,7 +77,9 @@ Function-level audit of every function (coverage, static analysis, targeted chec
 | C67 | Range migration study, 0.9 gate | WARN | 15 m/s car tracked on held-out seeds: SRS 400/s 0.33 -> 1.00, SRS 100/s 0.52 -> 0.98, PUSCH TDMA 0.84 -> 0.93, PUSCH FDMA 0.12 -> 0.74 (below the gate); slow scene not worse |
 | C68 | 3-D velocity from several sites | PASS | held-out seed 2, tracked velocity error p90 23.3 -> 0.76 m/s (objective 5); missed detection 2.0 % unchanged |
 | C69 | SAPIENT messages of a session | PASS | 76 messages, 0 problems; 73 tracks (all classes, one hovering) recovered within 0.8 cm; a message without its object id is caught |
-| C70 | SAPIENT gate, recorded live test | WARN | 285 of 285 track reports through Apex 4.2.0 with nine checks on, none refused; faulty message refused; 19 fields mapped, 6 listed as not sent; Windows test harness not run |
+| C70 | SAPIENT gate, recorded live test | WARN | 783 of 783 track reports through Apex 4.2.0 with nine checks on, none refused; faulty message refused; 23 fields mapped, 7 listed as not sent; Windows test harness not run |
+| C71 | Identity check, flags and alerts on fresh scenes | PASS | 2,000 messages within 1e-7 degrees; 10 scenes, 206 tracks: right 98.1 %, open 1.5 %, wrong id 0.5 %; shifted position flagged in 90 % |
+| C72 | Identity gate, recorded study | PASS | 300 scenes, 6016 tracks: right 96.5 % (gate 95), shifted position flagged 99.7 %, honest ids with a false alarm 0.52 %; radar chain: 15 of 16 tracks right, shifted position flagged in 2 of 2 runs; synthetic feeds only |
 | C31 | Multi-UE E3 trace: four UEs on SRS symbols 8 to 11, UE map, read back by this reader and by the SDK's `SrsTrace` | PASS | fp16 round trip max error 6.2e-4 in both readers |
 | C32 | Multi-UE SRS multistatic tracking on a synthetic Scene B capture with impairments (pedestrian and car, 3.2 s) | PASS | tracked 0.95, 0.10 false tracks per frame, horizontal RMSE 1.16 m over 10 frames; gate: tracked ≥ 0.85, false ≤ 0.2, RMSE < 1.5 m (the SDK's measured Scene B results: 0.85 to 1.37 m) |
 | C30 | Association ablation on the C24 frames: greedy vs joint association, each with GNN, Stone Soup JPDA and GM-PHD | PASS | greedy: 0.18 tracked, 2.1 to 2.5 false tracks per frame at the 3 m SDK gate; joint: 0.87 to 0.93 tracked, 0.00 false tracks for all three trackers |

@@ -1,8 +1,8 @@
 # Roadmap
 
-**Status, 28 December 2026 (v0.16.0):** Tiers up to 4 done in simulation; Tier 5 closed on CPU (1 of 7 done, 2 partly);
-Tier 6 6 of 8 done, 1 partly, the classifier upgrade (6.2) open; Tiers 7 and 8 started (7.1 and 8.1 partly); Tiers 9
-and 10 remaining. 13 of 42 items done, 5 partly, 24 remaining. Status per item and per programme phase: [README](../README.md#roadmap-and-sponsorship-opportunities).
+**Status, 28 December 2026 (v0.16.1):** Tiers up to 4 done in simulation; Tier 5 closed on CPU (1 of 7 done, 2 partly);
+Tier 6 6 of 8 done, 1 partly, the classifier upgrade (6.2) open; Tiers 7 and 8 started (7.2 done, 7.1 and 8.1 partly);
+Tiers 9 and 10 remaining. 14 of 42 items done, 5 partly, 23 remaining. Status per item and per programme phase: [README](../README.md#roadmap-and-sponsorship-opportunities).
 
 ## 1. Programme phases
 
@@ -66,6 +66,10 @@ earlier result changed.
 
 Tier 7 item 7.1 (SAPIENT track output) moves to the front of Tier 7: shared counter-drone data standards are being
 agreed between allied governments and SAPIENT is already a national standard.
+
+**Done in v0.16.1:** identity check of the tracks against Remote ID and 3GPP identities (7.2, **gate met** on synthetic feeds:
+96.5 % and 97.0 % of tracks right in two sets of 300 unseen scenes against 95 %, a shifted position flagged in 99.7 %;
+15 of 16 tracks right on the radar chain; audit C71, C72). Open: a real Remote ID receiver and a network feed.
 
 **Done in v0.16.0:** track output in SAPIENT, BSI Flex 335 v2.0 (7.1, **partly met**). Gate: "messages pass the SAPIENT test
 harness; every track field mapped or listed as not sent". The second half is met (19 of 25 fields sent, 6 listed, audit C69).

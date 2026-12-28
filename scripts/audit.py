@@ -1422,6 +1422,38 @@ def _():
     return ("FAIL" if not r["pass"] else "WARN" if r["test_harness"].startswith("not run") else "PASS"), txt
 
 
+@check("C71 Identity check (Tier 7 item 7.2): flags and alerts on fresh synthetic scenes")
+def _():
+    from droneisac import identity as I
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import identity_study as V
+    rng, err = np.random.default_rng(71), 0.0
+    for _k in range(2000):
+        la, lo, al = rng.uniform(-89, 89), rng.uniform(-179, 179), rng.uniform(-900, 9000)
+        d = I.decode_message(I.encode_pack("SN71", la, lo, al, rng.uniform(-40, 40, 3), rng.uniform(0, 1e6)))
+        err = max(err, abs(d["lat_deg"] - la), abs(d["lon_deg"] - lo), abs(d["alt_m"] - al) * 1e-7 / 0.25)
+    r = V.total([V.scene(k) for k in range(7100, 7110)])
+    ok = err <= 1.01e-7 and r["right"] >= 0.95 and r["liar_flagged"] >= 0.9 and r["wrong_id"] <= 0.02
+    return ("PASS" if ok else "FAIL"), (f"2,000 messages within 1e-7 degrees; 10 scenes, {r['tracks']} tracks: right {100 * r['right']:.1f} %, open "
+                                        f"{100 * r['pending']:.1f} %, wrong id {100 * r['wrong_id']:.1f} %; shifted position flagged in {100 * r['liar_flagged']:.0f} %")
+
+
+@check("C72 Identity gate (item 7.2): recorded study, 95 % of tracks matched and a spoofed position flagged")
+def _():
+    import json as _json
+    p = Path(__file__).resolve().parents[1] / "results" / "identity" / "identity_study.json"
+    if not p.exists():
+        return "FAIL", "results/identity/identity_study.json missing (run scripts/identity_study.py)"
+    r = _json.loads(p.read_text())
+    s, c = r["scenes"], r["chain"]
+    ok = s["right"] >= 0.95 and s["liar_flagged"] >= 0.95 and r["decoder"]["disagreements"] == 0 and all(
+        ["position_unsupported", "LIAR"] in x["alerts"] for x in c)
+    return ("PASS" if ok else "FAIL"), (
+        f"{s['scenes']} scenes, {s['tracks']} tracks: right {100 * s['right']:.1f} % (gate 95), shifted position flagged {100 * s['liar_flagged']:.1f} %, "
+        f"honest ids with a false alarm {100 * s['honest_ids_with_false_alarm']:.2f} %; radar chain: {sum(x['right'] for x in c)} of {sum(x['of'] for x in c)} "
+        f"tracks right, shifted position flagged in {sum(['position_unsupported', 'LIAR'] in x['alerts'] for x in c)} of {len(c)} runs; synthetic feeds only")
+
+
 def main(argv=None):
     import argparse
     import json

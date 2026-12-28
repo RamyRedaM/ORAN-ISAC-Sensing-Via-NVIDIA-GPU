@@ -12,7 +12,8 @@ release commit; "Audit" is the result of `scripts/audit.py` recorded in [docs/AU
 
 | System version | Date | Commit | HLD issue | LLD issue | Audit | Tests | NVIDIA components tested against |
 |---|---|---|---|---|---|---|---|
-| **0.16.0** | 2026-12-28 | tag `v0.16.0` | 2.10 | 2.11 | 64 PASS, 6 WARN, 0 FAIL (C40, C49, C61, C65, C67, C70) | 140 | as 0.15.0; Dstl Apex SAPIENT middleware 4.2.0 |
+| **0.16.1** | 2026-12-28 | tag `v0.16.1` | 2.11 | 2.12 | 66 PASS, 6 WARN, 0 FAIL (C40, C49, C61, C65, C67, C70) | 152 | as 0.16.0 |
+| 0.16.0 | 2026-12-28 | tag `v0.16.0` | 2.10 | 2.11 | 64 PASS, 6 WARN, 0 FAIL (C40, C49, C61, C65, C67, C70) | 140 | as 0.15.0; Dstl Apex SAPIENT middleware 4.2.0 |
 | 0.15.0 | 2026-12-27 | tag `v0.15.0` | 2.9 | 2.10 | 63 PASS, 5 WARN, 0 FAIL (C40, C49, C61, C65, C67) | 129 | as 0.14.1; two new options, both off by default |
 | 0.14.1 | 2026-12-20 | tag `v0.14.1` | 2.8 | 2.9 | 61 PASS, 4 WARN, 0 FAIL (C40, C49, C61, C65) | 119 | as 0.14.0; TR 38.765 profile optionally with 3 or 6 neighbour sites and hybrid fusion |
 | 0.14.0 | 2026-12-18 | tag `v0.14.0` | 2.7 | 2.8 | 58 PASS, 3 WARN, 0 FAIL (C40, C49, C61) | 111 | as 0.13.0; dApp with the micro-Doppler merge and optional TBD through NVIDIA's E3 agent (G7: 2400 of 2400 slots, bit exact, same tracks as offline; chain E13 PUSCH bit exact) |
@@ -49,6 +50,24 @@ produced it:
 ---
 
 ## [Unreleased]
+
+## [0.16.1] - 2026-12-28
+
+Roadmap item 7.2. New and optional; no earlier result changes.
+
+### Added
+- `droneisac/identity.py`: decoder for broadcast Remote ID (ASTM F3411), `IdentityChecker`, which flags each track cooperative,
+  non-cooperative, not applicable or pending against Remote ID and 3GPP (TS 23.256) identities, and alerts for declared
+  positions that the radar contradicts, copied ids, second ids and replayed messages. Synthetic feeds, two sets of 300
+  unseen scenes: 96.5 % and 97.0 % of tracks right (gate 95 %), a shifted position flagged in 99.7 % of
+  scenes in both. **Gate met; item 7.2 done.**
+- SAPIENT output of identities (`id`, `object_info`) and alerts (`SapientNode.alerts`); 783 of 783 track reports and all alerts
+  accepted by Dstl's Apex middleware. An alert that touches an exclusion zone is not sent.
+- `scripts/identity_study.py`, `scripts/identity_figures.py`; audit checks C71 and C72; `tests/test_identity.py`.
+
+### Known limits
+- Synthetic identity feeds only. The check finds false positions, not stolen identities. Offsets below about 15 m (80 m
+  at 30 m declared accuracy) are not reliably seen. An honest drone that the radar misses raises an alert.
 
 ## [0.16.0] - 2026-12-28
 

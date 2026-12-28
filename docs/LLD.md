@@ -2,7 +2,7 @@
 
 <table>
 <tr><td><b>Document</b></td><td>DISAC-LLD-001, Low-Level Design</td></tr>
-<tr><td><b>Issue</b></td><td>2.11, 28 December 2026</td></tr>
+<tr><td><b>Issue</b></td><td>2.12, 28 December 2026</td></tr>
 <tr><td><b>Status</b></td><td>Research prototype</td></tr>
 <tr><td><b>Author</b></td><td>Ramy Reda (Master's research, Electrical Engineering, Electrical Communications)</td></tr>
 <tr><td><b>Parent</b></td><td><a href="HLD.md">DISAC-HLD-001</a>. Link identifiers L1 to L12 are also used in <a href="REQUIREMENTS.md">REQUIREMENTS.md</a></td></tr>
@@ -15,6 +15,7 @@
 | 2.1 | Dec 2026 | Joint multistatic association in `localize.py`; optional Stone Soup trackers; tracker benchmark (v0.5.0) |
 | 2.2 | Dec 2026 | Multi-UE SRS multistatic sensing (section 5.1), UE map, SDK observations exchange; three SRS detector fixes (v0.6.0) |
 | 2.3 | Dec 2026 | Uplink SRS map on CuPy (`srs_gpu.py`); NeuralMTI optional stage, native and range-tiled (`neural_mti.py`) (v0.7.0) |
+| 2.12 | Dec 2026 | v0.16.1: `identity.py`; section 5.7 and verification row |
 | 2.11 | Dec 2026 | v0.16.0: `sapient.py`, `sapient_bsi335/`; section 5.6 and verification row |
 | 2.10 | Dec 2026 | v0.15.0: `range_migration.py`, `migration` options and `fold_alts` in `srs_sensing`, joint folds in `srs_multistatic`; `tr38765.site_rates`; section 5.5 and verification rows |
 | 2.9 | Dec 2026 | Tier 6 (v0.14.1): `ProcParams.weak_pfa` and weak candidates; `tr38765` neighbour sites and `combine_sites`; `sensing_scheduler.py`; `localize.pool_sectors`, `scenario.three_sector_site`; section 5.4 and verification rows |
@@ -281,6 +282,21 @@ acknowledgement, status "new", then detections; status at the registered interva
 **Checks** (`sapient.check`): mandatory fields, choices, UUID and ULID formats from the annotations in the proto files, plus the
 rules of the test harness's source that apply to registration, status, detection and task acknowledgement.
 
+### 5.7 Identity check (v0.16.1)
+
+**Feeds.** `RemoteIdReceiver` decodes Basic ID and Location messages, single or packed; the time stamp (tenths of a second after the
+hour) is resolved to the hour nearest to reception. Network identities enter as `IdentityReport` with `source="network"`.
+
+**Matching** (`IdentityChecker.update`, once per track frame). For each id the last 5 reports are compared with the track at the
+reports' own times. The mean residual in position and velocity, weighted by the declared accuracy (95 % bounds turned into one
+sigma) and the track's error, gives a squared distance; averaging is not assumed to shrink errors, because GNSS errors last longer
+than the window. Pairs above 22 are excluded. The Hungarian method assigns ids to tracks; a pairing counts only if the next best
+assignment is at least 6 worse, else the track stays pending. Remote ID is settled first; network ids follow it where they fit.
+
+**Alerts** must hold for 1 s: a claim inside coverage with no track near it, one id at two distant places, a second id on a matched
+track; a report more than 3 s old at reception is a replay at once. For a claim without a track, an undeclared track that moves at
+the same velocity up to 500 m away is named as the likely sender, as a hint.
+
 ## 6. E3 replay trace format
 
 This format is implemented byte for byte in `droneisac/e3trace.py`, following [R6]. All fields are
@@ -403,6 +419,7 @@ continuity. The 3 m SDK metric is stricter, and it is the one to quote when comp
 | `sensing_scheduler.py` | **v0.14.1:** cost model, TS 22.137 refresh rates, `plan`, `tradeoff`, Doppler floor (section 5.4) |
 | `range_migration.py` | **v0.15.0:** keystone, acceleration bank, energy test, subtraction (section 5.5); optional |
 | `sapient.py` | **v0.16.0:** SAPIENT node, client, message checks, field map (section 5.6); optional |
+| `identity.py` | **v0.16.1:** Remote ID decoder, identity check, alerts (section 5.7); optional |
 | `tbd.py` | **v0.14.0:** track-before-detect per link: score recursion along rate-consistent paths, noise-map calibration, CFAR blanking (section 5.3) |
 | `neural_mti_drone.py` | **v0.11.0:** library drones as SDK point targets per rigid part, run planning, checkpoint SHA-256 check, Hugging Face loader, model card |
 | `dapp_core.py` | **v0.8.0:** `SrsDappCore`: slot-by-slot ingest of the E3 SRS row (fp16 IQ, UE table, ToA), per-UE despreading, CPI clock, batched maps and detections, UE-link fusion and tracking; `replay_trace` emulates the E3 replay |
@@ -450,3 +467,4 @@ continuity. The 3 m SDK metric is stricter, and it is the one to quote when comp
 | Range migration search, joint folds | Audit C66, C67, `tests/test_v0150.py`, `scripts/migration_study.py` |
 | 3-D velocity from several sites | Audit C68, `scripts/site_fusion_study.py --velocity sites` |
 | SAPIENT output | Audit C69, C70, `tests/test_sapient.py`, `scripts/sapient_test.py` |
+| Identity check | Audit C71, C72, `tests/test_identity.py`, `scripts/identity_study.py` |

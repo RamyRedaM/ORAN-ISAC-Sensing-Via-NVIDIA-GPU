@@ -173,6 +173,18 @@ hardware.
   panel, so the end-to-end gain is small; it is off by default. The fusion across sites of v0.14.1 is not yet in
   the uplink chain.
 
+## v0.16.1: identity check
+
+* **Synthetic feeds only.** No Remote ID receiver and no operator network have been connected. The Monte Carlo uses modelled
+  tracks; the radar chain was run four times with eight targets.
+* **Position, not identity.** A drone that sends another's id from its own true position passes. Remote ID is usually unsigned, and
+  authentication messages are not evaluated.
+* **Small offsets pass.** Nine in ten are caught from 15, 30 and 80 m at a declared accuracy of 3, 10 and 30 m.
+* **Close formations.** With another drone 8 to 20 m beside it, a lying drone is called non-cooperative in 57 % to 62 % of cases.
+* **Missed honest drones raise an alert**, because the check cannot tell a missed drone from an invented one. The coverage given to
+  the checker must therefore be where detection is reliable.
+* A verdict takes about 4 s, the time to see a few reports.
+
 ## v0.16.0: SAPIENT output
 
 * **Test harness not run.** Dstl's Apex middleware accepts the messages with all its checks on; the official test harness

@@ -1,0 +1,319 @@
+{
+ "decoder": {
+  "messages": 20000,
+  "refused_by_reference": 0,
+  "disagreements": 0,
+  "largest_difference": {
+   "lat_deg": 2.842170943040401e-14,
+   "speed_mps": 2.842170943040401e-14,
+   "course_deg": 5.684341886080802e-14,
+   "alt_m": 0.0,
+   "time_s": 9.765625009094947e-05
+  }
+ },
+ "scenes": {
+  "first_seed": 5000,
+  "scenes": 300,
+  "tracks": 6016,
+  "right": 0.9649,
+  "wrong": 0.0075,
+  "pending": 0.0276,
+  "wrong_id": 0.0023,
+  "nearest_neighbour_right": {
+   "10 m": 0.6012,
+   "20 m": 0.8077,
+   "30 m": 0.9019,
+   "40 m": 0.9237,
+   "60 m": 0.9084,
+   "80 m": 0.8818,
+   "120 m": 0.825
+  },
+  "decision_s_median": 4.0,
+  "decision_s_p90": 5.4,
+  "liar_flagged": 0.9967,
+  "liar_track_noncoop": 0.84,
+  "liar_hint": 0.9213,
+  "ghost_flagged": 1.0,
+  "replay_flagged": 1.0,
+  "copy_flagged": 0.9533,
+  "liar_track_noncoop_formation": 0.5667,
+  "liar_track_noncoop_alone": 0.9571,
+  "honest_ids_without_a_track": 64,
+  "of_these_with_an_alarm": 64,
+  "honest_ids": 2909,
+  "honest_ids_with_false_alarm": 0.0052
+ },
+ "offset": [
+  {
+   "acc_m": 3.0,
+   "offset_m": 5,
+   "flagged": 0.0
+  },
+  {
+   "acc_m": 3.0,
+   "offset_m": 10,
+   "flagged": 0.26666666666666666
+  },
+  {
+   "acc_m": 3.0,
+   "offset_m": 15,
+   "flagged": 0.9166666666666666
+  },
+  {
+   "acc_m": 3.0,
+   "offset_m": 20,
+   "flagged": 0.9833333333333333
+  },
+  {
+   "acc_m": 3.0,
+   "offset_m": 30,
+   "flagged": 1.0
+  },
+  {
+   "acc_m": 3.0,
+   "offset_m": 40,
+   "flagged": 1.0
+  },
+  {
+   "acc_m": 3.0,
+   "offset_m": 60,
+   "flagged": 1.0
+  },
+  {
+   "acc_m": 3.0,
+   "offset_m": 80,
+   "flagged": 1.0
+  },
+  {
+   "acc_m": 3.0,
+   "offset_m": 120,
+   "flagged": 1.0
+  },
+  {
+   "acc_m": 10.0,
+   "offset_m": 5,
+   "flagged": 0.0
+  },
+  {
+   "acc_m": 10.0,
+   "offset_m": 10,
+   "flagged": 0.0
+  },
+  {
+   "acc_m": 10.0,
+   "offset_m": 15,
+   "flagged": 0.11666666666666667
+  },
+  {
+   "acc_m": 10.0,
+   "offset_m": 20,
+   "flagged": 0.4666666666666667
+  },
+  {
+   "acc_m": 10.0,
+   "offset_m": 30,
+   "flagged": 0.95
+  },
+  {
+   "acc_m": 10.0,
+   "offset_m": 40,
+   "flagged": 1.0
+  },
+  {
+   "acc_m": 10.0,
+   "offset_m": 60,
+   "flagged": 1.0
+  },
+  {
+   "acc_m": 10.0,
+   "offset_m": 80,
+   "flagged": 1.0
+  },
+  {
+   "acc_m": 10.0,
+   "offset_m": 120,
+   "flagged": 1.0
+  },
+  {
+   "acc_m": 30.0,
+   "offset_m": 5,
+   "flagged": 0.0
+  },
+  {
+   "acc_m": 30.0,
+   "offset_m": 10,
+   "flagged": 0.0
+  },
+  {
+   "acc_m": 30.0,
+   "offset_m": 15,
+   "flagged": 0.0
+  },
+  {
+   "acc_m": 30.0,
+   "offset_m": 20,
+   "flagged": 0.0
+  },
+  {
+   "acc_m": 30.0,
+   "offset_m": 30,
+   "flagged": 0.0
+  },
+  {
+   "acc_m": 30.0,
+   "offset_m": 40,
+   "flagged": 0.15
+  },
+  {
+   "acc_m": 30.0,
+   "offset_m": 60,
+   "flagged": 0.6833333333333333
+  },
+  {
+   "acc_m": 30.0,
+   "offset_m": 80,
+   "flagged": 0.9666666666666667
+  },
+  {
+   "acc_m": 30.0,
+   "offset_m": 120,
+   "flagged": 0.9833333333333333
+  }
+ ],
+ "chain": [
+  {
+   "seed": 11,
+   "duration_s": 8.0,
+   "tracks_at_end": {
+    "fpv_carbon": {
+     "flag": "cooperative",
+     "uas_id": "SN-3",
+     "class": "multirotor",
+     "right": true
+    },
+    "car": {
+     "flag": "not_applicable",
+     "uas_id": null,
+     "class": "vehicle",
+     "right": true
+    },
+    "bird": {
+     "flag": "not_applicable",
+     "uas_id": null,
+     "class": "bird",
+     "right": true
+    },
+    "vtol_fiberglass": {
+     "flag": "cooperative",
+     "uas_id": "SN-6",
+     "class": "fixed_wing",
+     "right": true
+    },
+    "fixed_wing_foam": {
+     "flag": "cooperative",
+     "uas_id": "SN-4",
+     "class": "fixed_wing",
+     "right": true
+    },
+    "printed_pla_quad": {
+     "flag": "non_cooperative",
+     "uas_id": null,
+     "class": "fixed_wing",
+     "right": true
+    },
+    "hexa_carbon_heavy": {
+     "flag": "non_cooperative",
+     "uas_id": null,
+     "class": "multirotor",
+     "right": true
+    },
+    "mini_quad_plastic": {
+     "flag": "cooperative",
+     "uas_id": "SN-1",
+     "class": "multirotor",
+     "right": true
+    }
+   },
+   "right": 8,
+   "of": 8,
+   "alerts": [
+    [
+     "position_unsupported",
+     "GHOST"
+    ],
+    [
+     "position_unsupported",
+     "LIAR"
+    ]
+   ],
+   "liar_hint_right": true
+  },
+  {
+   "seed": 12,
+   "duration_s": 8.0,
+   "tracks_at_end": {
+    "fpv_carbon": {
+     "flag": "cooperative",
+     "uas_id": "SN-3",
+     "class": "multirotor",
+     "right": true
+    },
+    "vtol_fiberglass": {
+     "flag": "cooperative",
+     "uas_id": "SN-6",
+     "class": "fixed_wing",
+     "right": true
+    },
+    "bird": {
+     "flag": "not_applicable",
+     "uas_id": null,
+     "class": "bird",
+     "right": true
+    },
+    "car": {
+     "flag": "not_applicable",
+     "uas_id": null,
+     "class": "vehicle",
+     "right": true
+    },
+    "fixed_wing_foam": {
+     "flag": "cooperative",
+     "uas_id": "SN-4",
+     "class": "fixed_wing",
+     "right": true
+    },
+    "printed_pla_quad": {
+     "flag": "non_cooperative",
+     "uas_id": null,
+     "class": "fixed_wing",
+     "right": true
+    },
+    "hexa_carbon_heavy": {
+     "flag": "non_cooperative",
+     "uas_id": null,
+     "class": "multirotor",
+     "right": true
+    },
+    "mini_quad_plastic": {
+     "flag": "pending",
+     "uas_id": null,
+     "class": "multirotor",
+     "right": false
+    }
+   },
+   "right": 7,
+   "of": 8,
+   "alerts": [
+    [
+     "position_unsupported",
+     "GHOST"
+    ],
+    [
+     "position_unsupported",
+     "LIAR"
+    ]
+   ],
+   "liar_hint_right": true
+  }
+ ]
+}

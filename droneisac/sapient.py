@@ -45,6 +45,11 @@ TAXONOMY = {
     "car": ("Land Vehicle", ">2 wheels - Light"), "vehicle": ("Land Vehicle", None), "robot": ("Other", None),
 }
 
+ALERT_TEXT = {
+    "position_unsupported": "Declared position without a drone", "duplicate_id": "One declared id in two places",
+    "replayed_message": "Old identity message sent again", "second_id_on_track": "Two declared ids on one drone",
+}
+
 # (source, our field, SAPIENT field or None, note)
 FIELD_MAP = [
     ("dapp", "time_s", "timestamp", "track time plus the epoch; one time for all reports of a frame"),
@@ -74,6 +79,11 @@ FIELD_MAP = [
     ("senf", "objects.position_sigma_m", "detection_report.location.x_error, y_error, z_error",
      "one sigma, the same for each axis; x and y in degrees"),
     ("senf", "objects.links", "detection_report.track_info[links]", "radio links that support the track"),
+    ("identity", "identity.uas_id", "detection_report.id", "only for a cooperative track (identity.annotate)"),
+    ("identity", "identity.flag", "detection_report.object_info[identity]", "cooperative, non_cooperative, not_applicable or pending"),
+    ("identity", "identity.source", None, "told by the assurance"),
+    ("identity", "identity.assurance", "detection_report.object_info[identity assurance]", "self-declared, or authenticated by the network"),
+    ("identity", "identity.separation_m", "detection_report.object_info[declared position offset]", "declared against tracked position"),
 ]
 
 
@@ -263,6 +273,7 @@ class SapientNode:
     clock: object = time.time
     entropy: object = os.urandom
     node_id: str = ""
+    _alerts: dict = field(default_factory=dict, init=False, repr=False)
     _ids: dict = field(default_factory=dict, repr=False)  # track id -> [object ULID, last report]
     _status_new: bool = field(default=True, repr=False)
 
@@ -305,7 +316,10 @@ class SapientNode:
         track = [("DETECTION_REPORT_CATEGORY_TRACK", "hits", "count"), ("DETECTION_REPORT_CATEGORY_TRACK", "links", "names"),
                  ("DETECTION_REPORT_CATEGORY_OBJECT", "camera class", "name"),
                  ("DETECTION_REPORT_CATEGORY_OBJECT", "camera track", "id"),
-                 ("DETECTION_REPORT_CATEGORY_OBJECT", "camera distance", "metres")]
+                 ("DETECTION_REPORT_CATEGORY_OBJECT", "camera distance", "metres"),
+                 ("DETECTION_REPORT_CATEGORY_OBJECT", "identity", "cooperative, non_cooperative, not_applicable, pending"),
+                 ("DETECTION_REPORT_CATEGORY_OBJECT", "identity assurance", "text"),
+                 ("DETECTION_REPORT_CATEGORY_OBJECT", "declared position offset", "metres")]
         detection = {
             "location_type": _LL,
             "detection_report": [{"category": a, "type": b, "units": u} for a, b, u in track],
@@ -373,6 +387,13 @@ class SapientNode:
             rep["object_info"] = [{"type": "camera class", "value": str(cam["class_name"])},
                                   {"type": "camera track", "value": str(cam["track_id"])},
                                   {"type": "camera distance", "value": f"{cam['distance_m']:.2f}"}]
+        who = tr.get("identity")
+        if who:
+            rep.setdefault("object_info", []).append({"type": "identity", "value": who["flag"]})
+            if who.get("uas_id"):
+                rep["id"] = who["uas_id"]
+                rep["object_info"] += [{"type": "identity assurance", "value": who["assurance"]},
+                                       {"type": "declared position offset", "value": f"{who['separation_m']:.2f}"}]
         cls = tr.get("class", "unknown")
         if cls in TAXONOMY:
             top, sub = TAXONOMY[cls]
@@ -400,6 +421,31 @@ class SapientNode:
                 last = {k: rep[k] for k in ("location", "classification") if k in rep}
                 out.append(self._message({"detection_report": {"report_id": self._ulid(), "object_id": oid, "state": "lost", **last}}, unix))
         self._ids = seen
+        return out
+
+    def alerts(self, alerts: list, t: float) -> list:
+        """Alerts of :class:`droneisac.identity.IdentityChecker`: a message when one begins and one when it ends. Call it
+        after :meth:`detections` for the same time. An alert that touches an exclusion zone is not sent."""
+        unix, live, out = self._time(t), {}, []
+        for a in alerts:
+            if any(z.contains(p) for z in self.exclusion for p in a["claimed_positions_m"]) or (
+                    "track" in a and a["track"] not in self._ids):
+                continue
+            key = a["kind"], a["uas_id"], a["source"]
+            live[key] = self._alerts.get(key)
+            if live[key]:
+                continue
+            track = a.get("track", a.get("likely_track"))
+            note = f"{a['source']}, id {a['uas_id']}"
+            body = {"alert_type": "ALERT_TYPE_WARNING", "description": f"{ALERT_TEXT[a['kind']]} ({note})"}
+            if len(a["claimed_positions_m"]) == 1:
+                body["location"] = self._location(a["claimed_positions_m"][0])
+            if track in self._ids:
+                body["associated_detection"] = [{"node_id": self.node_id, "object_id": self._ids[track][0]}]
+            live[key] = {"alert_id": self._ulid(), **body}
+            out.append(self._message({"alert": {**live[key], "status": "ALERT_STATUS_ACTIVE"}}, unix))
+        out += [self._message({"alert": {**b, "status": "ALERT_STATUS_CLEAR"}}, unix) for k, b in self._alerts.items() if k not in live]
+        self._alerts = live
         return out
 
     def from_dapp(self, frame: dict) -> list:

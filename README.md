@@ -37,7 +37,7 @@ when no GPU is present).
    6. [Alignment with 3GPP and ETSI](#6-alignment-with-3gpp-and-etsi) · [Sample outputs](#sample-outputs)
    7. [NVIDIA Aerial Sense: PUSCH sensing, E3 portability, Holoscan, GPU run kit](#7-nvidia-aerial-sense-pusch-sensing-e3-portability-holoscan-gpu-run-kit) · [Tier 5 sample outputs](#tier-5-sample-outputs)
    8. [Tier 6: detection, micro-Doppler and weak drones](#8-tier-6-detection-micro-doppler-and-weak-drones) · [Tier 6 sample outputs](#tier-6-sample-outputs) · [v0.14.1: fusion, scheduling, coverage, range](#tier-6-second-release-v0141-fusion-scheduling-coverage-range) · [v0.15.0: fast targets, 3-D velocity](#v0150-fast-targets-in-the-uplink-chain-3-d-velocity-from-several-sites)
-   9. [Tier 7: output for counter-drone systems (SAPIENT)](#9-tier-7-output-for-counter-drone-systems-sapient)
+   9. [Tier 7: output for counter-drone systems (SAPIENT, identity)](#9-tier-7-output-for-counter-drone-systems-sapient-identity)
 3. [System architecture](#system-architecture)
 4. [Running on NVIDIA GPUs](#running-on-nvidia-gpus)
 5. [Getting started](#getting-started): [Quick start](#quick-start) · [Software per network element](#software-per-network-element) · [Hardware and standards](#hardware-and-standards) · [Band roadmap](#band-roadmap) · [Repository layout](#repository-layout)
@@ -51,7 +51,7 @@ when no GPU is present).
 
 ## At a glance
 
-**Current version: 0.16.0** (`droneisac.__version__`). Each release is a git tag; [CHANGELOG.md](CHANGELOG.md) lists
+**Current version: 0.16.1** (`droneisac.__version__`). Each release is a git tag; [CHANGELOG.md](CHANGELOG.md) lists
 the changes and a version matrix (HLD and LLD issue, audit result, test count, NVIDIA components tested against).
 
 What the system does:
@@ -71,7 +71,9 @@ What the system does:
   measurement levels C and D, TR 33.777 security, ETSI GR ISC compliance matrix.
 * **Speaks SAPIENT.** Tracks as BSI Flex 335 v2.0 detection reports for counter-drone fusion nodes, tested live through
   Dstl's own middleware.
-* **Is checked at five levels.** 140 tests, 70 audit checks, 11 regression golden checks, a function-level audit
+* **Knows declared drones from unknown ones.** Tracks checked against Remote ID and 3GPP drone identities; false positions
+  raise an alert (synthetic feeds).
+* **Is checked at five levels.** 152 tests, 72 audit checks, 11 regression golden checks, a function-level audit
   and 13 end-to-end chains.
 
 Headline results (simulation, CPU):
@@ -97,11 +99,12 @@ Headline results (simulation, CPU):
 | TR 38.765 missed detection with fusion across sites (v0.14.1) | **2.0 %** with hybrid fusion of 3 neighbour sites (15.0 % at the centre site alone; objective 5 %); held-out seed 2: 2.3 % |
 | 15 m/s car in the uplink chain, range migration search on (v0.15.0, held-out seeds) | tracked **1.00** with SRS at 400/s (was 0.33), 0.98 at 100/s (0.52), 0.93 with whole-band PUSCH (0.84); 0.74 with quarter-band PUSCH (0.12), below the 0.9 gate |
 | Tracked 3-D velocity with 3 neighbour sites (v0.15.0, held-out seed) | **0.76 m/s** at the 90th percentile (was 23.3; objective 5) |
-| SAPIENT track output through Dstl's middleware, all its checks on (v0.16.0) | **285 of 285 track reports** arrived, none refused; official Windows test harness still to be run |
-| Functional audit (`scripts/audit.py`, 70 checks) | **64 pass, 6 warnings (C40, C49, C61, C65, C67, C70), 0 failures** ([AUDIT.md](docs/AUDIT.md)) |
+| Identity check, tracks with the right verdict (v0.16.1, synthetic feeds, two unseen sets) | **96.5 % and 97.0 %** (gate 95 %); shifted position flagged in 99.7 % |
+| SAPIENT track output through Dstl's middleware, all its checks on (v0.16.0) | **783 of 783 track reports** arrived, none refused; official Windows test harness still to be run |
+| Functional audit (`scripts/audit.py`, 72 checks) | **66 pass, 6 warnings (C40, C49, C61, C65, C67, C70), 0 failures** ([AUDIT.md](docs/AUDIT.md)) |
 
 **Roadmap status.** Tiers up to 4 are done in simulation, Tier 5 is closed on CPU, Tier 6 has one item left that needs a
-GPU, Tiers 7 and 8 have begun, and Tiers 9 and 10 remain: 13 of 42 items done, 5 partly ([full table](#development-tiers)).
+GPU, Tiers 7 and 8 have begun, and Tiers 9 and 10 remain: 14 of 42 items done, 5 partly ([full table](#development-tiers)).
 
 **Open items:**
 
@@ -917,7 +920,7 @@ towards one site leaves most of the velocity unknown; the speeds from four sites
 With it, tracked results with 3 neighbour sites meet **all six TR 38.765 objectives** in simulation; the single-CPI
 type-1 false alarm (40 % on this seed) still does not.
 
-### 9. Tier 7: output for counter-drone systems (SAPIENT)
+### 9. Tier 7: output for counter-drone systems (SAPIENT, identity)
 
 Counter-drone systems combine sensors of many makers in one *fusion node*. SAPIENT (BSI Flex 335 v2.0) is the UK
 standard for that interface: Protobuf messages over TCP. Since v0.16.0 the system can join such a network as one radar
@@ -963,10 +966,10 @@ small fusion node that compared them with the originals.
 |---|---|---|---|---|
 | Uplink dApp, drone and pedestrian, height measured | 31 | 31 | 0 | 7 mm |
 | Uplink dApp, pedestrian and car, height not measured | 30 | 30 | 0 | 6 mm |
-| Sensing function, eight targets, three sites | 224 | 224 | 0 | 8 mm |
+| Sensing function, eight targets, three sites, with identities | 722 | 722 | 0 | 8 mm |
 
-A message with two faults put in on purpose was refused, tasks were answered, and an unknown task was rejected. Of 25
-fields in our two outputs, 19 are sent and 6 are listed as not sent, each with its reason (`FIELD_MAP`). Real messages:
+A message with two faults put in on purpose was refused, tasks were answered, and an unknown task was rejected. Of 30
+fields in our outputs, 23 are sent and 7 are listed as not sent, each with its reason (`FIELD_MAP`). Real messages:
 [sample_messages.json](results/sapient/sample_messages.json).
 
 **Sample: the picture at the fusion node.** Drawn only from the messages it decoded: 224 detection reports of 8 objects in
@@ -983,6 +986,57 @@ at the end the tracks are reported lost and the node says goodbye.
 **Rules built in.** A height that comes from a prior is left out rather than sent as a measurement. A track that enters
 an exclusion zone goes silent, without the "lost" report that would give it away. The number of track updates is sent as
 a count, not as a detection probability, which the tracker does not estimate.
+
+#### Identity check: is the drone declared? (v0.16.1)
+
+In many countries drones must broadcast an id and position (Remote ID, about once per second), and a 5G network can know
+the drones it serves (3GPP TS 23.256). `droneisac/identity.py` compares both with the radar tracks (roadmap item 7.2) and gives every
+track one flag:
+
+| Flag | Meaning |
+|---|---|
+| `cooperative` | A declared drone is at this place and moves like the track. The id is attached, marked *self-declared* (Remote ID) or *authenticated by the network* |
+| `non_cooperative` | Seen for at least 4 s, and nobody declares it |
+| `not_applicable` | Classified as a bird, person or vehicle, which carries no id |
+| `pending` | Too early, not clear between two drones, or no identity feed at all |
+
+It also raises an alert when the radar contradicts a declaration: a declared position with no drone there, one id in two
+places, two ids on one drone, or an old message sent again. Flags and alerts go out over SAPIENT.
+
+**Test gate:** 95 % or more of the tracks matched correctly, and a spoofed position flagged. **Met**, on synthetic identity
+feeds. Two sets of 300 scenes that were not used for tuning (8 to 25 drones each, modelled tracks):
+
+| | First set | Second set |
+|---|---|---|
+| Tracks with the right verdict (gate 95 %) | **96.5 %** | **97.0 %** |
+| Left open | 2.8 % | 2.0 % |
+| Wrong verdict | 0.8 % | 1.0 % |
+| of which a wrong id attached | 0.2 % | 0.3 % |
+| Drone that shifts its position by 50 to 300 m: alert | **99.7 %** | **99.7 %** |
+| Declared drone that does not exist: alert | 100.0 % | 99.7 % |
+| Copied id: alert | 95.3 % | 94.7 % |
+| Honest drone with a false alarm | 0.5 % | 0.6 % |
+| For comparison: nearest declared position, best distance limit (40 m) | 92.4 % | 92.0 % |
+
+![Verdict on every track of the radar chain](results/identity/identity_map.png)
+
+**On the radar chain** (three sites, eight targets, two runs) 15 of 16 tracks got the right verdict and the other was left
+open; the false position was flagged in both runs, with the right track named as its likely sender.
+
+![How large a false position must be to be seen](results/identity/identity_offset.png)
+
+**What it does not do.**
+
+* It shows that a declared *position* is false, not that an *identity* is genuine: a drone that sends someone else's id from its
+  own true position passes. Remote ID is usually unsigned.
+* Small lies pass: nine in ten are caught from 15 m at 3 m declared accuracy, 30 m at 10 m and 80 m at 30 m.
+* A drone that lies about its position while another flies 8 to 20 m beside it is itself called non-cooperative in only
+  57 % to 62 % of cases; the alert still comes.
+* An honest drone that the radar misses inside its coverage raises an alert too. That was so for all 116 such drones, 2 % of the honest ones.
+* Synthetic feeds only: no real Remote ID receiver and no operator network connected. The message decoder agrees with the open
+  reference library on 20,000 random messages in both directions. The operator's name and place are never decoded.
+
+#### Status of the SAPIENT item
 
 **What is open.** The official **test harness has not been run**: it is a Windows program. Its published rules for these
 messages are transcribed in `droneisac.sapient.check`, but that is not the harness, so item 7.1 counts as partly done.
@@ -1190,11 +1244,13 @@ python scripts/v0150_samples.py                                # sample simulati
 # 9. Tier 7: SAPIENT output
 python scripts/sapient_test.py --apex-python apexenv/bin/python  # live test through Dstl's Apex middleware (setup in the script)
 python scripts/sapient_samples.py --apex-python apexenv/bin/python  # the two sample figures of a live session
+python scripts/identity_study.py                                  # identity check on synthetic feeds (7.2), about 20 minutes on 2 cores
+python scripts/identity_figures.py                                # its two figures
 
 # Timing and checks
 python scripts/benchmark.py                                    # per-CPI timing on the active device
 python scripts/gpu_rd_benchmark.py                             # range-Doppler timing vs the NVIDIA SDK
-python scripts/audit.py                                        # 70 ground-truth checks: PASS / WARN / FAIL
+python scripts/audit.py                                        # 72 ground-truth checks: PASS / WARN / FAIL
 python scripts/regression_check.py --fast                      # golden checks against frozen v0.8.0 results
 python scripts/e2e_audit.py --agent <e3agent_standalone>       # 13 end-to-end chains on fresh scenes
 ```
@@ -1314,6 +1370,7 @@ droneisac/
   fuse_detect.py fuse-then-detect on a position grid (optional detector)
   metrics.py     KPIs aligned with aerial-isac-sdk (3 m gate, false per frame, GOSPA)
   localize.py    monostatic / bistatic geometry, joint multistatic association, Gauss-Newton fusion, 3D velocity
+  identity.py    Remote ID decoder and identity check of the tracks (v0.16.1)
   sapient.py     tracks as SAPIENT messages (BSI Flex 335 v2.0) and the connection to a fusion node; sapient_bsi335/ holds Dstl's message definitions (v0.16.0)
   range_migration.py  keystone and acceleration search for fast targets (v0.15.0, optional)
   tracker.py     3D constant-velocity Kalman filter with GNN association
@@ -1326,7 +1383,7 @@ scripts/         run_senf_demo, srs_trace_pipeline, fronthaul_study, band_study,
                  tracker_benchmark, scene_b_benchmark, dataset_benchmark, neural_mti_study, gpu_rd_benchmark,
                  e3_replay_test, fronthaul_parser_benchmark, fuse_detect_study, camera_fusion_study,
                  target_class_study, height_study, micro_doppler_study, neural_mti_drone,
-                 tr38765_scorecard, tier4_samples, pusch_e3_test, pusch_study, tier5_gpu_kit, tier5_samples, tbd_study, site_fusion_study, scheduler_study, sector_sweep, long_range_study, tier6_samples, migration_study, v0150_figures, v0150_samples, sapient_test, sapient_samples, e2e_audit, benchmark, gpu_check, audit, audit_record, regression_check;
+                 tr38765_scorecard, tier4_samples, pusch_e3_test, pusch_study, tier5_gpu_kit, tier5_samples, tbd_study, site_fusion_study, scheduler_study, sector_sweep, long_range_study, tier6_samples, migration_study, v0150_figures, v0150_samples, sapient_test, sapient_samples, identity_study, identity_figures, e2e_audit, benchmark, gpu_check, audit, audit_record, regression_check;
                  video/ (precompute.py + render.py for the demo video)
 dapp/            droneisac-srs: Triton model, Dockerfile and config for NVIDIA's isac-dapp-002
 media/           demo video (MP4), GIF preview and poster
@@ -1342,10 +1399,10 @@ tests/           unit tests
 
 The system is checked at five levels. Each level has its own command and answers a different question:
 
-| Level | Command | Question it answers | Result (v0.16.0) |
+| Level | Command | Question it answers | Result (v0.16.1) |
 |---|---|---|---|
-| Unit and integration tests | `python -m pytest -q` | Does each building block do what its documentation says? | 140 passed |
-| Audit checks | `python scripts/audit.py` | Does the physics and the system match ground truth? | 64 PASS, 6 WARN, 0 FAIL |
+| Unit and integration tests | `python -m pytest -q` | Does each building block do what its documentation says? | 152 passed |
+| Audit checks | `python scripts/audit.py` | Does the physics and the system match ground truth? | 66 PASS, 6 WARN, 0 FAIL |
 | Regression golden checks | `python scripts/regression_check.py --full` | Did a new feature change any earlier result? | 11 PASS (G6 against the values accepted in v0.14.0) |
 | Function-level audit | coverage over all of the above | Was every function actually run and checked? | 410 of 421 package functions traced, the other 11 run in a separate process; 94 % of statements (v0.12.1, before the Tier 5 modules) |
 | End-to-end audit | `python scripts/e2e_audit.py --agent <e3agent>` | Does every complete chain work, from input data to the final output, on scenes it has never seen? | 11 PASS, 1 WARN, 0 FAIL, 1 SKIP (13 chains) |
@@ -1356,7 +1413,7 @@ FAIL with the measured number; a golden check compares against the frozen v0.8.0
 
 ### Unit and integration tests (pytest)
 
-140 test cases in 26 files under `tests/`. Tests that need the NVIDIA ISAC SDK or PyTorch skip themselves when those
+152 test cases in 27 files under `tests/`. Tests that need the NVIDIA ISAC SDK or PyTorch skip themselves when those
 are not installed.
 
 | Area | Files | What the test cases check |
@@ -1374,14 +1431,15 @@ are not installed.
 | Tier 5: NVIDIA Aerial Sense (v0.13.0) | `test_tier5.py` | PUSCH trace structs equal NVIDIA's (34 and 73 B); per-UE H-estimate slices round trip; the agent's row cap enforced; DMRS-pair unfolding picks the right alias; a car receding at 15 m/s keeps its true 22 m/s rate (folded without the pair); OAI's 64-byte shared-memory header read right; SRS symbols cut from a raw grid; PUSCH streams leave the SRS subscription unchanged; Holoscan stages equal the dApp replay; the GPU kit reports missing prerequisites as NOT RUN |
 | Tier 6: fusion, scheduler, sectors (v0.14.1) | `test_tier6_v0141.py` | Neighbour sites face the centre; centre / hard / hybrid fusion keep the right detections (a weak candidate needs a second site, a modest neighbour echo alone does not count, a clear one does, nothing outside the cell); resource-share formula; the plan picks the shortest CPI that meets the target and only CPIs that fit the refresh period; the Doppler floor halves when the CPI doubles; a three-sector site; sector pooling keeps one copy per target |
 | Tier 6: detection (v0.14.0) | `test_tier6.py` | The body's Doppler found as one tone; rotor rate right for the 60 and 140 rev/s pair that aliases about 400 Hz; lines from one direction merge into their target and other directions stay; merge on and TBD off by default; TBD declares a weak mover that follows its own rate, keeps noise declarations near the design rate and leaves CFAR targets and their sidelobes alone; a TBD-made track needs M-of-N hits |
+| Identity check (v0.16.1) | `test_identity.py` | Remote ID messages survive and faulty ones never raise; the operator message is not decoded; each flag and each alert as specified; nothing called non-cooperative without a feed; drones that cannot be told apart stay open; an id returns after a track break; nothing from an exclusion zone in the alerts |
 | SAPIENT output (v0.16.0) | `test_sapient.py` | Every message type passes the standard's rules and survives the wire in small pieces; each kind of fault is found; values, ids and "lost" reports as specified; no height sent from a prior; nothing reveals a track in an exclusion zone; session order, tasks, refused registration |
 | Fast targets and 3-D velocity (v0.15.0) | `test_v0150.py` | One echo gives one pick with its true path, unfolded rate and acceleration; more than 10 dB of smeared power recovered; a weak slow target beside a fast one kept; noise alone gives nothing; the default chain unchanged; links settle a Doppler fold together; three sites' radial speeds give a 3-D velocity |
 | Rotor ghost tracks (v0.11.2, v0.14.0) | `test_same_path_floor.py` | With a rotor drone, v0.13.0 grouping gives more than 3 ghost tracks per frame; the same-path floor halves them; the default micro-Doppler merge brings them to 0.3 or less; every target kept |
 | Function-level audit additions | `test_function_audit.py` | Doppler axis; reference smoothing keeps the carrier offset and removes target Doppler; link profile ignores the notch; downlink classifier save and load; CPU backend; checkpoint download refuses a wrong hash; tracker hybrid rate mode keeps 97.5 % coverage; report saving; U-plane PRB size and pcap packet source; camera class; model card command |
 
-### Audit checks C01 to C70
+### Audit checks C01 to C72
 
-`scripts/audit.py` runs 70 checks against analytic ground truth or recorded results and prints the measured value
+`scripts/audit.py` runs 72 checks against analytic ground truth or recorded results and prints the measured value
 next to each verdict (`--only C40` runs one, `--json` saves them). Full table with numbers: [docs/AUDIT.md](docs/AUDIT.md).
 
 | Group | Checks | What is checked |
@@ -1396,6 +1454,7 @@ next to each verdict (`--only C40` runs one, `--json` saves them). Full table wi
 | Protection of earlier work | C46, C47 | Frozen interfaces; imports without optional extras |
 | Tier 5 | C54 to C58 | PUSCH trace format; DMRS-pair Doppler unfolding; PUSCH estimates through NVIDIA's E3 agent; OAI shared-memory layout and grid-to-SRS path; Holoscan camera fusion stages |
 | Tier 6 | C59 to C65 | Rotor lines merged into their drone (C59: false tracks 3.7 to 0.2 per frame); rotor rate within 10 % including the 400 Hz mirror pair (C60); track-before-detect finds a sub-CFAR drone on more links with drone-free tracks identical (C61, WARN: small end-to-end gain); fusion across sites lowers TR 38.765 missed detection by 3 points or more at no higher false alarm (C62); the scheduler meets a TS 22.137 refresh rate within 5 % resource share (C63); three pooled sectors cover 360 degrees without duplicates (C64); long-range results reported per band (C65, WARN: one site meets no band's objective) |
+| v0.16.1 | C71, C72 | Identity flags and alerts on fresh scenes (C71); the recorded study against its gate (C72) |
 | v0.16.0 | C69, C70 | SAPIENT messages of a session against the standard's rules (C69); the recorded live test through Dstl's middleware (C70, WARN: the Windows test harness has not been run) |
 | v0.15.0 | C66 to C68 | Range migration search on known echoes (C66); the fast-car study against its 0.9 gate (C67, WARN: quarter-band PUSCH below it); 3-D velocity from several sites within 5 m/s on a held-out seed (C68) |
 | Tier 4 | C48 to C53 | Rel-19 target channel and RCS model 1; TR 38.765 scorecard (C49, WARN: missed detection and type-1 false alarm not met); measurement levels C and D; TS 23.137 procedures; security and privacy; ETSI compliance matrix |
@@ -1404,7 +1463,7 @@ next to each verdict (`--only C40` runs one, `--json` saves them). Full table wi
 
 `scripts/regression_check.py` reruns the v0.8.0 workloads on the current code and compares with the frozen results
 (`--fast` runs G1, G2, G3, G10 and G11 in about 15 minutes; `--full` runs all eleven, about an hour on a 2-core CPU).
-Records: [v0.11.0](results/regression/v0.11.0.md), [v0.12.0](results/regression/v0.12.0.md), [v0.12.1](results/regression/v0.12.1.md), [v0.13.0](results/regression/v0.13.0.md), [v0.14.0](results/regression/v0.14.0.md), [v0.14.1](results/regression/v0.14.1.md), [v0.15.0](results/regression/v0.15.0.md), [v0.16.0](results/regression/v0.16.0.md).
+Records: [v0.11.0](results/regression/v0.11.0.md), [v0.12.0](results/regression/v0.12.0.md), [v0.12.1](results/regression/v0.12.1.md), [v0.13.0](results/regression/v0.13.0.md), [v0.14.0](results/regression/v0.14.0.md), [v0.14.1](results/regression/v0.14.1.md), [v0.15.0](results/regression/v0.15.0.md), [v0.16.0](results/regression/v0.16.0.md), [v0.16.1](results/regression/v0.16.1.md).
 An intended change to a frozen result is recorded with its before and after value in
 [`results/baseline/accepted_changes.json`](results/baseline/accepted_changes.json) and in the CHANGELOG (design rule
 5); the exact checks then compare against the accepted value, so any further drift still fails. v0.14.0 accepted four
@@ -1494,6 +1553,7 @@ merges such lines into their target when they also come from the same direction 
 | Classifier | Downlink and uplink (v0.10.0) classifiers trained and tested on simulated data; the measured data has no drones, so the drone class needs flight data |
 | Rotor lines, uplink | Merged into their target since v0.14.0 (chain E8: 0.07 false tracks per frame, was 5.3). Two real targets at one path and in one direction (within the 2x2 panel's resolution) would also merge |
 | Weak drones (v0.14.0) | Optional track-before-detect sees a drone below the CFAR threshold on more links (48 % to 86 % of frames on 2 or more links), but weak detections fuse into poor positions on the 2x2 panel: small end-to-end gain, off by default. The fusion across sites of v0.14.1 is not yet in the uplink chain |
+| Identity check (v0.16.1) | Synthetic feeds only, no real Remote ID receiver or operator network. Finds false positions, not stolen ids; small offsets pass; an honest drone that the radar misses raises an alert |
 | SAPIENT output (v0.16.0) | Accepted by Dstl's Apex middleware on simulated tracks; the official test harness (Windows only) not run, no trial with a third-party fusion node. One node per system, no steering by tasks, no encryption (outside the standard) |
 | Fast targets, uplink (v0.15.0) | Optional range migration search: the 15 m/s car reaches the 0.9 gate with 3 of 4 illuminators (quarter-band PUSCH 0.74). More false tracks at 100 slots/s, about 4 s per link and interval on a CPU, not yet in the dApp's batched path |
 | Camera fusion and rotor micro-Doppler | Camera fusion tested on a synthetic camera in the dataset's layout, not yet on the dataset; rotor flag and, since v0.14.0, rotor rate from per-symbol samples work in simulation (all rotors of a drone at one rate assumed) |
@@ -1510,6 +1570,7 @@ Full details per release, and the version matrix, in [CHANGELOG.md](CHANGELOG.md
 
 | Release | Main change | Effect |
 |---|---|---|
+| **v0.16.1** | Identity check against Remote ID and 3GPP drone identities (item 7.2) | Right verdict on 96.5 % and 97.0 % of tracks in two unseen sets (gate 95 %); shifted position flagged in 99.7 %; synthetic feeds |
 | **v0.16.0** | Track output in SAPIENT, BSI Flex 335 v2.0 (item 7.1, partly) | 285 of 285 track reports accepted by Dstl's Apex middleware with all checks on; official test harness (Windows) open |
 | **v0.15.0** | Range migration search for fast targets in the uplink chain (item 8.1, optional); 3-D velocity from several sites (optional) | 15 m/s car tracked 0.33 to 1.00 with SRS at 400/s, gate met by 3 of 4 illuminators; tracked velocity error 23.3 to 0.76 m/s |
 | **v0.14.1** | Tier 6: fusion across sites (hybrid), sensing scheduler with communication cost, three-sector pooling, long-range study | TR 38.765 missed detection 15.0 % to 2.0 % (met); TS 22.137 categories 1, 2, 4 within 5 % resource share; 36 of 36 bearings |
@@ -1542,7 +1603,7 @@ detector that had been in place since v0.3.0. They are fixed, and every SRS figu
 
 ## Roadmap and sponsorship opportunities
 
-Status on 28 December 2026, at v0.16.0. "Done" means built and passing its test gate **in simulation**; nothing has
+Status on 28 December 2026, at v0.16.1. "Done" means built and passing its test gate **in simulation**; nothing has
 run on an NVIDIA GPU, on measured data or on a live network yet. Work items, gates and history:
 [ROADMAP.md](docs/ROADMAP.md).
 
@@ -1554,7 +1615,7 @@ run on an NVIDIA GPU, on measured data or on a live network yet. Work items, gat
 | 4 | Alignment with 3GPP and ETSI | v0.12.x | 16 | 6 of 6 | **Done** |
 | 5 | NVIDIA Aerial Sense and the first GPU run | v0.13.x | 13 + NVIDIA tools | 1 of 7, 2 partly | **Closed on CPU**; the rest waits for hardware and access |
 | 6 | Detection, classification, fusion, scheduling | v0.14.x | 22 | 6 of 8, 1 partly | **Nearly done**; the classifier upgrade needs a GPU |
-| 7 | Integration for counter-drone operations | v0.16.x | 12 | 0 of 7, 1 partly | **Started** with 7.1; 7.2 next |
+| 7 | Integration for counter-drone operations | v0.16.x | 12 | 1 of 7, 1 partly | **Started**: 7.2 done, 7.1 partly; 7.3 next |
 | 8 | Sensing fidelity and signal processing | v0.15.0, v0.17.x | 22 | 0 of 5, 1 partly | **Started** with 8.1; the rest can follow in any order |
 | 9 | Standards alignment, Rel-20 to 6G | v0.18.x | 13 | 0 of 4 | **Remaining**; 9.1 waits for the Rel-20 Stage 3 freeze (March 2027) |
 | 10 | Security, platform and field benchmarks | v0.19.x | 18 | 0 of 5 | **Remaining** |
@@ -1568,15 +1629,16 @@ run on an NVIDIA GPU, on measured data or on a live network yet. Work items, gat
 | v0.14.0 | 18 Dec 2026 | 6.1, 6.3; 6.5 partly | 9 of 42 |
 | v0.14.1 | 20 Dec 2026 | 6.4, 6.6, 6.7, 6.8 | 13 of 42 |
 | v0.15.0 | 27 Dec 2026 | 8.1 partly; 3-D velocity, left open by 6.4, closed | 13 of 42, 4 partly |
-| **v0.16.0** | 28 Dec 2026 | 7.1 partly | 13 of 42, 5 partly |
+| v0.16.0 | 28 Dec 2026 | 7.1 partly | 13 of 42, 5 partly |
+| **v0.16.1** | 28 Dec 2026 | 7.2 | 14 of 42, 5 partly |
 
-**Next:** 7.2, the identity check. Of the 24 remaining items, 13 can start now on a CPU (7.2 to 7.6, 8.2, 8.4, 8.5, 9.2, 10.1,
+**Next:** 7.3, fusion with passive RF sensors. Of the 23 remaining items, 12 can start now on a CPU (7.3 to 7.6, 8.2, 8.4, 8.5, 9.2, 10.1,
 10.2, 10.4, 10.5) and 4 need an NVIDIA GPU host (5.1, 5.2, 6.2, 8.3). The others wait for access, partners or standards: the
 measured dataset (5.6), NVIDIA's RU tools (5.7), a flight campaign (7.7), the Rel-20 freeze (9.1), ITU and ETSI documents
 (9.3, 9.4) and cuSense (10.3). Among the partly done items, 7.1 needs a run of the SAPIENT test harness on a Windows PC and
 5.5 a GPU host.
 
-Tiers 4 to 10 hold 42 improvements, about 116 person-weeks for one researcher: **13 done, 5 partly done, 24
+Tiers 4 to 10 hold 42 improvements, about 116 person-weeks for one researcher: **14 done, 5 partly done, 23
 remaining**. They come from two reviews of 3GPP, ETSI, ITU, O-RAN, NVIDIA Aerial and 2026 research (28 items, then 14
 more in December 2026). A release ships only when the audit, regression G1 to G11 and the end-to-end audit show no
 unintended change; intended changes are recorded with before and after values.
@@ -1601,8 +1663,8 @@ unintended change; intended changes are recorded with before and after values.
 | **6.6** Sensing scheduler with communication cost | Done | v0.14.1; TS 22.137 categories 1, 2 and 4 within 5 % of the downlink; category 3 (0.05 s) open |
 | **6.7** Three sectors pooled to 360 degrees | Done | v0.14.1; 36 of 36 bearings, no duplicates |
 | **6.8** Long range and high altitude | Done | v0.14.1; results reported per band; one site alone misses the 5 % objective in every band |
-| **7.1** Track output in SAPIENT (BSI Flex 335) | Partly | v0.16.0; every field mapped, 285 of 285 reports accepted by Dstl's middleware; the test harness needs a Windows PC |
-| **7.2** Identity check against TS 23.256 and Remote ID | Remaining | identity feed (synthetic to start) |
+| **7.1** Track output in SAPIENT (BSI Flex 335) | Partly | v0.16.0; every field mapped, every track report accepted by Dstl's middleware; the test harness needs a Windows PC |
+| **7.2** Identity check against TS 23.256 and Remote ID | Done | v0.16.1; 96.5 % of tracks right (gate 95 %), shifted position flagged in 99.7 %; synthetic feeds |
 | **7.3** Fusion with passive RF sensors | Remaining | CPU |
 | **7.4** No-fly-zone alerts and an operator view | Remaining | CPU |
 | **7.5** Latency and continuity figures | Remaining | CPU |
@@ -1791,3 +1853,9 @@ official 3GPP, O-RAN, ITU-T, IEEE and ETSI pages; versions are those current whe
 73. Dstl, *SAPIENT Proto Files*, Apache License 2.0. <https://github.com/dstl/SAPIENT-Proto-Files>
 74. Dstl, *Apex SAPIENT Middleware* 4.2.0, Apache License 2.0. <https://github.com/dstl/Apex-SAPIENT-Middleware>
 75. Dstl, *BSI Flex 335 v2 Test Harness* 5.2.4, Apache License 2.0. <https://github.com/dstl/BSI-Flex-335-v2-Test-Harness>
+
+### Identity check (v0.16.1)
+
+76. ASTM F3411-22a, *Standard Specification for Remote ID and Tracking*, 2022. <https://store.astm.org/f3411-22a.html>
+77. ETSI TS 123 256 V19.5.0, *Support of Uncrewed Aerial Systems (UAS) connectivity, identification and tracking; Stage 2* (3GPP TS 23.256, Release 19), January 2026. <https://www.etsi.org/deliver/etsi_ts/123200_123299/123256/19.05.00_60/ts_123256v190500p.pdf>
+78. *Open Drone ID core C library*, Apache License 2.0, used as the reference decoder. <https://github.com/opendroneid/opendroneid-core-c>

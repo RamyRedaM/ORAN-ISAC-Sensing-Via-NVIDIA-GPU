@@ -39,7 +39,7 @@ CHECKS = ["mandatory_fields_present", "mandatory_oneof_present", "mandatory_repe
 
 
 # --------------------------------------------------------------------------------------------- sources
-def sources(tmp: Path, duration: float) -> dict:
+def sources(tmp: Path, duration: float, senf_duration: float = 9.0) -> dict:
     """``{name: (node, [frames], method of the node that turns a frame into messages)}``"""
     from droneisac.classify_tracks import TrackClassifier
     from droneisac.dapp_core import SrsDappCore, replay_trace
@@ -62,13 +62,29 @@ def sources(tmp: Path, duration: float) -> dict:
         node = S.SapientNode(f"5G ISAC {name}", FRAME, position_m=(19.5, 42.0, 3.0), range_m=100.0, azimuth_deg=270.0,
                              azimuth_width_deg=150.0, height_measured=mode == "elevation", status_interval_s=1.0)
         out[name] = (node, frames, "from_dapp")
-    r = subprocess.run([sys.executable, str(ROOT / "scripts" / "run_senf_demo.py"), "--duration", "3.0", "--train", "60",
+    r = subprocess.run([sys.executable, str(ROOT / "scripts" / "run_senf_demo.py"), "--duration", str(senf_duration), "--train", "60",
                         "--out", str(tmp / "senf")], capture_output=True, text=True)
     if r.returncode:
         raise RuntimeError(r.stderr[-800:])
     frames = [json.loads(x) for x in (tmp / "senf" / "senf_wide_results_trusted.ndjson").read_text().splitlines()]
     node = S.SapientNode("5G ISAC downlink", FRAME, position_m=(300.0, 173.0, 25.0), range_m=1000.0, status_interval_s=1.0)
-    out["downlink sites"] = (node, frames, "from_result")
+    out["downlink sites"] = (node, with_identity(frames), "from_result")
+    return out
+
+
+def with_identity(frames: list) -> list:
+    """The same frames with the verdicts and alerts of the identity check (item 7.2) on a synthetic feed."""
+    from identity_study import EPOCH, demo_feeds, deliver
+    from droneisac import identity as I
+    from droneisac.scenario import demo_targets
+    chk, rcv, out = I.IdentityChecker(FRAME, I.in_circle((300, 200), 250.0)), I.RemoteIdReceiver(EPOCH), []
+    feeds, queue = demo_feeds(np.random.default_rng(72), demo_targets()), []
+    for f in frames:
+        for fd in feeds:
+            queue += fd.due(f["t"])
+        deliver(chk, rcv, [q for q in queue if q[0] <= f["t"]])
+        queue = [q for q in queue if q[0] > f["t"]]
+        out.append({**f, "objects": I.annotate(f["objects"], chk.update(f["objects"], f["t"])), "alerts": chk.alerts()})
     return out
 
 
@@ -170,6 +186,7 @@ def compare(node, frames: list, got: list) -> dict:
     """What the fusion node decoded, against the tracks that went in."""
     sent = [(f.get("time_s", f.get("t")), tr) for f in frames for tr in f.get("tracks", f.get("objects"))]
     live = [m for m in got if m.detection_report.state != "lost"]
+    named = [tr.get("identity", {}) for _, tr in sent]
     out = {"tracks_sent": len(sent), "reports_received": len(live), "lost_reports": len(got) - len(live)}
     if len(live) != len(sent):
         return out
@@ -187,7 +204,9 @@ def compare(node, frames: list, got: list) -> dict:
         ids.setdefault(tr.get("object_id", tr.get("id")), set()).add(r.object_id)
     out.update(max_position_error_m=float(max(dp)), max_velocity_error_mps=float(max(dv)), max_time_error_s=float(max(dt)),
                classes_equal=cls, object_ids_stable=all(len(v) == 1 for v in ids.values())
-               and len(set().union(*ids.values())) == len(ids), height_sent=node.height_measured)
+               and len(set().union(*ids.values())) == len(ids), identities_sent=sum("uas_id" in x for x in named),
+               identities_equal=all(m.detection_report.id == x.get("uas_id", "") and (
+                   not x or x["flag"] in [i.value for i in m.detection_report.object_info]) for x, m in zip(named, live)), height_sent=node.height_measured)
     return out
 
 
@@ -219,9 +238,12 @@ def play(node, frames, method, host, port, on_frame=None) -> S.SapientClient:
         for k, f in enumerate(frames):
             time.sleep(max(node.epoch + f.get("time_s", f.get("t")) - time.time(), 0))
             c.send(getattr(node, method)(f))
+            if "alerts" in f:
+                c.send(node.alerts(f["alerts"], f["t"]))
             if on_frame:
                 on_frame(k)
-        c.send(node.detections([], f.get("time_s", f.get("t")) + 0.1))        # the scene ends: every track is lost
+        end = f.get("time_s", f.get("t")) + 0.1               # the scene ends: every track is lost, every alert is cleared
+        c.send(node.detections([], end) + node.alerts([], end))
         time.sleep(0.3)
     return c
 
@@ -247,6 +269,7 @@ def run_apex(src: dict, python: str, tmp: Path) -> dict:
             got = fusion.of("detection_report", node.node_id)
             checks += [e for m in fusion.messages if m.node_id == node.node_id for e in S.check(m)]
             res[name] = {**compare(node, frames, got), "messages_sent": c.n_sent, "errors_returned": c.errors,
+                         "alerts": sorted(f"{m.alert.description}: {'active' if m.alert.status == 1 else 'cleared'}" for m in fusion.of("alert", node.node_id)),
                          "registrations": len(fusion.of("registration", node.node_id)),
                          "status_reports": len(fusion.of("status_report", node.node_id)),
                          "goodbye": any(m.status_report.system == 5 for m in fusion.of("status_report", node.node_id)),
@@ -295,15 +318,19 @@ def main(argv=None):
                 print(f"{name}: {c.n_sent} messages sent, errors returned: {c.errors or 'none'}")
             return None
         r = run_apex(src, a.apex_python, Path(td))
-    miss = unmapped({"dapp": [f for n in ("uplink drone", "uplink ground") for f in src[n][1]], "senf": src["downlink sites"][1]})
+    miss = unmapped({"dapp": [f for n in ("uplink drone", "uplink ground") for f in src[n][1]], "senf": [
+        {**{k: v for k, v in f.items() if k != "alerts"}, "objects": [{k: v for k, v in o.items() if k != "identity"} for o in f["objects"]]}
+        for f in src["downlink sites"][1]], "identity": [{"identity": o["identity"]} for f in src["downlink sites"][1] for o in f["objects"]]})
     s = r["sources"].values()
+    want = {f"{S.ALERT_TEXT['position_unsupported']} (remote_id, id {u}): {x}" for u in ("LIAR", "GHOST") for x in ("active", "cleared")}
+    r["alerts_arrived"] = want <= set(r["sources"]["downlink sites"]["alerts"])
     own = [e for e in r["apex_errors"] if "not-a-ulid" not in e]
     r.update(standard=S.ICD_VERSION, apex_checks=CHECKS, unmapped_fields=miss,
              fields_mapped=sum(1 for f in S.FIELD_MAP if f[2]), fields_not_sent=sum(1 for f in S.FIELD_MAP if not f[2]),
              test_harness="not run: Windows program (see the docstring)")
-    r["pass"] = bool(not own and not miss and r["control_refused"] and not r["own_check_problems"] and all(
+    r["pass"] = bool(r["alerts_arrived"] and not own and not miss and r["control_refused"] and not r["own_check_problems"] and all(
         x["reports_received"] == x["tracks_sent"] and not x["errors_returned"] and x["max_position_error_m"] < 0.05
-        and x["max_velocity_error_mps"] < 0.01 and x["classes_equal"] == x["tracks_sent"] and x["object_ids_stable"]
+        and x["max_velocity_error_mps"] < 0.01 and x["classes_equal"] == x["tracks_sent"] and x["object_ids_stable"] and x["identities_equal"]
         and x["goodbye"] and x["task_accepted"] and x["wrong_task_rejected"] for x in s))
     (out / "sapient_test.json").write_text(json.dumps(r, indent=1) + "\n")
     print(json.dumps(r, indent=1))
