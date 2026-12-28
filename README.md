@@ -37,7 +37,7 @@ when no GPU is present).
    6. [Alignment with 3GPP and ETSI](#6-alignment-with-3gpp-and-etsi) · [Sample outputs](#sample-outputs)
    7. [NVIDIA Aerial Sense: PUSCH sensing, E3 portability, Holoscan, GPU run kit](#7-nvidia-aerial-sense-pusch-sensing-e3-portability-holoscan-gpu-run-kit) · [Tier 5 sample outputs](#tier-5-sample-outputs)
    8. [Tier 6: detection, micro-Doppler and weak drones](#8-tier-6-detection-micro-doppler-and-weak-drones) · [Tier 6 sample outputs](#tier-6-sample-outputs) · [v0.14.1: fusion, scheduling, coverage, range](#tier-6-second-release-v0141-fusion-scheduling-coverage-range) · [v0.15.0: fast targets, 3-D velocity](#v0150-fast-targets-in-the-uplink-chain-3-d-velocity-from-several-sites)
-   9. [Tier 7: output for counter-drone systems (SAPIENT, identity)](#9-tier-7-output-for-counter-drone-systems-sapient-identity)
+   9. [Tier 7: output for counter-drone systems (SAPIENT, identity)](#9-tier-7-output-for-counter-drone-systems-sapient-identity) · [Identity sample outputs](#identity-sample-outputs)
 3. [System architecture](#system-architecture)
 4. [Running on NVIDIA GPUs](#running-on-nvidia-gpus)
 5. [Getting started](#getting-started): [Quick start](#quick-start) · [Software per network element](#software-per-network-element) · [Hardware and standards](#hardware-and-standards) · [Band roadmap](#band-roadmap) · [Repository layout](#repository-layout)
@@ -1037,12 +1037,55 @@ feeds. Two sets of 300 scenes that were not used for tuning (8 to 25 drones each
 | Honest drone with a false alarm | 0.5 % | 0.6 % |
 | For comparison: nearest declared position, best distance limit (40 m) | 92.4 % | 92.0 % |
 
+**Against simple matching.** Giving each track the nearest declared position never reaches the gate, whatever distance limit is
+chosen: a tight limit loses honest drones, a wide one attaches ids to the wrong tracks.
+
+![Identity check against nearest-position matching](results/identity/identity_methods.png)
+
+##### Identity sample outputs
+
+**Sample: verdict on every track** of the radar chain, after 8 s.
+
 ![Verdict on every track of the radar chain](results/identity/identity_map.png)
 
 **On the radar chain** (three sites, eight targets, two runs) 15 of 16 tracks got the right verdict and the other was left
 open; the false position was flagged in both runs, with the right track named as its likely sender.
 
+**Sample: the same run over time.** Birds and vehicles are cleared after 0.5 s. Declared drones are confirmed after about 3 to
+4 s, the undeclared one at 4.2 s and the lying one at 5.8 s; the alerts start at 4.0 s and 4.7 s. Track 2 broke at 3.7 s and
+its drone came back as track 9, which had to be confirmed again.
+
+![When each track gets its verdict](results/identity/identity_timeline.png)
+
+**Sample: how large a false position must be.** The limit follows the accuracy that the drone itself declares.
+
 ![How large a false position must be to be seen](results/identity/identity_offset.png)
+
+**Sample: what the fusion node receives** (another run of 9 s, shortened; the field names are SAPIENT's). The alert gives the
+false position and points to the track that probably sent it:
+
+```json
+{"timestamp": "2027-01-15T08:00:06.332Z",
+ "alert": {"alert_type": "ALERT_TYPE_WARNING", "status": "ALERT_STATUS_ACTIVE",
+           "description": "Declared position without a drone (remote_id, id LIAR)",
+           "location": {"x": 55.0031233, "y": 25.002199, "z": 110.51},
+           "associated_detection": [{"object_id": "01MCC5RM00D355W0B00Z8HZA7B"}]}}
+```
+
+A drone whose declaration fits its track, 5.7 m apart:
+
+```json
+{"timestamp": "2027-01-15T08:00:08.932Z",
+ "detection_report": {"object_id": "01MCC5RM00Y3TYCS5ZV1ZDP7WN", "id": "SN-4",
+   "location": {"x": 55.0025547, "y": 25.0022315, "z": 123.81},
+   "object_info": [{"type": "identity", "value": "cooperative"},
+                   {"type": "identity assurance", "value": "self-declared"},
+                   {"type": "declared position offset", "value": "5.68"}],
+   "classification": [{"type": "Air Vehicle", "sub_class": [{"type": "UAV Fixed Wing", "confidence": 0.89}]}]}}
+```
+
+Both alerts and one full report per kind of verdict: [sample_messages.json](results/identity/sample_messages.json), made by
+`scripts/identity_samples.py`; the figures come from `scripts/identity_figures.py`.
 
 **What it does not do.**
 

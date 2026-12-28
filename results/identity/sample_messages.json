@@ -1,0 +1,228 @@
+{
+ "note": "Simulated tracks, synthetic identity feed; messages as JSON (on the wire they are Protobuf)",
+ "alerts": [
+  {
+   "timestamp": "2027-01-15T08:00:06.332Z",
+   "node_id": "824888a6-8a29-4c67-a9a7-e3bde5c803ae",
+   "alert": {
+    "alert_id": "01MCC5RM0037HJHRMYC137HE09",
+    "alert_type": "ALERT_TYPE_WARNING",
+    "status": "ALERT_STATUS_ACTIVE",
+    "description": "Declared position without a drone (remote_id, id LIAR)",
+    "location": {
+     "x": 55.0031233,
+     "y": 25.002199,
+     "z": 110.51,
+     "coordinate_system": "LOCATION_COORDINATE_SYSTEM_LAT_LNG_DEG_M",
+     "datum": "LOCATION_DATUM_WGS84_E"
+    },
+    "associated_detection": [
+     {
+      "node_id": "824888a6-8a29-4c67-a9a7-e3bde5c803ae",
+      "object_id": "01MCC5RM00D355W0B00Z8HZA7B"
+     }
+    ]
+   }
+  },
+  {
+   "timestamp": "2027-01-15T08:00:06.832Z",
+   "node_id": "824888a6-8a29-4c67-a9a7-e3bde5c803ae",
+   "alert": {
+    "alert_id": "01MCC5RM00PSX87QQ9KC9JPKE2",
+    "alert_type": "ALERT_TYPE_WARNING",
+    "status": "ALERT_STATUS_ACTIVE",
+    "description": "Declared position without a drone (remote_id, id GHOST)",
+    "location": {
+     "x": 55.0032323,
+     "y": 25.0021286,
+     "z": 71.51,
+     "coordinate_system": "LOCATION_COORDINATE_SYSTEM_LAT_LNG_DEG_M",
+     "datum": "LOCATION_DATUM_WGS84_E"
+    }
+   }
+  }
+ ],
+ "reports": {
+  "pending": {
+   "timestamp": "2027-01-15T08:00:08.932Z",
+   "node_id": "824888a6-8a29-4c67-a9a7-e3bde5c803ae",
+   "detection_report": {
+    "report_id": "01MCC5RM00MTYBJ6WX2EFX9CFN",
+    "object_id": "01MCC5RM00R84829984HBJK5B5",
+    "location": {
+     "x": 55.0039613,
+     "y": 25.0008133,
+     "z": 95.51,
+     "x_error": 1.1887e-05,
+     "y_error": 1.0833e-05,
+     "z_error": 1.2,
+     "coordinate_system": "LOCATION_COORDINATE_SYSTEM_LAT_LNG_DEG_M",
+     "datum": "LOCATION_DATUM_WGS84_E"
+    },
+    "track_info": [
+     {
+      "type": "links",
+      "value": "C->A-sense, C->B-sense, C->C-sense"
+     }
+    ],
+    "object_info": [
+     {
+      "type": "identity",
+      "value": "pending"
+     }
+    ],
+    "enu_velocity": {
+     "east_rate": 1e-06,
+     "north_rate": 0.2,
+     "up_rate": 0.1
+    }
+   }
+  },
+  "not_applicable": {
+   "timestamp": "2027-01-15T08:00:08.932Z",
+   "node_id": "824888a6-8a29-4c67-a9a7-e3bde5c803ae",
+   "detection_report": {
+    "report_id": "01MCC5RM00XETCSKG1TG8S3513",
+    "object_id": "01MCC5RM00A057GJ5QJEHGM6Z3",
+    "location": {
+     "x": 55.0024795,
+     "y": 25.0008034,
+     "z": 10.71,
+     "x_error": 1.7831e-05,
+     "y_error": 1.6249e-05,
+     "z_error": 1.8,
+     "coordinate_system": "LOCATION_COORDINATE_SYSTEM_LAT_LNG_DEG_M",
+     "datum": "LOCATION_DATUM_WGS84_E"
+    },
+    "track_info": [
+     {
+      "type": "links",
+      "value": "C->A-sense, C->B-sense, C->C-sense"
+     }
+    ],
+    "object_info": [
+     {
+      "type": "identity",
+      "value": "not_applicable"
+     }
+    ],
+    "classification": [
+     {
+      "type": "Land Vehicle",
+      "confidence": 1.0
+     }
+    ],
+    "enu_velocity": {
+     "east_rate": 1e-06,
+     "north_rate": 1e-06,
+     "up_rate": 1e-06
+    }
+   }
+  },
+  "cooperative": {
+   "timestamp": "2027-01-15T08:00:08.932Z",
+   "node_id": "824888a6-8a29-4c67-a9a7-e3bde5c803ae",
+   "detection_report": {
+    "report_id": "01MCC5RM003TMNWGQ5CEX9NN2R",
+    "object_id": "01MCC5RM00Y3TYCS5ZV1ZDP7WN",
+    "location": {
+     "x": 55.0025547,
+     "y": 25.0022315,
+     "z": 123.81,
+     "x_error": 1.0896e-05,
+     "y_error": 9.93e-06,
+     "z_error": 1.1,
+     "coordinate_system": "LOCATION_COORDINATE_SYSTEM_LAT_LNG_DEG_M",
+     "datum": "LOCATION_DATUM_WGS84_E"
+    },
+    "track_info": [
+     {
+      "type": "links",
+      "value": "C->C-sense"
+     }
+    ],
+    "object_info": [
+     {
+      "type": "identity",
+      "value": "cooperative"
+     },
+     {
+      "type": "identity assurance",
+      "value": "self-declared"
+     },
+     {
+      "type": "declared position offset",
+      "value": "5.68"
+     }
+    ],
+    "classification": [
+     {
+      "type": "Air Vehicle",
+      "confidence": 0.89,
+      "sub_class": [
+       {
+        "type": "UAV Fixed Wing",
+        "confidence": 0.89,
+        "level": 1
+       }
+      ]
+     }
+    ],
+    "enu_velocity": {
+     "east_rate": 15.9,
+     "north_rate": -2.7,
+     "up_rate": -0.5
+    },
+    "id": "SN-4"
+   }
+  },
+  "non_cooperative": {
+   "timestamp": "2027-01-15T08:00:08.832Z",
+   "node_id": "824888a6-8a29-4c67-a9a7-e3bde5c803ae",
+   "detection_report": {
+    "report_id": "01MCC5RM00G03D09FYVWM0JXX9",
+    "object_id": "01MCC5RM00MRKVKP29RKVJR3KZ",
+    "location": {
+     "x": 55.0025577,
+     "y": 25.001661,
+     "z": 84.01,
+     "x_error": 1.2878e-05,
+     "y_error": 1.1736e-05,
+     "z_error": 1.3,
+     "coordinate_system": "LOCATION_COORDINATE_SYSTEM_LAT_LNG_DEG_M",
+     "datum": "LOCATION_DATUM_WGS84_E"
+    },
+    "track_info": [
+     {
+      "type": "links",
+      "value": "C->A-sense, C->C-sense"
+     }
+    ],
+    "object_info": [
+     {
+      "type": "identity",
+      "value": "non_cooperative"
+     }
+    ],
+    "classification": [
+     {
+      "type": "Air Vehicle",
+      "confidence": 0.89,
+      "sub_class": [
+       {
+        "type": "UAV Fixed Wing",
+        "confidence": 0.89,
+        "level": 1
+       }
+      ]
+     }
+    ],
+    "enu_velocity": {
+     "east_rate": 10.9,
+     "north_rate": 6.1,
+     "up_rate": -0.2
+    }
+   }
+  }
+ }
+}
