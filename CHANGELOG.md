@@ -12,7 +12,8 @@ release commit; "Audit" is the result of `scripts/audit.py` recorded in [docs/AU
 
 | System version | Date | Commit | HLD issue | LLD issue | Audit | Tests | NVIDIA components tested against |
 |---|---|---|---|---|---|---|---|
-| **0.15.0** | 2026-12-27 | tag `v0.15.0` | 2.9 | 2.10 | 63 PASS, 5 WARN, 0 FAIL (C40, C49, C61, C65, C67) | 129 | as 0.14.1; two new options, both off by default |
+| **0.16.0** | 2026-12-28 | tag `v0.16.0` | 2.10 | 2.11 | 64 PASS, 6 WARN, 0 FAIL (C40, C49, C61, C65, C67, C70) | 140 | as 0.15.0; Dstl Apex SAPIENT middleware 4.2.0 |
+| 0.15.0 | 2026-12-27 | tag `v0.15.0` | 2.9 | 2.10 | 63 PASS, 5 WARN, 0 FAIL (C40, C49, C61, C65, C67) | 129 | as 0.14.1; two new options, both off by default |
 | 0.14.1 | 2026-12-20 | tag `v0.14.1` | 2.8 | 2.9 | 61 PASS, 4 WARN, 0 FAIL (C40, C49, C61, C65) | 119 | as 0.14.0; TR 38.765 profile optionally with 3 or 6 neighbour sites and hybrid fusion |
 | 0.14.0 | 2026-12-18 | tag `v0.14.0` | 2.7 | 2.8 | 58 PASS, 3 WARN, 0 FAIL (C40, C49, C61) | 111 | as 0.13.0; dApp with the micro-Doppler merge and optional TBD through NVIDIA's E3 agent (G7: 2400 of 2400 slots, bit exact, same tracks as offline; chain E13 PUSCH bit exact) |
 | 0.13.0 | 2026-12-14 | tag `v0.13.0` | 2.6 | 2.7 | 56 PASS, 2 WARN, 0 FAIL (C40, C49) | 100 | NVIDIA E3 agent standalone (PUSCH H-estimate ring, bit exact), E3 trace v1.2.0 PUSCH records; OAI L1-KPM shared-memory layout (header v1); Holoscan 5.1 run kit (not run: no GPU) |
@@ -48,6 +49,26 @@ produced it:
 ---
 
 ## [Unreleased]
+
+## [0.16.0] - 2026-12-28
+
+Roadmap item 7.1, the first of Tier 7. New output only; no earlier result changes.
+
+### Added
+- `droneisac/sapient.py`: the system as a SAPIENT radar node (BSI Flex 335 v2.0). Registration, status, detection reports
+  from the dApp's track frames and the sensing function's results, task answers, a TCP client with the standard's session
+  order, `check()` for messages, and `FIELD_MAP`, which places all 25 fields of the two outputs (19 sent, 6 not, each with
+  its reason). Heights from a prior are not sent; exclusion zones hold here too.
+- `droneisac/sapient_bsi335/`: Dstl's message definitions, unchanged, Apache License 2.0, and their compiled descriptor.
+  Optional dependency: `pip install droneisac[sapient]` (protobuf).
+- `scripts/sapient_test.py`: live test through Dstl's Apex middleware 4.2.0, unmodified, all nine message checks on: 285 of
+  285 track reports of three simulated scenes arrived, none refused; a faulty message was refused.
+- Audit checks C69 and C70, `tests/test_sapient.py`.
+
+### Known limits
+- **The official test harness has not been run** (Windows only), so item 7.1 is recorded as partly done and C70 as WARN.
+- Tasks: only Status, Registration, Start and Stop. No detection probability is sent, because the tracker does not
+  estimate one; a middleware that filters on it may drop the reports.
 
 ## [0.15.0] - 2026-12-27
 

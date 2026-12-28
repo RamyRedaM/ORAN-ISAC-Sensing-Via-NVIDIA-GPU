@@ -1382,6 +1382,46 @@ def _():
                                         f"detection {a['missed_detection']:.3f} -> {b['missed_detection']:.3f}")
 
 
+@check("C69 SAPIENT track output (Tier 7 item 7.1): messages of a live session against the standard's rules")
+def _():
+    from droneisac import sapient as S
+    rng, n = np.random.default_rng(69), S.SapientNode("audit", S.GeoFrame(25.0, 55.0, 5.0))
+    bad, err, k = [], 0.0, 0
+    msgs = [n.registration(), n.status(), n.status("GOODBYE")]
+    for f in range(20):
+        tr = [{"id": i, "status": "confirmed", "score": 3.0, "position_m": rng.uniform(-900, 900, 3).tolist(),
+               "velocity_mps": (rng.uniform(-20, 20, 3) * (i > 0)).tolist(), "position_std_m": 0.5, "class_confidence": 0.7,
+               "class": list(S.TAXONOMY)[i % len(S.TAXONOMY)]} for i in range(f % 9)]
+        got = [m for m in n.detections(tr, 0.1 * f) if m.detection_report.state != "lost"]
+        for a, m in zip(tr, got, strict=True):
+            loc = m.detection_report.location
+            err = max(err, float(np.linalg.norm(n.frame.to_local(loc.y, loc.x, loc.z) - a["position_m"])))
+            k += 1
+        msgs += got
+    bad = [e for m in msgs for e in S.check(m)]
+    back, rest = S.unpack(b"".join(map(S.pack, msgs)))
+    broken = S.unpack(S.pack(msgs[-1]))[0][0]
+    broken.detection_report.ClearField("object_id")
+    ok = not bad and err < 0.05 and back == msgs and rest == b"" and len(S.check(broken)) == 1
+    return ("PASS" if ok else "FAIL"), (f"{len(msgs)} messages, {len(bad)} problems; {k} tracks (all classes, one hovering) recovered "
+                                        f"within {100 * err:.1f} cm; a message without its object id is caught")
+
+
+@check("C70 SAPIENT gate (item 7.1): recorded live test through the standard's own middleware")
+def _():
+    import json as _json
+    p = Path(__file__).resolve().parents[1] / "results" / "sapient" / "sapient_test.json"
+    if not p.exists():
+        return "FAIL", "results/sapient/sapient_test.json missing (run scripts/sapient_test.py)"
+    r = _json.loads(p.read_text())
+    s = r["sources"].values()
+    sent, got = sum(x["tracks_sent"] for x in s), sum(x["reports_received"] for x in s)
+    txt = (f"{got} of {sent} track reports through Apex with {len(r['apex_checks'])} checks on, none refused; fault injection refused: "
+           f"{r['control_refused']}; {r['fields_mapped']} fields mapped, {r['fields_not_sent']} listed as not sent, "
+           f"{len(r['unmapped_fields'])} forgotten. Test harness: {r['test_harness']}")
+    return ("FAIL" if not r["pass"] else "WARN" if r["test_harness"].startswith("not run") else "PASS"), txt
+
+
 def main(argv=None):
     import argparse
     import json

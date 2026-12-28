@@ -1,0 +1,329 @@
+{
+ "note": "example ids and time are fixed",
+ "registration": {
+  "timestamp": "2027-01-15T08:00:00Z",
+  "node_id": "e45e9b47-3929-45bc-b991-469ff253cae4",
+  "registration": {
+   "node_definition": [
+    {
+     "node_type": "NODE_TYPE_RADAR",
+     "node_sub_type": [
+      "5G NR integrated sensing and communication"
+     ]
+    }
+   ],
+   "icd_version": "BSI Flex 335 v2.0",
+   "name": "5G ISAC uplink drone",
+   "short_name": "5G ISAC uplink d",
+   "capabilities": [
+    {
+     "category": "Radar",
+     "type": "Frequency band",
+     "value": "n78",
+     "units": "3GPP band"
+    },
+    {
+     "category": "Radar",
+     "type": "Maximum range",
+     "value": "1000",
+     "units": "metres"
+    }
+   ],
+   "status_definition": {
+    "status_interval": {
+     "units": "TIME_UNITS_SECONDS",
+     "value": 5.0
+    },
+    "location_definition": {
+     "location_units": "LOCATION_COORDINATE_SYSTEM_LAT_LNG_DEG_M",
+     "location_datum": "LOCATION_DATUM_WGS84_E"
+    },
+    "field_of_view_definition": {
+     "range_bearing_units": "RANGE_BEARING_COORDINATE_SYSTEM_DEGREES_M",
+     "range_bearing_datum": "RANGE_BEARING_DATUM_TRUE"
+    }
+   },
+   "mode_definition": [
+    {
+     "mode_name": "Default",
+     "mode_type": "MODE_TYPE_PERMANENT",
+     "mode_description": "Track and classify",
+     "settle_time": {
+      "units": "TIME_UNITS_SECONDS",
+      "value": 1.0
+     },
+     "maximum_latency": {
+      "units": "TIME_UNITS_SECONDS",
+      "value": 1.0
+     },
+     "scan_type": "SCAN_TYPE_FIXED",
+     "tracking_type": "TRACKING_TYPE_TRACKLET",
+     "detection_definition": [
+      {
+       "location_type": {
+        "location_units": "LOCATION_COORDINATE_SYSTEM_LAT_LNG_DEG_M",
+        "location_datum": "LOCATION_DATUM_WGS84_E"
+       },
+       "detection_report": [
+        {
+         "category": "DETECTION_REPORT_CATEGORY_TRACK",
+         "type": "hits",
+         "units": "count"
+        },
+        {
+         "category": "DETECTION_REPORT_CATEGORY_TRACK",
+         "type": "links",
+         "units": "names"
+        },
+        {
+         "category": "DETECTION_REPORT_CATEGORY_OBJECT",
+         "type": "camera class",
+         "units": "name"
+        },
+        {
+         "category": "DETECTION_REPORT_CATEGORY_OBJECT",
+         "type": "camera track",
+         "units": "id"
+        },
+        {
+         "category": "DETECTION_REPORT_CATEGORY_OBJECT",
+         "type": "camera distance",
+         "units": "metres"
+        }
+       ],
+       "detection_class_definition": [
+        {
+         "confidence_definition": "CONFIDENCE_DEFINITION_SINGLE_CLASS",
+         "class_definition": [
+          {
+           "type": "Air Vehicle",
+           "units": "Probability",
+           "sub_class": [
+            {
+             "type": "UAV Rotary Wing",
+             "units": "Probability",
+             "level": 1
+            },
+            {
+             "type": "UAV Fixed Wing",
+             "units": "Probability",
+             "level": 1
+            }
+           ]
+          },
+          {
+           "type": "Animal",
+           "units": "Probability",
+           "sub_class": [
+            {
+             "type": "Bird",
+             "units": "Probability",
+             "level": 1
+            }
+           ]
+          },
+          {
+           "type": "Human",
+           "units": "Probability"
+          },
+          {
+           "type": "Land Vehicle",
+           "units": "Probability",
+           "sub_class": [
+            {
+             "type": ">2 wheels - Light",
+             "units": "Probability",
+             "level": 1
+            }
+           ]
+          },
+          {
+           "type": "Other",
+           "units": "Probability"
+          }
+         ]
+        }
+       ],
+       "velocity_type": {
+        "enu_velocity_units": {
+         "east_north_rate_units": "SPEED_UNITS_MS",
+         "up_rate_units": "SPEED_UNITS_MS"
+        },
+        "location_datum": "LOCATION_DATUM_WGS84_E"
+       },
+       "geometric_error": {
+        "type": "Standard Deviation",
+        "units": "x and y: degrees, z: metres",
+        "variation_type": "Per track",
+        "performance_value": [
+         {
+          "type": "Horizontal position",
+          "units": "metres",
+          "unit_value": "1"
+         }
+        ]
+       }
+      }
+     ],
+     "task": {
+      "concurrent_tasks": 1,
+      "region_definition": {
+       "region_type": [
+        "REGION_TYPE_AREA_OF_INTEREST"
+       ],
+       "region_area": [
+        {
+         "location_units": "LOCATION_COORDINATE_SYSTEM_LAT_LNG_DEG_M",
+         "location_datum": "LOCATION_DATUM_WGS84_E"
+        }
+       ]
+      },
+      "command": [
+       {
+        "units": "Registration, Status, Start, Stop",
+        "completion_time": {
+         "units": "TIME_UNITS_SECONDS",
+         "value": 1.0
+        },
+        "type": "COMMAND_TYPE_REQUEST"
+       }
+      ]
+     }
+    }
+   ],
+   "config_data": [
+    {
+     "manufacturer": "droneisac (open source)",
+     "model": "5G NR ISAC",
+     "software_version": "0.16.0"
+    }
+   ]
+  }
+ },
+ "status": {
+  "timestamp": "2027-01-15T08:00:00Z",
+  "node_id": "e45e9b47-3929-45bc-b991-469ff253cae4",
+  "status_report": {
+   "report_id": "01MCC5RM00XPZND3R7X1GEYK1Q",
+   "system": "SYSTEM_OK",
+   "info": "INFO_NEW",
+   "mode": "Default",
+   "node_location": {
+    "x": 55.0001932,
+    "y": 25.0003792,
+    "z": 8.0,
+    "coordinate_system": "LOCATION_COORDINATE_SYSTEM_LAT_LNG_DEG_M",
+    "datum": "LOCATION_DATUM_WGS84_E"
+   },
+   "field_of_view": {
+    "range_bearing": {
+     "elevation": 0.0,
+     "azimuth": 0.0,
+     "range": 1000.0,
+     "horizontal_extent": 360.0,
+     "vertical_extent": 90.0,
+     "coordinate_system": "RANGE_BEARING_COORDINATE_SYSTEM_DEGREES_M",
+     "datum": "RANGE_BEARING_DATUM_TRUE"
+    }
+   }
+  }
+ },
+ "detections": [
+  {
+   "timestamp": "2027-01-15T08:00:04.638750Z",
+   "node_id": "e45e9b47-3929-45bc-b991-469ff253cae4",
+   "detection_report": {
+    "report_id": "01MCC5RM00Z2YH0HDRX36MXA9X",
+    "object_id": "01MCC5RM00BY1C5PEFXC7T68EQ",
+    "location": {
+     "x": 54.9999406,
+     "y": 25.0003492,
+     "z": 8.39,
+     "x_error": 1.1064e-05,
+     "y_error": 1.0083e-05,
+     "coordinate_system": "LOCATION_COORDINATE_SYSTEM_LAT_LNG_DEG_M",
+     "datum": "LOCATION_DATUM_WGS84_E"
+    },
+    "track_info": [
+     {
+      "type": "hits",
+      "value": "13"
+     }
+    ],
+    "classification": [
+     {
+      "type": "Human",
+      "confidence": 1.0
+     }
+    ],
+    "enu_velocity": {
+     "east_rate": 1.268,
+     "north_rate": 0.001,
+     "up_rate": -0.038
+    }
+   }
+  },
+  {
+   "timestamp": "2027-01-15T08:00:04.638750Z",
+   "node_id": "e45e9b47-3929-45bc-b991-469ff253cae4",
+   "detection_report": {
+    "report_id": "01MCC5RM00F1X35M2E3H0ACYAS",
+    "object_id": "01MCC5RM003QR444XP4WXG8ETH",
+    "location": {
+     "x": 55.0000285,
+     "y": 25.0003563,
+     "z": 13.96,
+     "x_error": 8.994e-06,
+     "y_error": 8.197e-06,
+     "coordinate_system": "LOCATION_COORDINATE_SYSTEM_LAT_LNG_DEG_M",
+     "datum": "LOCATION_DATUM_WGS84_E"
+    },
+    "track_info": [
+     {
+      "type": "hits",
+      "value": "14"
+     }
+    ],
+    "classification": [
+     {
+      "type": "Air Vehicle",
+      "confidence": 1.0
+     }
+    ],
+    "enu_velocity": {
+     "east_rate": 2.845,
+     "north_rate": -2.073,
+     "up_rate": -0.135
+    }
+   }
+  },
+  {
+   "timestamp": "2027-01-15T08:00:04.638750Z",
+   "node_id": "e45e9b47-3929-45bc-b991-469ff253cae4",
+   "detection_report": {
+    "report_id": "01MCC5RM00BX4W1ENZFZEA3SR1",
+    "object_id": "01MCC5RM00FYSEV03HFD69PHCT",
+    "location": {
+     "x": 55.0000066,
+     "y": 25.000341,
+     "z": 4.8,
+     "x_error": 9.312e-06,
+     "y_error": 8.486e-06,
+     "coordinate_system": "LOCATION_COORDINATE_SYSTEM_LAT_LNG_DEG_M",
+     "datum": "LOCATION_DATUM_WGS84_E"
+    },
+    "track_info": [
+     {
+      "type": "hits",
+      "value": "1"
+     }
+    ],
+    "enu_velocity": {
+     "east_rate": 2.501,
+     "north_rate": -2.004,
+     "up_rate": 1e-06
+    }
+   }
+  }
+ ]
+}

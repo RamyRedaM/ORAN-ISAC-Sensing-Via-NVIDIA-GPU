@@ -2,7 +2,7 @@
 
 <table>
 <tr><td><b>Document</b></td><td>DISAC-LLD-001, Low-Level Design</td></tr>
-<tr><td><b>Issue</b></td><td>2.10, 27 December 2026</td></tr>
+<tr><td><b>Issue</b></td><td>2.11, 28 December 2026</td></tr>
 <tr><td><b>Status</b></td><td>Research prototype</td></tr>
 <tr><td><b>Author</b></td><td>Ramy Reda (Master's research, Electrical Engineering, Electrical Communications)</td></tr>
 <tr><td><b>Parent</b></td><td><a href="HLD.md">DISAC-HLD-001</a>. Link identifiers L1 to L12 are also used in <a href="REQUIREMENTS.md">REQUIREMENTS.md</a></td></tr>
@@ -15,6 +15,7 @@
 | 2.1 | Dec 2026 | Joint multistatic association in `localize.py`; optional Stone Soup trackers; tracker benchmark (v0.5.0) |
 | 2.2 | Dec 2026 | Multi-UE SRS multistatic sensing (section 5.1), UE map, SDK observations exchange; three SRS detector fixes (v0.6.0) |
 | 2.3 | Dec 2026 | Uplink SRS map on CuPy (`srs_gpu.py`); NeuralMTI optional stage, native and range-tiled (`neural_mti.py`) (v0.7.0) |
+| 2.11 | Dec 2026 | v0.16.0: `sapient.py`, `sapient_bsi335/`; section 5.6 and verification row |
 | 2.10 | Dec 2026 | v0.15.0: `range_migration.py`, `migration` options and `fold_alts` in `srs_sensing`, joint folds in `srs_multistatic`; `tr38765.site_rates`; section 5.5 and verification rows |
 | 2.9 | Dec 2026 | Tier 6 (v0.14.1): `ProcParams.weak_pfa` and weak candidates; `tr38765` neighbour sites and `combine_sites`; `sensing_scheduler.py`; `localize.pool_sectors`, `scenario.three_sector_site`; section 5.4 and verification rows |
 | 2.8 | Dec 2026 | Tier 6 (v0.14.0): micro-Doppler-aware grouping (`srs_sensing.merge_lines`, step 7a, in `srs_sensing`, `srs_gpu`, `pusch_sensing`); multi-rotor rate fit in `micro_doppler_raw`; `tbd.py` and step 7b; TBD confirmation rule in `tracker.py`; section 5.3 and verification rows |
@@ -266,6 +267,20 @@ residual against one velocity, plus 2 per dB that a link found its fold weaker; 
 **3-D velocity** (`tr38765.site_rates`): the nearest detection of each site within 15 m of a fused measurement adds
 `(site, gradient, path rate)` to it; the tracker applies them with `rate_update="per_link"`.
 
+### 5.6 SAPIENT output (v0.16.0)
+
+**Messages** (`sapient.SapientNode`): the descriptor set of Dstl's definitions is loaded into its own descriptor pool, so no
+generated code is needed and another copy of the definitions in the process does not clash. Ids: node, a version 4 style UUID
+derived from its name (stable across restarts); objects and reports, ULIDs. All reports of a frame carry one timestamp, track
+time plus the epoch. Positions: local east-north-up to WGS84 through Earth-centred coordinates; errors in degrees.
+
+**Session** (`sapient.SapientClient`, TCP client, 32-bit little endian length prefix): registration, wait up to 30 s for the
+acknowledgement, status "new", then detections; status at the registered interval; tasks answered in a background thread;
+"goodbye" and 0.5 s of reading before the connection closes. After a re-registration the next status counts as new.
+
+**Checks** (`sapient.check`): mandatory fields, choices, UUID and ULID formats from the annotations in the proto files, plus the
+rules of the test harness's source that apply to registration, status, detection and task acknowledgement.
+
 ## 6. E3 replay trace format
 
 This format is implemented byte for byte in `droneisac/e3trace.py`, following [R6]. All fields are
@@ -387,6 +402,7 @@ continuity. The 3 m SDK metric is stricter, and it is the one to quote when comp
 | `micro_doppler_raw.py` | **v0.14.0:** body tone over the window, multi-rotor dictionary rate fit with octave check (`fit_rotor_rate`). **v0.10.0:** per-symbol samples in uplink slots, body removal, rotor flag (relative to body and floor) |
 | `sensing_scheduler.py` | **v0.14.1:** cost model, TS 22.137 refresh rates, `plan`, `tradeoff`, Doppler floor (section 5.4) |
 | `range_migration.py` | **v0.15.0:** keystone, acceleration bank, energy test, subtraction (section 5.5); optional |
+| `sapient.py` | **v0.16.0:** SAPIENT node, client, message checks, field map (section 5.6); optional |
 | `tbd.py` | **v0.14.0:** track-before-detect per link: score recursion along rate-consistent paths, noise-map calibration, CFAR blanking (section 5.3) |
 | `neural_mti_drone.py` | **v0.11.0:** library drones as SDK point targets per rigid part, run planning, checkpoint SHA-256 check, Hugging Face loader, model card |
 | `dapp_core.py` | **v0.8.0:** `SrsDappCore`: slot-by-slot ingest of the E3 SRS row (fp16 IQ, UE table, ToA), per-UE despreading, CPI clock, batched maps and detections, UE-link fusion and tracking; `replay_trace` emulates the E3 replay |
@@ -433,3 +449,4 @@ continuity. The 3 m SDK metric is stricter, and it is the one to quote when comp
 | Long range and high altitude | Audit C65, `scripts/long_range_study.py` |
 | Range migration search, joint folds | Audit C66, C67, `tests/test_v0150.py`, `scripts/migration_study.py` |
 | 3-D velocity from several sites | Audit C68, `scripts/site_fusion_study.py --velocity sites` |
+| SAPIENT output | Audit C69, C70, `tests/test_sapient.py`, `scripts/sapient_test.py` |

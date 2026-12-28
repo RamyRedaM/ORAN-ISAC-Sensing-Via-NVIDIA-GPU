@@ -1,8 +1,8 @@
 # Roadmap
 
-**Status, 27 December 2026 (v0.15.0):** Tiers up to 4 done in simulation; Tier 5 closed on CPU (1 of 7 done, 2 partly);
-Tier 6 6 of 8 done, 1 partly, the classifier upgrade (6.2) open; Tier 8 started (8.1 partly); Tiers 7, 9 and 10
-remaining. 13 of 42 items done, 4 partly, 25 remaining. Status per item and per programme phase: [README](../README.md#roadmap-and-sponsorship-opportunities).
+**Status, 28 December 2026 (v0.16.0):** Tiers up to 4 done in simulation; Tier 5 closed on CPU (1 of 7 done, 2 partly);
+Tier 6 6 of 8 done, 1 partly, the classifier upgrade (6.2) open; Tiers 7 and 8 started (7.1 and 8.1 partly); Tiers 9
+and 10 remaining. 13 of 42 items done, 5 partly, 24 remaining. Status per item and per programme phase: [README](../README.md#roadmap-and-sponsorship-opportunities).
 
 ## 1. Programme phases
 
@@ -66,6 +66,11 @@ earlier result changed.
 
 Tier 7 item 7.1 (SAPIENT track output) moves to the front of Tier 7: shared counter-drone data standards are being
 agreed between allied governments and SAPIENT is already a national standard.
+
+**Done in v0.16.0:** track output in SAPIENT, BSI Flex 335 v2.0 (7.1, **partly met**). Gate: "messages pass the SAPIENT test
+harness; every track field mapped or listed as not sent". The second half is met (19 of 25 fields sent, 6 listed, audit C69).
+For the first, 285 of 285 track reports passed Dstl's Apex middleware with all nine checks on (audit C70 WARN); the harness
+itself is a Windows program and still has to be run: `scripts/sapient_test.py --connect <host>:<port>`.
 
 **Done in v0.15.0:** range migration search (8.1, **partly met**: on held-out seeds the 15 m/s car is tracked at 1.00,
 0.98 and 0.93 with SRS at 400/s, SRS at 100/s and whole-band PUSCH, 0.74 with quarter-band PUSCH against the 0.9 gate;

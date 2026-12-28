@@ -1,0 +1,91 @@
+{
+ "sources": {
+  "uplink drone": {
+   "tracks_sent": 31,
+   "reports_received": 31,
+   "lost_reports": 3,
+   "max_position_error_m": 0.007144123751502934,
+   "max_velocity_error_mps": 0.0004974641670874025,
+   "max_time_error_s": 1.716613766689079e-07,
+   "classes_equal": 31,
+   "object_ids_stable": true,
+   "height_sent": true,
+   "messages_sent": 47,
+   "errors_returned": [],
+   "registrations": 2,
+   "status_reports": 8,
+   "goodbye": true,
+   "task_accepted": true,
+   "wrong_task_rejected": true
+  },
+  "uplink ground": {
+   "tracks_sent": 30,
+   "reports_received": 30,
+   "lost_reports": 2,
+   "max_position_error_m": 0.006051789100552161,
+   "max_velocity_error_mps": 0.0004943303027151735,
+   "max_time_error_s": 5.817413333275567e-07,
+   "classes_equal": 30,
+   "object_ids_stable": true,
+   "height_sent": false,
+   "messages_sent": 45,
+   "errors_returned": [],
+   "registrations": 2,
+   "status_reports": 8,
+   "goodbye": true,
+   "task_accepted": true,
+   "wrong_task_rejected": true
+  },
+  "downlink sites": {
+   "tracks_sent": 224,
+   "reports_received": 224,
+   "lost_reports": 8,
+   "max_position_error_m": 0.00808787348413732,
+   "max_velocity_error_mps": 1e-06,
+   "max_time_error_s": 2.0790100085932295e-07,
+   "classes_equal": 224,
+   "object_ids_stable": true,
+   "height_sent": true,
+   "messages_sent": 244,
+   "errors_returned": [],
+   "registrations": 2,
+   "status_reports": 7,
+   "goodbye": true,
+   "task_accepted": true,
+   "wrong_task_rejected": true
+  }
+ },
+ "apex_messages": {
+  "registration": 7,
+  "status_report": 25,
+  "detection_report": 298,
+  "task": 9,
+  "task_ack": 9,
+  "refused before parsing": 1
+ },
+ "apex_errors": [
+  "None: NOISY: Validation 2 errors:\ndetection_report.object_id (id format valid): Invalid ULID: not-a-ulid\ndetection_report.location.datum (mandatory fields present): Missing mandatory field: datum"
+ ],
+ "control_refused": true,
+ "control_errors": [
+  "Validation 2 errors:\ndetection_report.object_id (id format valid): Invalid ULID: not-a-ulid\ndetection_report.location.datum (mandatory fields present): Missing mandatory field: datum"
+ ],
+ "own_check_problems": [],
+ "standard": "BSI Flex 335 v2.0",
+ "apex_checks": [
+  "mandatory_fields_present",
+  "mandatory_oneof_present",
+  "mandatory_repeated_present",
+  "no_unknown_fields",
+  "no_unknown_enum_values",
+  "id_format_valid",
+  "message_timestamp_reasonable",
+  "detection_timestamp_reasonable",
+  "supported_icd_version"
+ ],
+ "unmapped_fields": [],
+ "fields_mapped": 19,
+ "fields_not_sent": 6,
+ "test_harness": "not run: Windows program (see the docstring)",
+ "pass": true
+}

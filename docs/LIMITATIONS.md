@@ -173,6 +173,18 @@ hardware.
   panel, so the end-to-end gain is small; it is off by default. The fusion across sites of v0.14.1 is not yet in
   the uplink chain.
 
+## v0.16.0: SAPIENT output
+
+* **Test harness not run.** Dstl's Apex middleware accepts the messages with all its checks on; the official test harness
+  runs on Windows only. `droneisac.sapient.check` transcribes its rules for the messages a sensor sends; it is not the harness.
+* **No detection probability.** The tracker does not estimate one, so the field is left out. A middleware set to filter on
+  detection confidence may drop the reports.
+* **Accuracy units.** The standard does not say in which unit the errors of a longitude and latitude are given; degrees are
+  sent, and the registration says so.
+* **Class "drone"** does not tell rotary from fixed wing and is sent as Air Vehicle without a subclass. Robots are "Other".
+* **Hovering.** A rate of exactly 0 counts as missing in the harness's rules, so it is sent as 1 um/s.
+* One node for the whole system; tasks can start, stop and query, not steer; no encryption (outside the standard).
+
 ## v0.15.0: range migration search
 
 * **The 0.9 gate is not met with quarter-band PUSCH** (0.74 on held-out seeds): 24 MHz gives cells of about 12 m and 6 dB
